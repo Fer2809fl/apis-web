@@ -60,7 +60,12 @@ export async function POST(request) {
     return res;
   } catch (err) {
     const message = String(err?.message || "");
-    if (message.includes("EROFS") || message.includes("EACCES") || message.includes("readonly")) {
+    if (
+      message.includes("DATABASE_URL no está configurada") ||
+      message.includes("EROFS") ||
+      message.includes("EACCES") ||
+      message.includes("readonly")
+    ) {
       return NextResponse.json({
         ok: false,
         error: "En Vercel hace falta una base Postgres. Conecta Neon y vuelve a desplegar.",
