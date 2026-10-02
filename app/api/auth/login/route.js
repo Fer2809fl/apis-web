@@ -14,12 +14,8 @@ export async function POST(request) {
     const body = await request.json();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    if (!email || !password) {
-      return NextResponse.json({ ok: false, error: "Correo y contraseña son obligatorios." }, { status: 400 });
-    }
-    if (tooManyAttempts(`login:${email}`)) {
-      return NextResponse.json({ ok: false, error: "Demasiados intentos. Espera 15 minutos." }, { status: 429 });
-    }
+    if (!email || !password) return NextResponse.json({ ok: false, error: "Correo y contraseña son obligatorios." }, { status: 400 });
+    if (tooManyAttempts(`login:${email}`)) return NextResponse.json({ ok: false, error: "Demasiados intentos. Espera 15 minutos." }, { status: 429 });
     const user = await findUserByEmail(email);
     const valid = user ? await checkPassword(password, user.password_hash) : false;
     if (!user || !valid) {
