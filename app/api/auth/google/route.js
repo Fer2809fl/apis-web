@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl, providers } from "../../../../../lib/oauth";
+import { appUrl, providers } from "../../../../lib/oauth";
 
 export async function GET(request) {
   if (!providers().google) {
