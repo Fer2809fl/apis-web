@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl, loginOrCreateOAuth } from "../../../../../lib/oauth";
+import { appUrl, loginOrCreateOAuth } from "../../../../lib/oauth";
 
 export async function GET(request) {
   const base = appUrl(request);
