@@ -1,0 +1,45 @@
+:root {
+  --bg: #0a0a0f;
+  --card: #16161d;
+  --line: #2a2a36;
+  --text: #f4f4f8;
+  --muted: #a1a1b3;
+  --primary: #3b82f6;
+  --accent: #8b5cf6;
+  --ok: #22c55e;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: Inter, Segoe UI, Arial, sans-serif; }
+a { color: var(--primary); text-decoration: none; }
+button, input { font: inherit; }
+.wrap { width: min(980px, calc(100% - 32px)); margin: 0 auto; }
+.nav { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; }
+.brand { display: flex; gap: 10px; align-items: center; color: var(--text); font-weight: 700; }
+.brand span { color: var(--accent); }
+.nav-links { display: flex; gap: 14px; align-items: center; }
+.btn, .ghost {
+  border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; color: white; background: linear-gradient(135deg, var(--primary), var(--accent));
+}
+.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.hero { padding: 42px 0 20px; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.05; margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.auth-box { width: min(460px, calc(100% - 32px)); margin: 48px auto; }
+label { display: block; margin: 12px 0 6px; color: var(--muted); font-size: 0.92rem; }
+input {
+  width: 100%; background: #0f0f14; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+}
+.alert { background: rgba(239,68,68,.12); color: #fecaca; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.ok { background: rgba(34,197,94,.12); color: #bbf7d0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.key { word-break: break-all; background: #0f0f14; border-radius: 8px; padding: 8px; }
+.bar { height: 8px; background: #0f0f14; border-radius: 99px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+.badge { border-radius: 99px; padding: 3px 8px; font-size: 0.75rem; background: rgba(59,130,246,.15); color: #bfdbfe; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
