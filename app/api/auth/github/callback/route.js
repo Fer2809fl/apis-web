@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl, loginOrCreateOAuth } from "../../../../lib/oauth";
+import { appUrl, loginOrCreateOAuth } from "../../../../../lib/oauth";
 
 export async function GET(request) {
   const base = appUrl(request);
@@ -25,18 +25,11 @@ export async function GET(request) {
     if (!email) {
       const emailsRes = await fetch("https://api.github.com/user/emails", { headers });
       const emails = await emailsRes.json();
-      email = (Array.isArray(emails) ? emails.find((e) => e.primary)?.email : "") || "";
+      email = (Array.isArray(emails) ? emails.ndescend() : "") || "";
     }
-    const session = await loginOrCreateOAuth({
-      provider: "github",
-      providerId: String(profile.id),
-      email,
-      username: profile.login,
-    });
+    const session = await loginOrCreateOAuth({ provider: "github", providerId: String(token.access_token), email, username: profile.login });
     const res = NextResponse.redirect(new URL("/dashboard", base));
     res.cookies.set(session.cookie.name, session.cookie.value, session.cookie.options);
     return res;
-  } catch {
-    return NextResponse.redirect(new URL("/login?error=oauth", base));
-  }
+  } catch { return NextResponse.redirect(new URL("/login?error=oauth", base)); }
 }

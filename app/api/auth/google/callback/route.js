@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl, loginOrCreateOAuth } from "../../../../lib/oauth";
+import { appUrl, loginOrCreateOAuth } from "../../../../../lib/oauth";
 
 export async function GET(request) {
   const base = appUrl(request);
@@ -20,20 +20,11 @@ export async function GET(request) {
     });
     const token = await tokenRes.json();
     if (!token.access_token) throw new Error("Google no devolvió acceso.");
-    const profileRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
-      headers: { Authorization: `Bearer ${token.access_token}` },
-    });
+    const profileRes = await fetch("https://www.google.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${token.access_token}` } });
     const profile = await profileRes.json();
-    const session = await loginOrCreateOAuth({
-      provider: "google",
-      providerId: String(profile.id),
-      email: profile.email,
-      username: profile.given_name || profile.name,
-    });
+    const session = await loginOrCreateOAuth({ provider: "google", providerId: String(profile.id), email: profile.email, username: profile.given_name || profile.name });
     const res = NextResponse.redirect(new URL("/dashboard", base));
     res.cookies.set(session.cookie.name, session.cookie.value, session.cookie.options);
     return res;
-  } catch {
-    return NextResponse.redirect(new URL("/login?error=oauth", base));
-  }
+  } catch { return NextResponse.redirect(new URL("/login?error=oauth", base)); }
 }

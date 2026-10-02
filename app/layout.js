@@ -1,11 +1,19 @@
 import "./globals.css";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const metadata = {
-  title: "Asta APIs",
-  description: "Panel de APIs con registro, inicio de sesión y keys.",
+  title: "Asta",
+  description: "Acceso privado al panel.",
   icons: { icon: "/favicon.svg" },
 };
 
 export default function RootLayout({ children }) {
-  return (<html lang="es"><body>{children}</body></html>);
+  return (
+    <html lang="es">
+      <body>
+        {children}
+        <SpeedInsights />
+      </body>
+    </html>
+  );
 }
