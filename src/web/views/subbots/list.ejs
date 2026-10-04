@@ -1,0 +1,222 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-robot"></i> Mis Sub-Bots</h1>
+      <p>Gestiona todos tus Sub-Bots de WhatsApp desde aquí</p>
+    </div>
+    <a href="/subbots/create" class="btn btn-primary">
+      <i class="fas fa-plus"></i> Nuevo Sub-Bot
+    </a>
+  </div>
+
+  <% if (typeof subbots !== 'undefined' && subbots.length > 0) { %>
+    <div class="subbots-cards-grid">
+      <% subbots.forEach(function(sb) { %>
+        <div class="subbot-card">
+          <div class="subbot-card-header">
+            <div class="subbot-card-avatar">
+              <% if (sb.logo_url) { %>
+                <img src="<%= sb.logo_url %>" alt="<%= sb.name %>">
+              <% } else { %>
+                <i class="fas fa-robot"></i>
+              <% } %>
+            </div>
+            <div class="subbot-card-status <%= sb.is_linked ? 'online' : 'offline' %>">
+              <span class="status-indicator"></span>
+              <%= sb.is_linked ? 'Online' : 'Offline' %>
+            </div>
+          </div>
+          <div class="subbot-card-body">
+            <h3 class="subbot-card-name"><%= sb.name %></h3>
+            <div class="subbot-card-prefix">Prefijo: "<span class="text-primary"><%= sb.prefix %></span>"</div>
+            <div class="subbot-card-id">ID: <code><%= sb.id %></code></div>
+          </div>
+          <div class="subbot-card-footer">
+            <a href="/subbots/<%= sb.id %>" class="subbot-card-action" title="Ver detalles">
+              <i class="fas fa-eye"></i>
+            </a>
+            <a href="/subbots/<%= sb.id %>/edit" class="subbot-card-action" title="Editar">
+              <i class="fas fa-edit"></i>
+            </a>
+            <a href="/commands/subbot/<%= sb.id %>" class="subbot-card-action" title="Comandos">
+              <i class="fas fa-terminal"></i>
+            </a>
+            <a href="/flows/link/<%= sb.id %>" class="subbot-card-action" title="Vincular">
+              <i class="fas fa-qrcode"></i>
+            </a>
+            <form action="/subbots/<%= sb.id %>/delete" method="POST" style="display:inline" 
+                  onsubmit="return confirm('¿Eliminar este Sub-Bot? Se borrarán todos sus comandos.')">
+              <button type="submit" class="subbot-card-action danger" title="Eliminar">
+                <i class="fas fa-trash"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  <% } else { %>
+    <div class="card">
+      <div class="card-body">
+        <div class="empty-state">
+          <i class="fas fa-robot"></i>
+          <h3>No tienes Sub-Bots</h3>
+          <p>Crea tu primer Sub-Bot para empezar a gestionar tus bots de WhatsApp.</p>
+          <a href="/subbots/create" class="btn btn-primary">Crear Sub-Bot</a>
+        </div>
+      </div>
+    </div>
+  <% } %>
+</div>
+
+<style>
+.text-primary { color: var(--primary); }
+
+.subbots-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.subbot-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.2s;
+}
+
+.subbot-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.subbot-card-header {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.subbot-card-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-input);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  border: 2px solid var(--border-color);
+}
+
+.subbot-card-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.subbot-card-status {
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+
+.subbot-card-status.online {
+  background: rgba(34,197,94,0.1);
+  color: var(--success);
+  border: 1px solid rgba(34,197,94,0.2);
+}
+
+.subbot-card-status.offline {
+  background: rgba(100,116,139,0.1);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+}
+
+.status-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.subbot-card-status.online .status-indicator {
+  background: var(--success);
+  box-shadow: 0 0 4px rgba(34,197,94,0.5);
+}
+
+.subbot-card-status.offline .status-indicator {
+  background: var(--text-muted);
+}
+
+.subbot-card-body {
+  padding: 14px 16px;
+}
+
+.subbot-card-name {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.subbot-card-prefix {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.subbot-card-id {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.subbot-card-id code {
+  font-size: 0.72rem;
+}
+
+.subbot-card-footer {
+  display: flex;
+  gap: 2px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-color);
+  background: rgba(0,0,0,0.1);
+}
+
+.subbot-card-action {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.subbot-card-action:hover {
+  background: var(--bg-input);
+  color: var(--primary);
+}
+
+.subbot-card-action.danger:hover {
+  background: rgba(239,68,68,0.1);
+  color: var(--error);
+}
+</style>
+
+<%- include('../partials/footer') %>
