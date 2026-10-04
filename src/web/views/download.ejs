@@ -1,0 +1,446 @@
+<%- include('partials/header') %>
+
+<style>
+  .download-hero {
+    text-align: center;
+    padding: 40px 20px 30px;
+    background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(139,92,246,0.08));
+    border-radius: 16px;
+    border: 1px solid var(--border-color, #263244);
+    margin-bottom: 30px;
+    position: relative;
+    overflow: hidden;
+  }
+  .download-hero::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -20%;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(37,99,235,0.06), transparent);
+    border-radius: 50%;
+  }
+  .download-hero h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .download-hero p {
+    color: var(--text-secondary, #94a3b8);
+    font-size: 0.9rem;
+    max-width: 500px;
+    margin: 0 auto 16px;
+    line-height: 1.5;
+  }
+  .app-icon-preview {
+    width: 80px;
+    height: 80px;
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(37,99,235,0.3);
+    margin-bottom: 16px;
+  }
+  .platform-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 30px;
+  }
+  .platform-card {
+    background: var(--bg-card, #1e293b);
+    border: 1px solid var(--border-color, #263244);
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .platform-card:hover {
+    border-color: var(--accent, #2563eb);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  }
+  .platform-icon {
+    font-size: 2.5rem;
+    margin-bottom: 12px;
+  }
+  .platform-card h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .platform-card p {
+    font-size: 0.8rem;
+    color: var(--text-muted, #64748b);
+    margin-bottom: 16px;
+    line-height: 1.4;
+  }
+  .download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s;
+    cursor: pointer;
+    border: none;
+  }
+  .download-btn-primary {
+    background: var(--accent, #2563eb);
+    color: white;
+  }
+  .download-btn-primary:hover {
+    background: var(--accent-hover, #3b82f6);
+    transform: scale(1.02);
+  }
+  .download-btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border-light, #334155);
+    color: var(--text-secondary, #94a3b8);
+  }
+  .download-btn-secondary:hover {
+    border-color: var(--accent, #2563eb);
+    color: var(--accent, #2563eb);
+  }
+  .download-btn-success {
+    background: #059669;
+    color: white;
+  }
+  .download-btn-success:hover {
+    background: #10b981;
+  }
+  .steps-section {
+    background: var(--bg-card, #1e293b);
+    border: 1px solid var(--border-color, #263244);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .steps-section h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .step-item {
+    display: flex;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-color, #263244);
+  }
+  .step-item:last-child {
+    border-bottom: none;
+  }
+  .step-num {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    border-radius: 50%;
+    background: var(--accent, #2563eb);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .step-content {
+    flex: 1;
+  }
+  .step-content strong {
+    display: block;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+    color: var(--text-primary, #f1f5f9);
+  }
+  .step-content p {
+    font-size: 0.78rem;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.4;
+    margin: 0;
+  }
+  .features-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .feature-item {
+    background: var(--bg-item, #1e293b);
+    padding: 16px;
+    border-radius: 10px;
+    text-align: center;
+    border: 1px solid var(--border-color, #263244);
+  }
+  .feature-item i {
+    font-size: 1.5rem;
+    color: var(--accent, #2563eb);
+    margin-bottom: 8px;
+  }
+  .feature-item h4 {
+    font-size: 0.8rem;
+    margin-bottom: 4px;
+  }
+  .feature-item p {
+    font-size: 0.7rem;
+    color: var(--text-muted, #64748b);
+  }
+  .apk-section {
+    text-align: center;
+    padding: 30px;
+    background: linear-gradient(135deg, rgba(5,150,105,0.05), rgba(37,99,235,0.05));
+    border-radius: 12px;
+    border: 1px solid rgba(5,150,105,0.2);
+    margin-bottom: 20px;
+  }
+  .apk-section h3 {
+    font-size: 1.1rem;
+    margin-bottom: 8px;
+  }
+  .apk-section p {
+    font-size: 0.8rem;
+    color: var(--text-muted, #64748b);
+    margin-bottom: 16px;
+  }
+  @media (max-width: 768px) {
+    .platform-cards { grid-template-columns: 1fr; }
+    .features-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 480px) {
+    .features-grid { grid-template-columns: 1fr; }
+  }
+</style>
+
+<div class="download-hero">
+  <img src="<%= brandLogo %>" alt="ASTA BOT" class="app-icon-preview" onerror="this.style.display='none'">
+  <h1>📱 ASTA BOT Mobile</h1>
+  <p id="platform-status" style="margin-bottom:12px">🔍 Detectando plataforma...</p>
+  <p>Instala ASTA BOT como una aplicación nativa en tu dispositivo móvil. Accede rápidamente a tu dashboard, gestiona tus Sub-Bots y automatizaciones desde cualquier lugar.</p>
+  <button id="install-pwa-btn" class="download-btn download-btn-success" style="display:none;margin-top:10px">
+    <i class="fas fa-download"></i> Instalar App
+  </button>
+  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+    <span style="background:rgba(37,99,235,0.1);color:#60a5fa;padding:4px 12px;border-radius:20px;font-size:0.72rem">⚡ Sin publicidad</span>
+    <span style="background:rgba(34,197,94,0.1);color:#4ade80;padding:4px 12px;border-radius:20px;font-size:0.72rem">📱 Modo standalone</span>
+    <span style="background:rgba(139,92,246,0.1);color:#a78bfa;padding:4px 12px;border-radius:20px;font-size:0.72rem">🔄 Actualización automática</span>
+  </div>
+</div>
+
+<div class="platform-cards">
+  <div class="platform-card">
+    <div class="platform-icon">📱</div>
+    <h3>Android</h3>
+    <p>Instala como app desde Chrome. Funciona como una aplicación nativa con acceso completo al dashboard.</p>
+    <button class="download-btn download-btn-primary" onclick="showAndroidSteps()">
+      <i class="fas fa-download"></i> Guía de instalación
+    </button>
+  </div>
+  <div class="platform-card">
+    <div class="platform-icon">🍎</div>
+    <h3>iOS (iPhone/iPad)</h3>
+    <p>Agrega a la pantalla de inicio desde Safari. Disfruta de una experiencia similar a una app nativa.</p>
+    <button class="download-btn download-btn-primary" onclick="showiOSSteps()">
+      <i class="fas fa-download"></i> Guía de instalación
+    </button>
+  </div>
+</div>
+
+<div id="install-guide" style="display:none">
+  <div class="steps-section">
+    <div id="android-steps" style="display:none">
+      <h3><i class="fab fa-android" style="color:#3ddc84"></i> Instalación en Android</h3>
+      <div class="step-item">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <strong>Abre Chrome</strong>
+          <p>Abre el navegador Google Chrome en tu dispositivo Android y navega a la dirección de tu servidor ASTA BOT.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <strong>Abre el menú</strong>
+          <p>Toca los tres puntos verticales (⋮) en la esquina superior derecha de Chrome.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <strong>Instalar app</strong>
+          <p>Selecciona <strong>"Instalar aplicación"</strong> o <strong>"Agregar a pantalla de inicio"</strong>.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <strong>Confirma</strong>
+          <p>Toca <strong>"Instalar"</strong> y la app aparecerá en tu pantalla de inicio con el icono de ASTA BOT.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="ios-steps" style="display:none">
+      <h3><i class="fab fa-apple" style="color:#a2aaad"></i> Instalación en iOS</h3>
+      <div class="step-item">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <strong>Abre Safari</strong>
+          <p>Abre el navegador Safari en tu iPhone o iPad y navega a la dirección de tu servidor ASTA BOT.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <strong>Toca Compartir</strong>
+          <p>Toca el botón <strong>"Compartir"</strong> (ícono de cuadrado con flecha hacia arriba) en la barra inferior.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <strong>Agregar a inicio</strong>
+          <p>Desplázate hacia abajo y selecciona <strong>"Agregar a pantalla de inicio"</strong>.</p>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <strong>Personaliza y agrega</strong>
+          <p>Puedes editar el nombre y tocar <strong>"Agregar"</strong> en la esquina superior derecha. El icono de ASTA BOT aparecerá en tu pantalla de inicio.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="apk-section">
+  <h3>📦 ¿Quieres una APK real?</h3>
+  <p>Si prefieres una aplicación Android nativa (archivo .apk), puedes generarla fácilmente usando PWABuilder o Bubblewrap. La aplicación cargará tu dashboard automáticamente.</p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <a href="https://pwabuilder.com" target="_blank" class="download-btn download-btn-success">
+      <i class="fas fa-external-link-alt"></i> Generar APK con PWABuilder
+    </a>
+    <button class="download-btn download-btn-secondary" onclick="document.getElementById('pwa-info').style.display = document.getElementById('pwa-info').style.display === 'none' ? 'block' : 'none'">
+      <i class="fas fa-info-circle"></i> ¿Cómo funciona?
+    </button>
+  </div>
+  <div id="pwa-info" style="display:none;margin-top:16px;text-align:left;padding:16px;background:rgba(0,0,0,0.2);border-radius:8px;font-size:0.8rem;color:var(--text-secondary,#94a3b8);line-height:1.5">
+    <p><strong>¿Qué es una PWA?</strong></p>
+    <p>Una Progressive Web App (PWA) es una aplicación web que se comporta como una app nativa. Puedes instalarla en tu dispositivo sin pasar por una tienda de aplicaciones.</p>
+    <p style="margin-top:8px"><strong>Ventajas:</strong></p>
+    <ul style="margin:4px 0 0 16px;padding:0;list-style:none">
+      <li>✅ <strong>Sin descargas pesadas</strong> — Ocupa muy poco espacio</li>
+      <li>✅ <strong>Siempre actualizada</strong> — Carga la última versión del dashboard</li>
+      <li>✅ <strong>Notificaciones</strong> — Compatible con notificaciones push</li>
+      <li>✅ <strong>Offline parcial</strong> — Algunas funciones disponibles sin internet</li>
+      <li>✅ <strong>100% segura</strong> — Se ejecuta en tu navegador, misma seguridad HTTPS</li>
+    </ul>
+  </div>
+</div>
+
+<div class="steps-section">
+  <h3><i class="fas fa-star" style="color:#f59e0b"></i> Lo que obtienes</h3>
+  <div class="features-grid">
+    <div class="feature-item">
+      <i class="fas fa-bolt"></i>
+      <h4>Acceso rápido</h4>
+      <p>Abre el dashboard directamente desde tu pantalla de inicio</p>
+    </div>
+    <div class="feature-item">
+      <i class="fas fa-robot"></i>
+      <h4>Gestión de bots</h4>
+      <p>Administra tus Sub-Bots desde tu móvil</p>
+    </div>
+    <div class="feature-item">
+      <i class="fas fa-code-branch"></i>
+      <h4>Automatizaciones</h4>
+      <p>Crea y edita flujos desde cualquier lugar</p>
+    </div>
+    <div class="feature-item">
+      <i class="fas fa-store"></i>
+      <h4>Marketplace</h4>
+      <p>Explora y publica comandos</p>
+    </div>
+    <div class="feature-item">
+      <i class="fas fa-bell"></i>
+      <h4>Notificaciones</h4>
+      <p>Recibe alertas de actividad en tus bots</p>
+    </div>
+    <div class="feature-item">
+      <i class="fas fa-sync"></i>
+      <h4>Actualización automática</h4>
+      <p>Siempre la última versión sin actualizar</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── PWA Install Prompt ───
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show install button if user is on Android
+  const installBtn = document.getElementById('install-pwa-btn');
+  if (installBtn) {
+    installBtn.style.display = 'inline-flex';
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const result = await deferredPrompt.userChoice;
+        if (result.outcome === 'accepted') {
+          deferredPrompt = null;
+          installBtn.textContent = '✅ Instalada';
+          installBtn.disabled = true;
+        }
+      }
+    });
+  }
+});
+
+// ─── Mobile Detection ───
+function detectPlatform() {
+  const ua = navigator.userAgent;
+  const isAndroid = /android/i.test(ua);
+  const isIOS = /iphone|ipad|ipod/i.test(ua);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+  
+  if (isStandalone) {
+    document.getElementById('platform-status').innerHTML = '<span style="color:#22c55e">✅ App instalada y funcionando</span>';
+  } else if (isAndroid) {
+    document.getElementById('platform-status').innerHTML = '<span style="color:#f59e0b">📱 Dispositivo Android detectado</span>';
+    // Auto-show Android steps after 1s
+    setTimeout(showAndroidSteps, 500);
+  } else if (isIOS) {
+    document.getElementById('platform-status').innerHTML = '<span style="color:#f59e0b">🍎 Dispositivo iOS detectado</span>';
+    setTimeout(showiOSSteps, 500);
+  } else {
+    document.getElementById('platform-status').innerHTML = '<span style="color:#94a3b8">💻 Escritorio — También puedes instalar la app desde Chrome</span>';
+  }
+}
+
+function showAndroidSteps() {
+  document.getElementById('install-guide').style.display = 'block';
+  document.getElementById('android-steps').style.display = 'block';
+  document.getElementById('ios-steps').style.display = 'none';
+  document.getElementById('install-guide').scrollIntoView({ behavior: 'smooth' });
+}
+function showiOSSteps() {
+  document.getElementById('install-guide').style.display = 'block';
+  document.getElementById('android-steps').style.display = 'none';
+  document.getElementById('ios-steps').style.display = 'block';
+  document.getElementById('install-guide').scrollIntoView({ behavior: 'smooth' });
+}
+
+document.addEventListener('DOMContentLoaded', detectPlatform);
+</script>
+
+<%- include('partials/footer') %>
