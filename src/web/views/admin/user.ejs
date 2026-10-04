@@ -1,0 +1,424 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>
+        <img src="<%= targetUser.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" 
+             style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--border-light)" 
+             onerror="this.style.display='none'">
+        <%= targetUser.username %>
+        <% if (targetUser.is_admin) { %><span class="badge badge-danger" style="font-size:0.7rem"><i class="fas fa-crown"></i> Admin</span><% } %>
+        <% if (targetUser.is_verified) { %><span class="badge badge-info" style="font-size:0.7rem"><i class="fas fa-check-circle"></i> Verificado</span><% } %>
+        <% if (targetUser.is_vip) { %><span class="badge badge-warning" style="font-size:0.7rem"><i class="fas fa-gem"></i> VIP</span><% } %>
+      </h1>
+      <p>ID: <code><%= targetUser.id %></code> &middot; Registrado: <%= targetUser.created_at %></p>
+    </div>
+    <div class="header-actions">
+      <a href="/admin" class="btn btn-ghost btn-sm"><i class="fas fa-arrow-left"></i> Volver</a>
+    </div>
+  </div>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> <%= success %></div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <div class="detail-grid">
+    <!-- Info Card -->
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-user"></i> Información</h2>
+      </div>
+      <div class="card-body">
+        <div class="info-grid">
+          <div class="info-item">
+            <span class="info-label">Username</span>
+            <span class="info-value"><%= targetUser.username %></span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Email</span>
+            <span class="info-value"><%= targetUser.email || '—' %></span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Teléfono</span>
+            <span class="info-value"><%= targetUser.phone || '—' %></span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Admin</span>
+            <span class="info-value"><%= targetUser.is_admin ? '✅ Sí' : '❌ No' %></span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Verificado</span>
+            <span class="info-value"><%= targetUser.is_verified ? '✅ Sí' : '❌ No' %></span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Registro</span>
+            <span class="info-value" style="font-size:0.8rem"><%= targetUser.created_at || '—' %></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Card -->
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-chart-bar"></i> Estadísticas</h2>
+      </div>
+      <div class="card-body">
+        <div class="stats-grid" style="grid-template-columns:1fr 1fr;gap:12px">
+          <div class="stat-card" style="padding:16px">
+            <div class="stat-icon blue" style="width:40px;height:40px;font-size:1rem;margin-bottom:8px"><i class="fas fa-robot"></i></div>
+            <div class="stat-number" style="font-size:1.5rem"><%= subbots.length %></div>
+            <div class="stat-label">Sub-Bots</div>
+          </div>
+          <div class="stat-card" style="padding:16px">
+            <div class="stat-icon purple" style="width:40px;height:40px;font-size:1rem;margin-bottom:8px"><i class="fas fa-terminal"></i></div>
+            <div class="stat-number" style="font-size:1.5rem"><%= targetUser.total_commands || 0 %></div>
+            <div class="stat-label">Comandos</div>
+          </div>
+          <div class="stat-card" style="padding:16px">
+            <div class="stat-icon orange" style="width:40px;height:40px;font-size:1rem;margin-bottom:8px"><i class="fas fa-store"></i></div>
+            <div class="stat-number" style="font-size:1.5rem"><%= targetUser.total_published || 0 %></div>
+            <div class="stat-label">Publicados</div>
+          </div>
+          <div class="stat-card" style="padding:16px">
+            <div class="stat-icon green" style="width:40px;height:40px;font-size:1rem;margin-bottom:8px"><i class="fas fa-link"></i></div>
+            <div class="stat-number" style="font-size:1.5rem"><%= subbots.filter(s => s.is_linked).length %></div>
+            <div class="stat-label">Vinculados</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit User -->
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-edit"></i> Editar Usuario</h2>
+    </div>
+    <div class="card-body">
+      <form action="/admin/users/<%= targetUser.id %>/edit" method="POST">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="form-group">
+            <label>Username</label>
+            <input type="text" name="username" value="<%= targetUser.username %>" class="input-sm">
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" name="email" value="<%= targetUser.email || '' %>" class="input-sm" placeholder="Sin email">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sub-Bots -->
+  <% if (subbots.length > 0) { %>
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-robot"></i> Sub-Bots (<%= subbots.length %>)</h2>
+    </div>
+    <div class="card-body">
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Prefijo</th>
+              <th>Teléfono</th>
+              <th>Estado</th>
+              <th>Creado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% subbots.forEach(function(sb) { %>
+              <tr>
+                <td><%= sb.name %></td>
+                <td><code><%= sb.prefix %></code></td>
+                <td><%= sb.phone_number || '—' %></td>
+                <td>
+                  <% if (sb.is_linked) { %>
+                    <span class="badge badge-success">Vinculado</span>
+                  <% } else { %>
+                    <span class="badge badge-warning">Sin vincular</span>
+                  <% } %>
+                </td>
+                <td style="font-size:0.75rem"><%= sb.created_at || '—' %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- Password Change -->
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-key"></i> Cambiar Contraseña</h2>
+    </div>
+    <div class="card-body">
+      <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:14px">
+        Establece una nueva contraseña para <strong><%= targetUser.username %></strong>.
+        El usuario deberá usar esta nueva contraseña en su próximo inicio de sesión.
+      </p>
+      <form action="/admin/users/<%= targetUser.id %>/change-password" method="POST" 
+            onsubmit="return validatePasswordForm()">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="form-group">
+            <label for="newPassword">Nueva Contraseña</label>
+            <input type="password" id="newPassword" name="newPassword" required minlength="6" 
+                   class="input-sm" placeholder="Mínimo 6 caracteres">
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">Confirmar Contraseña</label>
+            <input type="password" id="confirmPassword" name="confirmPassword" required minlength="6" 
+                   class="input-sm" placeholder="Repite la contraseña">
+          </div>
+        </div>
+        <div class="form-actions" style="margin-top:8px;border-top:none;padding-top:8px">
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fas fa-save"></i> Guardar Contraseña
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+  function validatePasswordForm() {
+    const pwd = document.getElementById('newPassword').value;
+    const confirm = document.getElementById('confirmPassword').value;
+    if (pwd !== confirm) {
+      alert('❌ Las contraseñas no coinciden.');
+      return false;
+    }
+    if (pwd.length < 6) {
+      alert('❌ La contraseña debe tener al menos 6 caracteres.');
+      return false;
+    }
+    return confirm('¿Estás seguro de cambiar la contraseña de <%= targetUser.username %>?');
+  }
+  </script>
+
+  <!-- Force Verify -->
+  <div class="card <%= targetUser.is_verified ? '' : 'card-danger' %>">
+    <div class="card-header">
+      <h2><i class="fas fa-check-double"></i> Verificación</h2>
+    </div>
+    <div class="card-body">
+      <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:12px">
+        Estado actual: <strong><%= targetUser.is_verified ? '✅ Verificado' : '❌ No verificado' %></strong>
+        <% if (targetUser.email) { %> &middot; Email: <%= targetUser.email %><% } %>
+        <% if (targetUser.phone) { %> &middot; Teléfono: +<%= targetUser.phone %><% } %>
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <form action="/admin/users/<%= targetUser.id %>/force-verify" method="POST" style="display:inline"
+              onsubmit="return confirm('¿<%= targetUser.is_verified ? 'Revocar verificación' : 'Forzar verificación' %> para <%= targetUser.username %>?')">
+          <button type="submit" class="btn btn-sm <%= targetUser.is_verified ? 'btn-warning' : 'btn-primary' %>">
+            <i class="fas <%= targetUser.is_verified ? 'fa-times-circle' : 'fa-check-circle' %>"></i>
+            <%= targetUser.is_verified ? 'Revocar Verificación' : 'Forzar Verificación' %>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Keys -->
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-key"></i> API Keys del usuario</h2>
+    </div>
+    <div class="card-body">
+      <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:14px">
+        Como admin/owner puedes crear <strong>cuantas keys quieras</strong> y ponerle a cada una
+        el límite diario <strong>por API</strong> que prefieras (deja vacío = ilimitado, 0 = desactivada).
+      </p>
+
+      <!-- Crear key (sin tope de cantidad para el admin) -->
+      <form action="/admin/keys/create" method="POST" style="border:1px dashed var(--border-color);border-radius:12px;padding:14px;margin-bottom:14px">
+        <input type="hidden" name="userId" value="<%= targetUser.id %>">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px">
+          <% if (typeof apiEndpoints !== 'undefined' && apiEndpoints.length) { apiEndpoints.forEach(function(ep) { %>
+            <label style="font-size:0.7rem;color:var(--text-muted)">
+              <%= ep.label %> (por día)
+              <input type="number" name="endpointLimits[<%= ep.id %>]" data-endpoint="<%= ep.id %>" min="-1" placeholder="ilimitado"
+                     style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:7px;padding:6px 8px;color:var(--text-primary);font-size:0.82rem">
+            </label>
+          <% }); } %>
+          <label style="font-size:0.7rem;color:var(--text-muted)">
+            Nivel
+            <select name="tier" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:7px;padding:6px 8px;color:var(--text-primary);font-size:0.82rem">
+              <option value="free">free</option>
+              <option value="vip" selected>vip</option>
+              <option value="admin">admin (sin límite)</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <label style="font-size:0.7rem;color:var(--text-muted);flex:1;min-width:160px">
+            Nombre
+            <input type="text" name="name" maxlength="60" placeholder="Key del usuario"
+                   style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:7px;padding:6px 8px;color:var(--text-primary);font-size:0.82rem">
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Crear key</button>
+        </div>
+      </form>
+
+      <% if (typeof userApiKeys !== 'undefined' && userApiKeys.length > 0) { %>
+        <% userApiKeys.forEach(function(k) { %>
+          <form action="/admin/keys/<%= k.id %>/settings" method="POST" style="border:1px solid var(--border-color);border-radius:12px;padding:14px;margin-bottom:12px">
+            <input type="hidden" name="userId" value="<%= targetUser.id %>">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+              <code style="font-size:0.76rem;color:var(--text-secondary);flex:1;min-width:200px;word-break:break-all"><%= k.key_value %></code>
+              <span style="font-size:0.72rem;color:var(--text-muted)">Creada: <%= k.created_at %></span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px">
+              <% if (typeof apiEndpoints !== 'undefined' && apiEndpoints.length) { apiEndpoints.forEach(function(ep) {
+                 const lv = k.endpointLimits && (ep.id in k.endpointLimits) ? k.endpointLimits[ep.id] : -1;
+                 const uv = (k.usageToday && k.usageToday[ep.id]) || 0;
+              %>
+                <label style="font-size:0.7rem;color:var(--text-muted)">
+                  <%= ep.label %> · usados hoy: <%= uv %>
+                  <input type="number" name="endpointLimits[<%= ep.id %>]" min="-1" value="<%= lv === -1 ? '' : lv %>" placeholder="ilimitado"
+                         style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:7px;padding:6px 8px;color:var(--text-primary);font-size:0.82rem">
+                </label>
+              <% }); } %>
+              <label style="font-size:0.7rem;color:var(--text-muted)">
+                Nivel
+                <select name="tier" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:7px;padding:6px 8px;color:var(--text-primary);font-size:0.82rem">
+                  <option value="free" <%= k.tier === 'free' ? 'selected' : '' %>>free</option>
+                  <option value="vip" <%= k.tier === 'vip' ? 'selected' : '' %>>vip</option>
+                  <option value="admin" <%= k.tier === 'admin' ? 'selected' : '' %>>admin (sin límite)</option>
+                </select>
+              </label>
+              <label style="font-size:0.7rem;color:var(--text-muted)">
+                Nombre
+                <input type="text" name="name" maxlength="60" value="<%= k.name || '' %>" placeholder="API Key"
+                       style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:7px;padding:6px 8px;color:var(--text-primary);font-size:0.82rem">
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="submit" class="btn btn-sm btn-secondary"><i class="fas fa-save"></i> Guardar</button>
+              <button type="submit" class="btn btn-sm btn-danger" formaction="/admin/keys/<%= k.id %>/delete" formmethod="POST"
+                      onclick="return confirm('¿Eliminar esta key definitivamente? Los clientes que la usan dejarán de funcionar.')">
+                <i class="fas fa-trash-alt"></i></button>
+            </div>
+          </form>
+        <% }); %>
+      <% } else { %>
+        <p style="font-size:0.85rem;color:var(--text-muted)">Este usuario todavía no tiene ninguna API key. Crea una arriba.</p>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Activity Logs -->
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-history"></i> Actividad Reciente</h2>
+      <button class="btn btn-sm btn-ghost" onclick="loadUserActivity('<%= targetUser.id %>')">
+        <i class="fas fa-sync"></i>
+      </button>
+    </div>
+    <div class="card-body" id="userActivityLogs">
+      <p style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:16px">
+        <i class="fas fa-spinner fa-spin"></i> Cargando actividad...
+      </p>
+    </div>
+  </div>
+
+  <!-- Danger Zone -->
+  <div class="card card-danger">
+    <div class="card-header">
+      <h2><i class="fas fa-exclamation-triangle"></i> Zona de Peligro</h2>
+    </div>
+    <div class="card-body">
+      <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:16px">
+        Eliminar este usuario borrará permanentemente todos sus datos, sub-bots, comandos y publicaciones.
+        Esta acción no se puede deshacer.
+      </p>
+      <form action="/admin/users/<%= targetUser.id %>/toggle-admin" method="POST" style="display:inline;margin-right:8px">
+        <button type="submit" class="btn btn-sm <%= targetUser.is_admin ? 'btn-danger' : 'btn-secondary' %>">
+          <i class="fas fa-crown"></i> <%= targetUser.is_admin ? 'Quitar Admin' : 'Hacer Admin' %>
+        </button>
+      </form>
+      <form action="/admin/users/<%= targetUser.id %>/force-verify" method="POST" style="display:inline;margin-right:8px">
+        <button type="submit" class="btn btn-sm <%= targetUser.is_verified ? 'btn-warning' : 'btn-primary' %>"
+              onsubmit="return confirm('¿<%= targetUser.is_verified ? 'Revocar' : 'Forzar' %> verificación?')">
+          <i class="fas fa-check-double"></i> <%= targetUser.is_verified ? 'Quitar Verificación' : 'Verificar' %>
+        </button>
+      </form>
+      <form action="/admin/users/<%= targetUser.id %>/toggle-vip" method="POST" style="display:inline;margin-right:8px">
+        <button type="submit" class="btn btn-sm <%= targetUser.is_vip ? 'btn-warning' : 'btn-primary' %>">
+          <i class="fas fa-gem"></i> <%= targetUser.is_vip ? 'Quitar VIP' : 'Dar VIP' %>
+        </button>
+      </form>
+      <form action="/admin/users/<%= targetUser.id %>/delete" method="POST" style="display:inline"
+            onsubmit="return confirm('¿ELIMINAR PERMANENTEMENTE al usuario <%= targetUser.username %> y todos sus datos?')">
+        <button type="submit" class="btn btn-sm btn-danger">
+          <i class="fas fa-trash"></i> Eliminar Usuario
+        </button>
+      </form>
+    </div>
+  </div>
+
+<script>
+// ─── Activity Logs ───
+function loadUserActivity(userId) {
+  const container = document.getElementById('userActivityLogs');
+  container.innerHTML = '<p style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:16px"><i class="fas fa-spinner fa-spin"></i> Cargando...</p>';
+  fetch('/admin/users/' + userId + '/activity')
+  .then(r => r.json())
+  .then(data => {
+    if (data.success && data.logs.length > 0) {
+      container.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px;max-height:300px;overflow-y:auto">' +
+        data.logs.map(log => {
+          const actionIcons = {
+            'login': 'fa-sign-in-alt',
+            'force_verify': 'fa-check-circle',
+            'force_unverify': 'fa-times-circle',
+            'admin_change_password': 'fa-key',
+            'create_command': 'fa-terminal',
+            'create_flow': 'fa-bolt',
+            'publish_marketplace': 'fa-store',
+            'link_subbot': 'fa-link',
+            'delete_account': 'fa-trash'
+          };
+          const icon = actionIcons[log.action] || 'fa-circle';
+          const date = new Date(log.created_at + 'Z');
+          return `<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:6px;background:var(--bg-input);border-left:3px solid var(--primary)">
+            <i class="fas ${icon}" style="color:var(--primary);font-size:0.8rem;margin-top:2px;width:16px;text-align:center"></i>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:0.78rem;word-break:break-word">${escapeHtml(log.details || log.action)}</div>
+              <div style="font-size:0.65rem;color:var(--text-muted);margin-top:2px">${date.toLocaleDateString('es', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</div>
+            </div>
+          </div>`;
+        }).join('') + '</div>';
+    } else {
+      container.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-muted)"><i class="fas fa-history" style="font-size:1.5rem;opacity:0.3;display:block;margin-bottom:8px"></i><p style="font-size:0.82rem">Sin actividad registrada</p></div>';
+    }
+  })
+  .catch(() => {
+    container.innerHTML = '<p style="color:var(--error);font-size:0.82rem;text-align:center">Error al cargar actividad</p>';
+  });
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+
+// Load activity on page load
+loadUserActivity('<%= targetUser.id %>');
+</script>
+</div>
+
+<%- include('../partials/footer') %>
