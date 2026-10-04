@@ -1,0 +1,637 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-shield-alt"></i> Panel de Administración</h1>
+      <p>Gestiona usuarios, sub-bots, comandos, conversaciones y publicaciones</p>
+    </div>
+  </div>
+
+  <div class="admin-tabs" style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap">
+    <button class="admin-tab active" data-tab="users" onclick="switchAdminTab('users')"><i class="fas fa-users"></i> Usuarios</button>
+    <button class="admin-tab" data-tab="subbots" onclick="switchAdminTab('subbots')"><i class="fas fa-robot"></i> Sub-Bots</button>
+    <button class="admin-tab" data-tab="marketplace" onclick="switchAdminTab('marketplace')"><i class="fas fa-store"></i> Marketplace</button>
+    <button class="admin-tab" data-tab="conversations" onclick="switchAdminTab('conversations')"><i class="fas fa-comments"></i> Conversaciones</button>
+    <button class="admin-tab" data-tab="mainbot" onclick="switchAdminTab('mainbot');loadMainBotStatus()"><i class="fas fa-link"></i> Bot Principal</button>
+    <button class="admin-tab" data-tab="apis" onclick="switchAdminTab('apis')"><i class="fas fa-plug"></i> APIs</button>
+  </div>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> <%= success %></div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <!-- Users Tab -->
+  <div class="admin-tab-content" id="tab-users">
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-users"></i> Usuarios (<%= users.length %>)</h2>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="adminUserSearch" placeholder="Buscar usuario..." class="input-sm" style="width:180px;font-size:0.75rem" oninput="filterAdminUsers(this.value)">
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table class="admin-table" id="adminUsersTable">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Email</th>
+                <th>Teléfono</th>
+                <th>Sub-Bots</th>
+                <th>Comandos</th>
+                <th>Admin</th>
+                <th>Verificado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% users.forEach(function(u) { %>
+                <tr class="admin-user-row" data-username="<%= u.username %>" data-email="<%= u.email || '' %>">
+                  <td>
+                    <div class="user-cell">
+                      <img src="<%= u.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" 
+                           class="user-mini-avatar" onerror="this.style.display='none'">
+                      <a href="/admin/users/<%= u.id %>" style="font-weight:600;color:var(--text-primary)"><%= u.username %></a>
+                    </div>
+                  </td>
+                  <td><%= u.email || '—' %></td>
+                  <td><%= u.phone ? '+' + u.phone : '—' %></td>
+                  <td><%= u.total_subbots || 0 %></td>
+                  <td><%= u.total_commands || 0 %></td>
+                  <td>
+                    <% if (u.is_admin) { %>
+                      <span class="badge badge-danger"><i class="fas fa-crown"></i> Admin</span>
+                    <% } else { %>
+                      <span class="badge badge-warning">Usuario</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (u.is_verified) { %>
+                      <span class="badge badge-success"><i class="fas fa-check"></i> Sí</span>
+                    <% } else { %>
+                      <span class="badge" style="background:rgba(245,158,11,0.1);color:#f59e0b">No</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <div style="display:flex;gap:4px">
+                      <a href="/admin/users/<%= u.id %>" class="btn btn-sm btn-ghost" title="Ver detalle"><i class="fas fa-eye"></i></a>
+                      <form action="/admin/users/<%= u.id %>/toggle-admin" method="POST" style="display:inline"
+                            onsubmit="return confirm('¿<%= u.is_admin ? 'Revocar' : 'Conceder' %> permisos de admin a <%= u.username %>?')">
+                        <button type="submit" class="btn btn-sm <%= u.is_admin ? 'btn-danger' : 'btn-secondary' %>" title="<%= u.is_admin ? 'Quitar Admin' : 'Hacer Admin' %>">
+                          <i class="fas fa-crown"></i>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subbots Tab -->
+  <div class="admin-tab-content" id="tab-subbots" style="display:none">
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-robot"></i> Sub-Bots (<%= subbots.length %>)</h2>
+      </div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Dueño</th>
+                <th>Prefijo</th>
+                <th>Estado</th>
+                <th>Teléfono</th>
+                <th>ID</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% subbots.forEach(function(sb) { %>
+                <tr>
+                  <td><%= sb.name %></td>
+                  <td><%= sb.owner_name || '—' %></td>
+                  <td><code><%= sb.prefix %></code></td>
+                  <td>
+                    <% if (sb.is_linked) { %>
+                      <span class="badge badge-success"><i class="fas fa-link"></i> Vinculado</span>
+                    <% } else { %>
+                      <span class="badge badge-warning"><i class="fas fa-unlink"></i> Sin vincular</span>
+                    <% } %>
+                  </td>
+                  <td><%= sb.phone_number || '—' %></td>
+                  <td><code style="font-size:0.7rem"><%= sb.id %></code></td>
+                  <td>
+                    <a href="/subbots/<%= sb.id %>" class="btn btn-sm btn-ghost" title="Ver detalle"><i class="fas fa-eye"></i></a>
+                    <button type="button" class="btn btn-sm btn-ghost" title="Configurar" onclick="toggleSubbotCfg('<%= sb.id %>')"><i class="fas fa-cog"></i></button>
+                  </td>
+                </tr>
+                <tr id="subbot-cfg-<%= sb.id %>" style="display:none">
+                  <td colspan="7" style="background:var(--bg-input);padding:16px">
+                    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+                      <div style="text-align:center">
+                        <div style="width:72px;height:72px;border-radius:50%;overflow:hidden;border:2px solid var(--border-color);background:var(--bg-card);display:flex;align-items:center;justify-content:center">
+                          <% if (sb.logo_url) { %>
+                            <img src="<%= sb.logo_url %>" style="width:100%;height:100%;object-fit:cover">
+                          <% } else { %>
+                            <i class="fas fa-robot" style="font-size:1.6rem;color:var(--text-muted)"></i>
+                          <% } %>
+                        </div>
+                        <form action="/admin/subbots/<%= sb.id %>/logo/reset" method="POST" style="margin-top:6px">
+                          <button type="submit" class="btn btn-sm btn-ghost" title="Quitar logo"><i class="fas fa-undo"></i></button>
+                        </form>
+                      </div>
+                      <div style="flex:1;min-width:240px">
+                        <form action="/admin/subbots/<%= sb.id %>/config" method="POST" class="auth-form">
+                          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                            <div class="form-group" style="flex:1;min-width:160px;margin-bottom:8px">
+                              <label>Nombre</label>
+                              <input type="text" name="name" value="<%= sb.name %>" required maxlength="50">
+                            </div>
+                            <div class="form-group" style="width:90px;margin-bottom:8px">
+                              <label>Prefijo</label>
+                              <input type="text" name="prefix" value="<%= sb.prefix || '.' %>" maxlength="3">
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-primary" style="margin-bottom:8px"><i class="fas fa-save"></i> Guardar</button>
+                          </div>
+                        </form>
+                        <form action="/admin/subbots/<%= sb.id %>/logo" method="POST" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+                          <input type="file" name="logo" accept="image/*" style="color:var(--text-secondary);font-size:0.78rem;max-width:200px">
+                          <button type="submit" class="btn btn-sm btn-secondary"><i class="fas fa-upload"></i> Subir logo</button>
+                        </form>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conversations Tab -->
+  <div class="admin-tab-content" id="tab-conversations" style="display:none">
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-comments"></i> Conversaciones Activas</h2>
+      </div>
+      <div class="card-body">
+        <div id="adminConversations">
+          <p style="color:var(--text-muted)"><i class="fas fa-spinner fa-spin"></i> Cargando conversaciones...</p>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="adminConversationMessages" style="display:none">
+      <div class="card-header">
+        <h2><i class="fas fa-envelope"></i> Mensajes de <span id="convTitle">Conversación</span></h2>
+        <button class="btn btn-sm btn-ghost" onclick="closeAdminConversation()"><i class="fas fa-times"></i> Cerrar</button>
+      </div>
+      <div class="card-body" id="convMessagesBody">
+        <p style="color:var(--text-muted)">Cargando mensajes...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Bot Tab -->
+  <div class="admin-tab-content" id="tab-mainbot" style="display:none">
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-link"></i> Bot Principal — Vincular WhatsApp</h2>
+      </div>
+      <div class="card-body">
+        <div id="mainBotStatus">
+          <p style="color:var(--text-muted)">Cargando estado...</p>
+        </div>
+        
+        <div id="mainBotPairingSection" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border-color)">
+          <h3 style="font-size:0.95rem;margin-bottom:12px"><i class="fas fa-key"></i> Generar Código de Vinculación</h3>
+          <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:12px">
+            Ingresa el número de teléfono del bot principal con código de país (ej: 5214181234567).
+            Se generará un código que deberás ingresar en WhatsApp > Dispositivos vinculados > Vincular con número de teléfono.
+          </p>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <input type="text" id="mainBotPhone" placeholder="5214181234567" 
+                   style="max-width:220px;font-family:var(--font-mono);background:var(--bg-input);border:1px solid var(--border-color);padding:10px 14px;border-radius:6px;color:var(--text-primary);font-size:0.9rem">
+            <button class="btn btn-primary" onclick="generateMainBotPairing(this)">
+              <i class="fas fa-key"></i> Generar Código
+            </button>
+          </div>
+          
+          <div id="pairingCodeResult" style="display:none;margin-top:16px;padding:20px;background:var(--bg-card);border:1px solid var(--primary);border-radius:12px;text-align:center">
+            <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">Código de vinculación para <strong id="pairedPhone"></strong></p>
+            <div id="pairingCodeDisplay" style="font-size:2rem;font-weight:800;font-family:var(--font-mono);color:var(--primary);letter-spacing:4px;padding:16px;background:var(--bg-input);border-radius:8px;margin:8px 0"></div>
+            <p style="font-size:0.75rem;color:var(--text-muted)">
+              <i class="fas fa-info-circle"></i> Ingresa este código en WhatsApp dentro de los próximos 5 minutos
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-header">
+        <h2><i class="fas fa-palette"></i> Bot Principal — Nombre y Logo</h2>
+      </div>
+      <div class="card-body">
+        <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+          <div style="text-align:center">
+            <div id="mainbot-logo-preview" style="width:110px;height:110px;border-radius:50%;overflow:hidden;border:3px solid var(--border-color);background:var(--bg-input);display:flex;align-items:center;justify-content:center">
+              <img src="<%= typeof mainBotLogo !== 'undefined' ? mainBotLogo : '' %>" onerror="this.parentNode.innerHTML='<i class=\"fas fa-robot\" style=\"font-size:2.4rem;color:var(--text-muted)\"></i>'" style="width:100%;height:100%;object-fit:cover">
+            </div>
+            <form action="/admin/mainbot/logo/reset" method="POST" style="margin-top:8px">
+              <button type="submit" class="btn btn-sm btn-ghost"><i class="fas fa-undo"></i> Restablecer</button>
+            </form>
+          </div>
+          <div style="flex:1;min-width:260px">
+            <form action="/admin/mainbot/config" method="POST" class="auth-form">
+              <div class="form-group">
+                <label for="mainbot-name"><i class="fas fa-tag"></i> Nombre del bot</label>
+                <input type="text" id="mainbot-name" name="name" value="<%= typeof mainBotName !== 'undefined' ? mainBotName : '' %>" required maxlength="50">
+                <small class="form-help">Se usa en el menú, bienvenidas y todo el sistema. Sin reiniciar.</small>
+              </div>
+              <div class="form-group">
+                <label for="mainbot-prefix"><i class="fas fa-hashtag"></i> Prefijo</label>
+                <input type="text" id="mainbot-prefix" name="prefix" value="<%= typeof mainBotPrefix !== 'undefined' ? mainBotPrefix : '.' %>" maxlength="3">
+                <small class="form-help">Símbolo antes de cada comando (ej: ., !, /)</small>
+              </div>
+              <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Guardar</button>
+            </form>
+            <form action="/admin/mainbot/logo" method="POST" enctype="multipart/form-data" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-color)">
+              <div class="form-group">
+                <label><i class="fas fa-image"></i> Logo del bot (menú y branding)</label>
+                <input type="file" name="logo" accept="image/*" style="color:var(--text-secondary);font-size:0.85rem">
+                <small class="form-help">JPG, PNG, GIF o WebP. Máximo 2MB. Se redimensiona a 512x512.</small>
+              </div>
+              <button type="submit" class="btn btn-secondary"><i class="fas fa-upload"></i> Subir logo</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APIs Tab -->
+  <div class="admin-tab-content" id="tab-apis" style="display:none">
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-plug"></i> Endpoints de la API pública</h2>
+      </div>
+      <div class="card-body">
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px">
+          Desactiva un endpoint por tiempo limitado (o indefinidamente) sin tocar código. Mientras esté desactivado,
+          solo las keys de nivel <strong>Admin</strong> pueden seguir usándolo con su key — el resto recibe error 503.
+        </p>
+
+        <% const knownEndpoints = [
+          { id: 'instagram', label: 'Descargas — Instagram', icon: 'fa-camera' },
+          { id: 'facebook', label: 'Descargas — Facebook', icon: 'fa-facebook' },
+          { id: 'youtube', label: 'Descargas — YouTube', icon: 'fa-youtube' },
+          { id: 'sticker', label: 'Stickers', icon: 'fa-shapes' },
+          { id: 'ali', label: 'Ali · AI Image', icon: 'fa-wand-magic-sparkles' },
+        ]; %>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <% knownEndpoints.forEach(function(ep) { %>
+            <% const status = apiEndpointStatuses.find(function(s) { return s.endpoint === ep.id; }); %>
+            <div class="admin-api-row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-card)">
+              <div style="flex:1;min-width:180px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <i class="fas <%= ep.icon %>" style="color:var(--accent)"></i>
+                  <strong style="font-size:0.9rem"><%= ep.label %></strong>
+                  <% if (status) { %>
+                    <span class="badge badge-danger">Desactivado<%= status.disabled_until ? '' : ' (indefinido)' %></span>
+                  <% } else { %>
+                    <span class="badge badge-success">Activo</span>
+                  <% } %>
+                </div>
+                <% if (status) { %>
+                  <p style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">
+                    <% if (status.disabled_until) { %>Reactiva solo automáticamente el: <%= status.disabled_until %><% } else { %>Sin fecha de reactivación automática.<% } %>
+                    <% if (status.reason) { %> · Motivo: <%= status.reason %><% } %>
+                  </p>
+                <% } %>
+              </div>
+
+              <% if (status) { %>
+                <form action="/admin/apis/enable" method="POST" style="margin:0">
+                  <input type="hidden" name="endpoint" value="<%= ep.id %>">
+                  <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-play"></i> Reactivar ahora</button>
+                </form>
+              <% } else { %>
+                <form action="/admin/apis/disable" method="POST" style="margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  <input type="hidden" name="endpoint" value="<%= ep.id %>">
+                  <input type="number" name="minutes" min="0" placeholder="min (0=indef.)"
+                         style="width:130px;background:var(--bg-input);border:1px solid var(--border-color);border-radius:6px;padding:7px 10px;color:var(--text-primary);font-size:0.78rem">
+                  <input type="text" name="reason" placeholder="Motivo (opcional)"
+                         style="width:160px;background:var(--bg-input);border:1px solid var(--border-color);border-radius:6px;padding:7px 10px;color:var(--text-primary);font-size:0.78rem">
+                  <button type="submit" class="btn btn-sm" style="border:1px solid var(--error);color:var(--error)"
+                          onclick="return confirm('¿Desactivar este endpoint? Solo los admins podrán seguir usándolo.')">
+                    <i class="fas fa-pause"></i> Desactivar
+                  </button>
+                </form>
+              <% } %>
+            </div>
+          <% }); %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Marketplace Tab -->
+  <div class="admin-tab-content" id="tab-marketplace" style="display:none">
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-store"></i> Comandos Publicados (<%= marketplace.length %>)</h2>
+      </div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Comando</th>
+                <th>Autor</th>
+                <th>Categoría</th>
+                <th>Tipo</th>
+                <th>Instalaciones</th>
+                <th>Likes</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% marketplace.forEach(function(cmd) { %>
+                <tr>
+                  <td><code><%= cmd.name %></code></td>
+                  <td><%= cmd.author_name || '—' %></td>
+                  <td><span class="badge badge-info"><%= cmd.category %></span></td>
+                  <td><span class="badge" style="background:rgba(139,92,246,0.15);color:#a78bfa"><%= cmd.response_type %></span></td>
+                  <td><strong><%= cmd.installs_count || 0 %></strong></td>
+                  <td><%= cmd.likes_count || 0 %></td>
+                  <td>
+                    <form action="/admin/marketplace/<%= cmd.id %>/unpublish" method="POST" style="display:inline"
+                          onsubmit="return confirm('¿Eliminar <%= cmd.name %> del marketplace?')">
+                      <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-times"></i> Quitar</button>
+                    </form>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.admin-tab {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.82rem;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-tab:hover { border-color: var(--primary); color: var(--primary); }
+.admin-tab.active { background: var(--primary); border-color: var(--primary); color: white; }
+
+.table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.admin-table th { text-align: left; padding: 10px 12px; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid var(--border-color); text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.3px; }
+.admin-table td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+.admin-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+.user-cell { display: flex; align-items: center; gap: 8px; }
+.user-mini-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+
+.btn-sm { padding: 4px 10px; font-size: 0.75rem; border-radius: 5px; }
+</style>
+
+<script>
+function switchAdminTab(tab) {
+  document.querySelectorAll('.admin-tab-content').forEach(el => el.style.display = 'none');
+  document.getElementById('tab-' + tab).style.display = 'block';
+  document.querySelectorAll('.admin-tab').forEach(el => el.classList.remove('active'));
+  document.querySelector(`.admin-tab[data-tab="${tab}"]`).classList.add('active');
+  
+  if (tab === 'conversations') loadAdminConversations();
+}
+
+function toggleSubbotCfg(id) {
+  const row = document.getElementById('subbot-cfg-' + id);
+  if (row) row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+}
+
+function filterAdminUsers(query) {
+  const q = query.toLowerCase().trim();
+  document.querySelectorAll('.admin-user-row').forEach(row => {
+    const username = row.dataset.username.toLowerCase();
+    const email = row.dataset.email.toLowerCase();
+    row.style.display = !q || username.includes(q) || email.includes(q) ? '' : 'none';
+  });
+}
+
+// ─── Admin Conversations ───
+async function loadAdminConversations() {
+  const container = document.getElementById('adminConversations');
+  try {
+    const res = await fetch('/admin/conversations');
+    const data = await res.json();
+    if (data.success && data.conversations.length > 0) {
+      container.innerHTML = data.conversations.map(conv => {
+        const otherName = conv.user2_name || conv.user1_name || 'Usuario';
+        const preview = (conv.last_message || '').slice(0, 50);
+        return `<div class="admin-conv-card" onclick="loadAdminConvMessages('${conv.id}')" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;cursor:pointer;transition:background 0.15s;border-bottom:1px solid var(--border-color)" onmouseover="this.style.background='var(--bg-card-hover)'" onmouseout="this.style.background='transparent'">
+          <div style="width:36px;height:36px;border-radius:50%;background:var(--primary-light);display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:0.9rem;flex-shrink:0"><i class="fas fa-user"></i></div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:0.82rem">${otherName}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${preview}${conv.last_message && conv.last_message.length > 50 ? '...' : ''}</div>
+          </div>
+          <div style="font-size:0.65rem;color:var(--text-muted)">${conv.last_message_at ? new Date(conv.last_message_at + 'Z').toLocaleDateString() : ''}</div>
+        </div>`;
+      }).join('');
+    } else {
+      container.innerHTML = '<div class="empty-state small"><i class="fas fa-comments"></i><p style="font-size:0.85rem;color:var(--text-muted)">No hay conversaciones activas</p></div>';
+    }
+  } catch {
+    container.innerHTML = '<p style="color:var(--error)">Error al cargar conversaciones</p>';
+  }
+}
+
+async function loadAdminConvMessages(convId) {
+  const section = document.getElementById('adminConversationMessages');
+  const body = document.getElementById('convMessagesBody');
+  section.style.display = 'block';
+  body.innerHTML = '<p style="color:var(--text-muted)"><i class="fas fa-spinner fa-spin"></i> Cargando mensajes...</p>';
+  document.getElementById('convTitle').textContent = '#' + convId.slice(0, 8);
+  
+  try {
+    const res = await fetch('/admin/conversations/' + convId + '/messages');
+    const data = await res.json();
+    if (data.success && data.messages.length > 0) {
+      body.innerHTML = data.messages.map(m => `
+        <div style="padding:8px 12px;margin:4px 0;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-color)">
+          <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">
+            <span><strong>${escapeHtml(m.sender_name || m.sender_id)}</strong></span>
+            <span>${new Date(m.created_at + 'Z').toLocaleString()}</span>
+          </div>
+          <div style="font-size:0.85rem">${escapeHtml(m.content)}</div>
+          ${m.message_type !== 'text' ? `<div style="font-size:0.7rem;color:var(--primary);margin-top:2px">📎 ${m.message_type}</div>` : ''}
+        </div>
+      `).join('');
+    } else {
+      body.innerHTML = '<p style="color:var(--text-muted);text-align:center;padding:20px">No hay mensajes en esta conversación</p>';
+    }
+  } catch {
+    body.innerHTML = '<p style="color:var(--error)">Error al cargar mensajes</p>';
+  }
+}
+
+function closeAdminConversation() {
+  document.getElementById('adminConversationMessages').style.display = 'none';
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+
+// ─── Main Bot Status & Pairing ───
+async function loadMainBotStatus() {
+  const statusDiv = document.getElementById('mainBotStatus');
+  const pairingSection = document.getElementById('mainBotPairingSection');
+  statusDiv.innerHTML = '<p style="color:var(--text-muted)"><i class="fas fa-spinner fa-spin"></i> Cargando estado...</p>';
+  pairingSection.style.display = 'none';
+  
+  try {
+    const res = await fetch('/admin/main-bot/status');
+    const data = await res.json();
+    
+    if (data.success) {
+      if (data.linked) {
+        statusDiv.innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px;padding:16px;background:rgba(34,197,94,0.08);border-radius:10px;border:1px solid rgba(34,197,94,0.2)">
+            <div style="width:40px;height:40px;border-radius:50%;background:rgba(34,197,94,0.15);display:flex;align-items:center;justify-content:center;color:#22c55e;font-size:1.2rem">
+              <i class="fas fa-check-circle"></i>
+            </div>
+            <div>
+              <strong style="color:#22c55e;font-size:0.95rem">✅ Bot Principal Vinculado</strong>
+              <p style="font-size:0.8rem;color:var(--text-muted);margin-top:2px">Número: <strong>${data.phoneNumber || 'Desconocido'}</strong></p>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <button class="btn btn-danger btn-sm" onclick="if(confirm('¿Eliminar sesión del bot principal? El bot se detendrá y deberás vincularlo de nuevo.')){resetMainBot()}">
+              <i class="fas fa-trash"></i> Eliminar Sesión y Re-vincular
+            </button>
+          </div>
+        `;
+        pairingSection.style.display = 'block';
+      } else {
+        statusDiv.innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px;padding:16px;background:rgba(245,158,11,0.08);border-radius:10px;border:1px solid rgba(245,158,11,0.2)">
+            <div style="width:40px;height:40px;border-radius:50%;background:rgba(245,158,11,0.15);display:flex;align-items:center;justify-content:center;color:#f59e0b;font-size:1.2rem">
+              <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div>
+              <strong style="color:#f59e0b;font-size:0.95rem">⚠️ Bot Principal No Vinculado</strong>
+              <p style="font-size:0.8rem;color:var(--text-muted);margin-top:2px">Usa el generador de código para vincular el bot principal con WhatsApp.</p>
+            </div>
+          </div>
+        `;
+        pairingSection.style.display = 'block';
+        if (data.configPhone) {
+          document.getElementById('mainBotPhone').value = data.configPhone;
+        }
+      }
+    }
+  } catch (err) {
+    statusDiv.innerHTML = '<p style="color:var(--error)">❌ Error al cargar estado</p>';
+  }
+}
+
+async function generateMainBotPairing(btn) {
+  if (!confirm('¿Estás seguro? Esto eliminará la sesión actual del bot principal (si existe) y generará un nuevo código de vinculación.')) return;
+  
+  const phone = document.getElementById('mainBotPhone').value.trim().replace(/[^\d]/g, '');
+  if (!phone || phone.length < 8) {
+    alert('Ingresa un número válido con código de país (ej: 5214181234567)');
+    return;
+  }
+  
+  if (!btn) btn = document.querySelector('#mainBotPairingSection .btn-primary');
+  const original = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+  btn.disabled = true;
+  
+  const resultDiv = document.getElementById('pairingCodeResult');
+  resultDiv.style.display = 'none';
+  
+  try {
+    const res = await fetch('/admin/main-bot/pairing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phoneNumber: phone })
+    });
+    const data = await res.json();
+    
+    if (data.success) {
+      document.getElementById('pairedPhone').textContent = data.phoneNumber;
+      document.getElementById('pairingCodeDisplay').textContent = data.formattedCode;
+      resultDiv.style.display = 'block';
+      
+      setTimeout(loadMainBotStatus, 5000);
+    } else {
+      alert('❌ ' + (data.error || 'Error al generar código'));
+    }
+  } catch (err) {
+    alert('❌ Error de conexión');
+  } finally {
+    btn.innerHTML = original;
+    btn.disabled = false;
+  }
+}
+
+async function resetMainBot() {
+  const phone = document.getElementById('mainBotPhone').value.trim().replace(/[^\d]/g, '');
+  if (!phone || phone.length < 8) {
+    alert('Primero ingresa el número de teléfono con código de país (ej: 5214181234567)');
+    return;
+  }
+  if (!confirm('¿Eliminar sesión del bot principal y generar nuevo código?')) return;
+  try {
+    const res = await fetch('/admin/main-bot/pairing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phoneNumber: phone })
+    });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('pairedPhone').textContent = data.phoneNumber;
+      document.getElementById('pairingCodeDisplay').textContent = data.formattedCode;
+      document.getElementById('pairingCodeResult').style.display = 'block';
+      setTimeout(loadMainBotStatus, 5000);
+    } else {
+      alert('❌ ' + (data.error || 'Error'));
+    }
+  } catch {}
+}
+</script>
+
+<%- include('../partials/footer') %>
