@@ -1,0 +1,148 @@
+<%- include('partials/header') %>
+
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-content">
+    <div class="hero-badge">🚀 Plataforma Todo-en-Uno</div>
+    <h1 class="hero-title">
+      Gestiona tus <span>Sub-Bots</span><br>
+      de WhatsApp desde la Web
+    </h1>
+    <p class="hero-subtitle">
+      Crea, administra y personaliza tus bots de WhatsApp. 
+      Marketplace de comandos, autenticación segura y más.
+    </p>
+    <div class="hero-actions">
+      <% if (typeof user !== 'undefined' && user) { %>
+        <a href="/dashboard" class="btn btn-primary btn-lg">
+          <i class="fas fa-home"></i> Ir al Dashboard
+        </a>
+      <% } else { %>
+        <a href="/auth/register" class="btn btn-primary btn-lg">
+          <i class="fas fa-rocket"></i> Comenzar Gratis
+        </a>
+        <a href="/auth/login" class="btn btn-ghost btn-lg">
+          <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+        </a>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<section class="features">
+  <div class="container">
+    <h2 class="section-title">¿Qué puedes hacer?</h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-robot"></i></div>
+        <h3>Sub-Bots Ilimitados</h3>
+        <p>Crea múltiples bots vinculados a WhatsApp. Cada uno con su propio nombre, prefijo y logo personalizado.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-terminal"></i></div>
+        <h3>Comandos Personalizados</h3>
+        <p>Crea comandos únicos para cada Sub-Bot. Responde con texto, imágenes, stickers y más.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-store"></i></div>
+        <h3>Marketplace</h3>
+        <p>Publica tus comandos para la comunidad o instala comandos creados por otros usuarios.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-shield-alt"></i></div>
+        <h3>Seguridad</h3>
+        <p>Autenticación segura con Google, GitHub o email. Protección contra accesos no autorizados.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-code-branch"></i></div>
+        <h3>Sistema de Permisos</h3>
+        <p>Los comandos personalizados solo funcionan en el Sub-Bot que los creó. Control total.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-chart-line"></i></div>
+        <h3>Estadísticas</h3>
+        <p>Monitorea el uso de tus Sub-Bots y comandos. Ve qué comandos son más populares.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<% if (typeof featuredCommands !== 'undefined' && featuredCommands && featuredCommands.length > 0) { %>
+<section class="featured-commands">
+  <div class="container">
+    <h2 class="section-title">Comandos Destacados</h2>
+    <div class="commands-grid">
+      <% featuredCommands.forEach(function(cmd) { %>
+        <a href="/commands/marketplace/<%= cmd.id %>" class="market-card">
+          <div class="market-card-header">
+            <span class="market-category"><%= cmd.category %></span>
+            <span class="market-installs"><i class="fas fa-download"></i> <%= cmd.installs_count %></span>
+          </div>
+          <h3 class="market-name"><%= cmd.name %></h3>
+          <p class="market-desc"><%= cmd.description?.slice(0, 80) || 'Sin descripción' %></p>
+          <div class="market-card-footer">
+            <span class="market-author"><i class="fas fa-user"></i> <%= cmd.author_name %></span>
+            <span class="market-likes"><i class="fas fa-heart"></i> <%= cmd.likes_count %></span>
+          </div>
+        </a>
+      <% }); %>
+    </div>
+    <div class="section-action">
+      <a href="/commands/marketplace" class="btn btn-secondary">Ver Todos <i class="fas fa-arrow-right"></i></a>
+    </div>
+  </div>
+</section>
+<% } %>
+
+
+
+<% if (typeof stats !== 'undefined' && stats) { %>
+<section class="stats-section">
+  <div class="container">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon"><i class="fas fa-users"></i></div>
+        <div class="stat-number"><%= stats.total_users %></div>
+        <div class="stat-label">Usuarios</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon"><i class="fas fa-robot"></i></div>
+        <div class="stat-number"><%= stats.linked_subbots %></div>
+        <div class="stat-label">Sub-Bots Activos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon"><i class="fas fa-code"></i></div>
+        <div class="stat-number"><%= stats.total_commands %></div>
+        <div class="stat-label">Comandos Creados</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon"><i class="fas fa-store"></i></div>
+        <div class="stat-number"><%= stats.market_commands %></div>
+        <div class="stat-label">En Marketplace</div>
+      </div>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<% if (typeof creators !== 'undefined' && creators && creators.length > 0) { %>
+<section class="creators-section">
+  <div class="container">
+    <h2 class="section-title">Creadores</h2>
+    <div class="creators-strip">
+      <% creators.forEach(function(c) { %>
+        <a href="https://wa.me/<%= c.number %>" target="_blank" rel="noopener" class="creator-tile">
+          <img src="<%= c.photo || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>"
+               alt="<%= c.name || 'Creador' %>" class="creator-tile-avatar"
+               onerror="this.src='https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'">
+          <span class="creator-tile-name"><%= c.name || 'Creador' %></span>
+          <span class="creator-tile-role"><%= c.role || 'Creador' %></span>
+          <span class="creator-tile-whatsapp"><i class="fab fa-whatsapp"></i> Escribir</span>
+        </a>
+      <% }); %>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<%- include('partials/footer') %>
