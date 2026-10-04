@@ -1,0 +1,119 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <a href="/commands/marketplace" class="btn btn-ghost btn-sm" style="margin-bottom:1rem">
+    <i class="fas fa-arrow-left"></i> Volver al Marketplace
+  </a>
+
+  <div class="market-detail-grid">
+    <div class="card market-detail-main">
+      <div class="card-body">
+        <div class="market-detail-header">
+          <div class="market-detail-icon">
+            <% if (marketCommand.response_type === 'sticker') { %>
+              <i class="fas fa-sticky-note"></i>
+            <% } else if (marketCommand.response_type === 'image') { %>
+              <i class="fas fa-image"></i>
+            <% } else { %>
+              <i class="fas fa-terminal"></i>
+            <% } %>
+          </div>
+          <div>
+            <h1 style="margin:0;font-size:1.5rem">./<%= marketCommand.name %></h1>
+            <div class="market-meta">
+              <span class="badge badge-primary"><%= marketCommand.category %></span>
+              <span class="badge badge-info"><%= marketCommand.response_type %></span>
+            </div>
+          </div>
+        </div>
+
+        <p style="margin:1.5rem 0;color:var(--text-secondary)"><%= marketCommand.description || 'Sin descripción' %></p>
+
+        <div class="market-stats-bar">
+          <div class="market-stat">
+            <i class="fas fa-download"></i>
+            <strong><%= marketCommand.installs_count %></strong> instalaciones
+          </div>
+          <div class="market-stat">
+            <i class="fas fa-heart"></i>
+            <strong><%= marketCommand.likes_count %></strong> likes
+          </div>
+          <div class="market-stat">
+            <i class="fas fa-user"></i>
+            <strong><%= marketCommand.author_name %></strong>
+          </div>
+        </div>
+
+        <% if (marketCommand.aliases) { %>
+          <div class="market-aliases">
+            <strong>Alias:</strong>
+            <% (marketCommand.aliases || '').split(',').filter(Boolean).forEach(function(alias) { %>
+              <code><%= alias.trim() %></code>
+            <% }); %>
+          </div>
+        <% } %>
+
+        <div class="market-response">
+          <h3><i class="fas fa-code"></i> Respuesta</h3>
+          <% if (marketCommand.response_type === 'flow') { %>
+            <div style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.2);border-radius:12px;padding:16px">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+                <i class="fas fa-bolt" style="color:#a78bfa;font-size:1.2rem"></i>
+                <span style="font-weight:600;color:#a78bfa">Flujo Visual</span>
+                <span class="badge badge-info">Automatización</span>
+              </div>
+              <p style="color:var(--text-secondary);font-size:0.85rem;margin:0">
+                <i class="fas fa-info-circle"></i> Este es un flujo visual interactivo. 
+                Una vez instalado, puedes editarlo en el <a href="/flows" style="color:#a78bfa;text-decoration:underline">Editor de Flujos</a>.
+              </p>
+            </div>
+          <% } else { %>
+            <div class="code-block large">
+              <pre><%= marketCommand.response_content %></pre>
+            </div>
+          <% } %>
+        </div>
+
+        <div class="market-actions">
+          <% if (typeof user !== 'undefined' && user) { %>
+            <% if (isInstalled) { %>
+              <div class="alert alert-success">
+                <i class="fas fa-check-circle"></i> Este comando ya está instalado en uno de tus Sub-Bots.
+              </div>
+            <% } else { %>
+              <form action="/commands/marketplace/<%= marketCommand.id %>/like" method="POST" style="display:inline">
+                <button type="submit" class="btn btn-ghost">
+                  <i class="fas fa-heart"></i> Me Gusta
+                </button>
+              </form>
+              
+              <% if (typeof subbots !== 'undefined' && subbots.length > 0) { %>
+                <form action="/commands/marketplace/<%= marketCommand.id %>/install" method="POST" class="install-form">
+                  <select name="subbot_id" required>
+                    <option value="">Instalar en...</option>
+                    <% subbots.forEach(function(sb) { %>
+                      <option value="<%= sb.id %>"><%= sb.name %></option>
+                    <% }); %>
+                  </select>
+                  <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-download"></i> Instalar Comando
+                  </button>
+                </form>
+              <% } else { %>
+                <a href="/subbots/create" class="btn btn-secondary">
+                  <i class="fas fa-robot"></i> Crea un Sub-Bot primero
+                </a>
+              <% } %>
+            <% } %>
+          <% } else { %>
+            <a href="/auth/login" class="btn btn-primary">
+              <i class="fas fa-sign-in-alt"></i> Inicia sesión para instalar
+            </a>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>
