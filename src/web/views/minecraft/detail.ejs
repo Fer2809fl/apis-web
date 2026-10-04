@@ -1,0 +1,74 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <a href="/minecraft" class="btn btn-ghost" style="margin-bottom:8px"><i class="fas fa-arrow-left"></i> Volver a Minecraft</a>
+      <h1><%= post.title %></h1>
+    </div>
+    <% if (typeof user !== 'undefined' && user && user.is_admin) { %>
+      <form action="/minecraft/<%= post.id %>/delete" method="POST"
+            onsubmit="return confirm('¿Eliminar esta publicación y su archivo?')">
+        <button type="submit" class="btn btn-danger"><i class="fas fa-trash"></i> Eliminar</button>
+      </form>
+    <% } %>
+  </div>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> <%= success %></div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <div class="card">
+    <div class="card-body">
+      <div class="news-meta">
+        <span class="news-author-lg">
+          <img src="<%= post.author_avatar || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>"
+               class="news-avatar" onerror="this.style.display='none'">
+          <strong><%= post.author_name || 'Anónimo' %></strong>
+        </span>
+        <span class="news-date-lg"><i class="far fa-clock"></i> <%= new Date(post.created_at + 'Z').toLocaleString() %></span>
+      </div>
+
+      <% if (post.image_url) { %>
+        <div class="news-image-container">
+          <img src="<%= post.image_url %>" alt="<%= post.title %>" class="news-image" onerror="this.style.display='none'">
+        </div>
+      <% } %>
+
+      <% if (post.content) { %>
+        <div class="news-content"><%= post.content %></div>
+      <% } %>
+
+      <% if (post.file_name || post.external_url) { %>
+        <div class="mc-download-box">
+          <% if (post.file_name) { %>
+            <div class="mc-download-info">
+              <i class="fas fa-file-archive"></i>
+              <span><%= post.file_original_name || 'archivo.apk' %><% if (post.file_size) { %> · <%= (post.file_size / (1024*1024)).toFixed(1) %> MB<% } %></span>
+            </div>
+          <% } %>
+          <a href="/minecraft/<%= post.id %>/download" class="btn btn-primary">
+            <i class="fas fa-download"></i> <%= post.download_label || 'Descargar' %>
+          </a>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<style>
+.news-meta { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.news-author-lg { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.news-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.news-date-lg { font-size: 0.8rem; color: var(--text-muted); }
+.news-image-container { margin: 16px 0; border-radius: 8px; overflow: hidden; max-width: 100%; }
+.news-image { width: 100%; max-height: 400px; object-fit: cover; border-radius: 8px; }
+.news-content { font-size: 0.95rem; line-height: 1.7; color: var(--text-primary); white-space: pre-wrap; }
+.mc-download-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding: 14px 16px; background: rgba(95,161,64,0.08); border: 1px solid rgba(95,161,64,0.3); border-radius: 10px; }
+.mc-download-info { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-secondary); }
+</style>
+
+<%- include('../partials/footer') %>
