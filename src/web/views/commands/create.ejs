@@ -1,0 +1,256 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-plus-circle"></i> Crear Comando</h1>
+      <p>Para: <strong><%= subbot.name %></strong> — <code style="color:var(--primary)"><%= subbot.prefix %>comando</code></p>
+    </div>
+    <a href="/commands/subbot/<%= subbot.id %>" class="btn btn-ghost">
+      <i class="fas fa-arrow-left"></i> Volver
+    </a>
+  </div>
+
+  <div class="card" style="max-width:700px;margin:0 auto">
+    <div class="card-header">
+      <h2><i class="fas fa-terminal"></i> Nuevo Comando</h2>
+    </div>
+    <div class="card-body">
+      <!-- ─── AI Generator ─── -->
+      <div class="card" style="margin-bottom:20px;border-color:rgba(139,92,246,0.3);background:linear-gradient(135deg,rgba(139,92,246,0.05),transparent)">
+        <div class="card-header" style="border-color:rgba(139,92,246,0.2)">
+          <h2><i class="fas fa-magic" style="color:#a78bfa"></i> Generar con IA</h2>
+          <span class="badge" style="background:rgba(139,92,246,0.15);color:#a78bfa">NVIDIA Nemotron</span>
+        </div>
+        <div class="card-body">
+          <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:12px">
+            Describe qué quieres que haga el comando y la IA lo generará automáticamente como un archivo TypeScript.
+          </p>
+          <div class="ai-generator">
+            <textarea id="aiPrompt" rows="3" 
+              placeholder="Ej: Un comando que diga la hora actual en diferentes países..."
+              style="width:100%;padding:10px 14px;background:var(--bg-input,#0f172a);border:1px solid var(--border,#334155);
+              border-radius:8px;color:white;font-size:0.85rem;resize:vertical;font-family:inherit;"></textarea>
+            <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
+              <button type="button" onclick="generateWithAI()" class="btn btn-primary" id="aiGenerateBtn" 
+                      style="background:linear-gradient(135deg,#7c3aed,#6d28d9)">
+                <i class="fas fa-magic"></i> Generar con IA
+              </button>
+              <span id="aiStatus" style="font-size:0.8rem;color:var(--text-muted)"></span>
+            </div>
+          </div>
+          <div id="aiResult" style="display:none;margin-top:12px;padding:12px 16px;border-radius:8px;"></div>
+        </div>
+      </div>
+
+      <form action="/commands/subbot/<%= subbot.id %>/create" method="POST">
+        <div class="form-group">
+          <label for="name"><i class="fas fa-terminal"></i> Nombre del Comando</label>
+          <div class="input-with-prefix">
+            <span class="input-prefix"><%= subbot.prefix %></span>
+            <input type="text" id="name" name="name" placeholder="mi_comando" required 
+                   pattern="[a-z0-9_]+" maxlength="30"
+                   oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9_]/g, '')">
+          </div>
+          <small class="form-help">Solo minúsculas, números y guiones bajos. Ej: saludo, info, ayuda</small>
+        </div>
+
+        <div class="form-group">
+          <label for="aliases"><i class="fas fa-tags"></i> Alias (opcional)</label>
+          <input type="text" id="aliases" name="aliases" placeholder="alias1,alias2" maxlength="100">
+          <small class="form-help">Nombres alternativos separados por coma. Ej: hola,hey,hi</small>
+        </div>
+
+        <div class="form-group">
+          <label for="description"><i class="fas fa-align-left"></i> Descripción</label>
+          <textarea id="description" name="description" rows="3" placeholder="¿Qué hace este comando?" maxlength="500"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="response_type"><i class="fas fa-palette"></i> Tipo de Respuesta</label>
+          <select id="response_type" name="response_type" required onchange="toggleImageFields()">
+            <option value="text">📝 Solo Texto</option>
+            <option value="image">🖼️ Imagen + Mensaje</option>
+            <option value="sticker">🎨 Sticker</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="image-url-group" style="display:none">
+          <label for="image_url"><i class="fas fa-link"></i> URL de la Imagen</label>
+          <input type="url" id="image_url" placeholder="https://ejemplo.com/imagen.jpg" oninput="updateContentField()">
+          <small class="form-help">URL directa de la imagen (debe terminar en .jpg, .png, .gif, etc.)</small>
+        </div>
+
+        <div class="form-group">
+          <label for="response_content"><i class="fas fa-code"></i> Contenido de Respuesta</label>
+          <textarea id="response_content" name="response_content" rows="6" required
+                    placeholder="Escribe lo que responderá el bot...&#10;&#10;Variables disponibles:&#10;{user} - Nombre del usuario&#10;{number} - Número del usuario&#10;{name} - Nombre del bot&#10;{time} - Hora actual&#10;{date} - Fecha actual"
+                    style="font-family: var(--font-mono); font-size: 0.9rem;"></textarea>
+          <small class="form-help">
+            <strong>Variables:</strong> {"{"}user{"}"} = usuario, {"{"}number{"}"} = número, {"{"}name{"}"} = bot name, {"{"}time{"}"} = hora, {"{"}date{"}"} = fecha
+          </small>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fas fa-eye"></i> Vista Previa</label>
+          <div class="preview-box" id="preview-box">
+            <div class="preview-header">
+              <span class="preview-badge">PREVIEW</span>
+              <span><%= subbot.prefix %><span id="preview-name">comando</span></span>
+            </div>
+            <div class="preview-content" id="preview-content">
+              <div class="preview-placeholder">Escribe el contenido para ver la vista previa...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <a href="/commands/subbot/<%= subbot.id %>" class="btn btn-ghost">
+            <i class="fas fa-times"></i> Cancelar
+          </a>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-check"></i> Crear Comando
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<style>
+.preview-box { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.preview-header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg-card); border-bottom: 1px solid var(--border-color); font-family: var(--font-mono); font-size: 0.8rem; }
+.preview-badge { font-size: 0.6rem; font-weight: 700; padding: 2px 6px; background: var(--primary); color: white; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+.preview-content { padding: 14px 16px; font-size: 0.9rem; min-height: 40px; white-space: pre-wrap; word-break: break-word; }
+.preview-placeholder { color: var(--text-muted); font-style: italic; font-size: 0.8rem; }
+</style>
+
+<script>
+// Toggle image fields
+function toggleImageFields() {
+  const type = document.getElementById('response_type').value;
+  const imgGroup = document.getElementById('image-url-group');
+  const contentLabel = document.querySelector('.form-group label[for="response_content"] i');
+  if (type === 'image') {
+    imgGroup.style.display = 'block';
+    document.querySelector('.form-group label[for="response_content"]').innerHTML = '<i class="fas fa-align-left"></i> Mensaje / Caption';
+  } else {
+    imgGroup.style.display = 'none';
+    document.querySelector('.form-group label[for="response_content"]').innerHTML = '<i class="fas fa-code"></i> Contenido de Respuesta';
+  }
+}
+
+function updateContentField() {
+  const type = document.getElementById('response_type').value;
+  const imgUrl = document.getElementById('image_url').value;
+  const caption = document.getElementById('response_content').value;
+  if (type === 'image' && imgUrl) {
+    document.getElementById('response_content').value = imgUrl + '|' + caption;
+  }
+}
+
+// Command Preview
+const nameInput = document.getElementById('name');
+const contentInput = document.getElementById('response_content');
+const previewName = document.getElementById('preview-name');
+const previewContent = document.getElementById('preview-content');
+
+function updatePreview() {
+  const name = nameInput.value || 'comando';
+  previewName.textContent = name;
+  
+  let content = contentInput.value || '';
+  if (!content) {
+    previewContent.innerHTML = '<div class="preview-placeholder">Escribe el contenido para ver la vista previa...</div>';
+    return;
+  }
+  
+  // Replace variables with colored placeholders
+  let html = content
+    .replace(/{user}/g, '<span class="preview-var">Usuario</span>')
+    .replace(/{number}/g, '<span class="preview-var">5214181234567</span>')
+    .replace(/{name}/g, '<span class="preview-var"><%= subbot.name %></span>')
+    .replace(/{time}/g, '<span class="preview-var">14:30</span>')
+    .replace(/{date}/g, '<span class="preview-var">25/07/2026</span>');
+  
+  previewContent.innerHTML = html + '<style>.preview-var { color: #60a5fa; font-weight: 500; }</style>';
+}
+
+nameInput.addEventListener('input', updatePreview);
+contentInput.addEventListener('input', updatePreview);
+
+// ─── AI Generator ───
+function generateWithAI() {
+  const prompt = document.getElementById('aiPrompt').value.trim();
+  if (!prompt || prompt.length < 5) {
+    showAiResult('error', 'Describe qué debe hacer el comando (mín 5 caracteres).');
+    return;
+  }
+  
+  const btn = document.getElementById('aiGenerateBtn');
+  const status = document.getElementById('aiStatus');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+  status.textContent = '⌛ La IA está creando tu comando...';
+  
+  fetch('/commands/ai-generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt, subbotId: '<%= subbot.id %>' })
+  })
+  .then(r => r.json())
+  .then(data => {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-magic"></i> Generar con IA';
+    status.textContent = '';
+    
+    if (data.success) {
+      showAiResult('success', 
+        '<i class="fas fa-check-circle"></i> Comando "<strong>' + data.command.name + '</strong>" generado!<br>' +
+        '<small style="color:var(--text-secondary)">Descripción: ' + escapeHtml(data.command.description) + '<br>' +
+        'Archivo: <code>src/commands/plugins/' + data.command.name + '.ts</code></small><br><br>' +
+        '<span style="font-size:0.8rem;color:var(--text-muted)">Reinicia el bot para que el comando esté disponible.</span>'
+      );
+      // Pre-fill the form
+      document.getElementById('name').value = data.command.name;
+      if (data.command.aliases && data.command.aliases.length) {
+        document.getElementById('aliases').value = data.command.aliases.join(',');
+      }
+      document.getElementById('description').value = data.command.description;
+      document.getElementById('response_content').value = 'Comando generado por IA: ' + data.command.name;
+      updatePreview();
+    } else {
+      showAiResult('error', '<i class="fas fa-exclamation-circle"></i> ' + (data.error || 'Error desconocido'));
+    }
+  })
+  .catch(err => {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-magic"></i> Generar con IA';
+    status.textContent = '';
+    showAiResult('error', '<i class="fas fa-exclamation-circle"></i> Error de conexión: ' + err.message);
+  });
+}
+
+function showAiResult(type, html) {
+  const el = document.getElementById('aiResult');
+  el.style.display = 'block';
+  if (type === 'success') {
+    el.style.background = 'rgba(34,197,94,0.1)';
+    el.style.border = '1px solid rgba(34,197,94,0.2)';
+    el.style.color = '#34d399';
+  } else {
+    el.style.background = 'rgba(239,68,68,0.1)';
+    el.style.border = '1px solid rgba(239,68,68,0.2)';
+    el.style.color = '#ef4444';
+  }
+  el.innerHTML = html;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+</script>
+
+<%- include('../partials/footer') %>
