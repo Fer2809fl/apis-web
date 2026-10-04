@@ -1,0 +1,180 @@
+<%- include("../partials/header") %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-bolt"></i> Automatizaciones</h1>
+      <p>Crea flujos visuales tipo n8n para tus Sub-Bots</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <% if (typeof flows !== "undefined" && flows.length > 0) { %>
+        <div class="commands-list">
+          <% flows.forEach(function(flow) { %>
+            <div class="command-card">
+              <div class="command-header">
+                <div class="command-name">
+                  <i class="fas fa-bolt" style="color:var(--primary)"></i>
+                  <code><%= flow.subbot_prefix %><%= flow.name %></code>
+                  <span class="badge badge-info">Flujo</span>
+                  <% if (flow.is_published) { %>
+                    <span class="badge badge-success"><i class="fas fa-store"></i> Publicado</span>
+                  <% } %>
+                </div>
+                <div class="command-actions">
+                  <a href="/flows/edit/<%= flow.id %>" class="btn btn-sm btn-ghost" title="Editar flujo">
+                    <i class="fas fa-edit"></i>
+                  </a>
+                  <div class="btn-group" style="display:inline-flex;gap:2px">
+                    <a href="/flows/<%= flow.id %>/download/js" class="btn btn-sm btn-ghost" title="Descargar .js (ESM)" style="color:var(--success);border-color:rgba(34,197,94,0.3)">
+                      <i class="fab fa-js"></i>
+                    </a>
+                    <a href="/flows/<%= flow.id %>/download/ts" class="btn btn-sm btn-ghost" title="Descargar .ts" style="color:#3178c6;border-color:rgba(49,120,198,0.3)">
+                      <i class="fas fa-file-code"></i>
+                    </a>
+                    <a href="/flows/<%= flow.id %>/download/json" class="btn btn-sm btn-ghost" title="Descargar .json (Manifiesto)" style="color:#f59e0b;border-color:rgba(245,158,11,0.3)">
+                      <i class="fas fa-file-code"></i>
+                    </a>
+                  </div>
+                  <% if (flow.is_published) { %>
+                    <form action="/flows/<%= flow.id %>/unpublish" method="POST" style="display:inline"
+                          onsubmit="return confirm('¿Retirar este flujo del Marketplace?')">
+                      <button type="submit" class="btn btn-sm btn-ghost" title="Retirar del Marketplace"
+                              style="color:var(--warning);border-color:rgba(245,158,11,0.3)">
+                        <i class="fas fa-store-slash"></i>
+                      </button>
+                    </form>
+                  <% } %>
+                  <form action="/flows/<%= flow.id %>/delete" method="POST" style="display:inline"
+                        onsubmit="return confirm('Eliminar este flujo?')">
+                    <button type="submit" class="btn btn-sm btn-danger" title="Eliminar">
+                      <i class="fas fa-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </div>
+              <div class="command-body">
+                <p><%= flow.description || "Flujo visual sin descripcion" %></p>
+                <div class="command-meta">
+                  <span class="cmd-badge"><i class="fas fa-robot"></i> <%= flow.subbot_name %></span>
+                  <span class="cmd-uses"><i class="fas fa-play"></i> <%= flow.uses_count || "0" %> ejecuciones</span>
+                </div>
+              </div>
+              <% if (!flow.is_published) { %>
+                <div class="command-footer">
+                  <form action="/flows/<%= flow.id %>/publish" method="POST" class="publish-form">
+                    <select name="category" required class="input-sm">
+                      <option value="">Categoria...</option>
+                      <option value="general">General</option>
+                      <option value="diversion">Diversion</option>
+                      <option value="utilidad">Utilidad</option>
+                      <option value="moderacion">Moderacion</option>
+                      <option value="economia">Economia</option>
+                      <option value="imagenes">Imagenes</option>
+                      <option value="anime">Anime</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-secondary">
+                      <i class="fas fa-store"></i> Publicar en Marketplace
+                    </button>
+                  </form>
+                </div>
+              <% } %>
+            </div>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div class="empty-state">
+          <i class="fas fa-bolt"></i>
+          <h3>Sin automatizaciones</h3>
+          <p>Crea flujos visuales tipo n8n. Conecta nodos, APIs, condiciones y mas.</p>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-plus-circle"></i> Crear nuevo flujo</h2>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+        <a href="/flows/workspace" class="btn btn-glow" style="flex:1;justify-content:center;padding:16px 24px;text-align:center;flex-direction:column;gap:6px;min-height:80px">
+          <i class="fas fa-cube" style="font-size:1.3rem"></i>
+          <span style="font-size:0.85rem">Taller Sin Bot</span>
+          <span style="font-size:0.65rem;opacity:0.7">Diseña flujos sin necesidad de un bot vinculado</span>
+        </a>
+      </div>
+      
+      <% if (typeof subbots !== "undefined" && subbots.length > 0) { %>
+        <div style="margin-bottom:10px;font-size:0.78rem;color:var(--text-muted);display:flex;align-items:center;gap:8px">
+          <i class="fas fa-robot"></i> Crea para un Sub-Bot específico:
+        </div>
+        <div class="subbot-mini-list">
+          <% subbots.forEach(function(sb) { %>
+            <a href="/flows/create/<%= sb.id %>" class="subbot-mini-card">
+              <div class="subbot-mini-info">
+                <div class="subbot-mini-name"><%= sb.name %></div>
+                <div class="subbot-mini-prefix">Prefijo: "<%= sb.prefix %>"</div>
+              </div>
+              <i class="fas fa-plus-circle" style="color:var(--primary)"></i>
+            </a>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div style="padding:12px;background:var(--bg-input);border-radius:8px;font-size:0.82rem;color:var(--text-secondary);text-align:center">
+          <i class="fas fa-info-circle"></i> No tienes Sub-Bots aún. Usa el <strong>Taller Sin Bot</strong> para diseñar flujos que luego podrás asignar.
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- ─── Quick Command Creator ─── -->
+  <% if (typeof subbots !== "undefined" && subbots.length > 0) { %>
+  <div class="card" style="border-color:rgba(139,92,246,0.25);background:linear-gradient(135deg,rgba(139,92,246,0.04),transparent)">
+    <div class="card-header" style="border-color:rgba(139,92,246,0.15)">
+      <h2><i class="fas fa-bolt" style="color:#a78bfa"></i> Comando Rápido</h2>
+      <span class="badge" style="background:rgba(139,92,246,0.15);color:#a78bfa">Sin flujo</span>
+    </div>
+    <div class="card-body">
+      <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:14px">
+        <i class="fas fa-info-circle"></i> Crea un comando de texto simple sin necesidad de abrir el editor de flujos.
+      </p>
+      <form action="/flows/quick-command/create" method="POST">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+          <div class="form-group" style="margin:0">
+            <label for="qc-subbot" style="font-size:0.75rem"><i class="fas fa-robot"></i> Sub-Bot</label>
+            <select id="qc-subbot" name="subbotId" required class="input-sm" style="width:100%">
+              <option value="">Seleccionar...</option>
+              <% subbots.forEach(function(sb) { %>
+                <option value="<%= sb.id %>"><%= sb.name %> (<%= sb.prefix %>)</option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label for="qc-name" style="font-size:0.75rem"><i class="fas fa-terminal"></i> Nombre</label>
+            <input type="text" id="qc-name" name="name" placeholder="saludo" required class="input-sm" style="width:100%"
+                   pattern="[a-z0-9_]+" oninput="this.value=this.value.toLowerCase().replace(/[^a-z0-9_]/g,'')">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label for="qc-desc" style="font-size:0.75rem"><i class="fas fa-align-left"></i> Descripción</label>
+          <input type="text" id="qc-desc" name="description" placeholder="Saluda al usuario" class="input-sm" style="width:100%">
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label for="qc-content" style="font-size:0.75rem"><i class="fas fa-code"></i> Respuesta</label>
+          <textarea id="qc-content" name="response_content" rows="2" required class="input-sm" style="width:100%;resize:vertical;font-family:var(--font-mono);font-size:0.82rem"
+                    placeholder="Ej: ¡Hola {user}! ¿Cómo estás? 🤖"></textarea>
+          <small style="font-size:0.65rem;color:var(--text-muted)">Variables: {user}, {number}, {name}, {time}, {date}</small>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary" style="background:linear-gradient(135deg,#7c3aed,#6d28d9)">
+          <i class="fas fa-bolt"></i> Crear Comando Rápido
+        </button>
+      </form>
+    </div>
+  </div>
+  <% } %>
+</div>
+
+<%- include("../partials/footer") %>
