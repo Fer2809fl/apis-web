@@ -1,0 +1,64 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <h1><i class="fas fa-qrcode"></i> Vincular: <%= subbot.name %></h1>
+  </div>
+
+  <div class="card">
+    <div class="card-body text-center">
+      <div class="pairing-info">
+        <i class="fas fa-link" style="font-size: 3rem; color: var(--primary); margin-bottom: 1rem;"></i>
+        <h2>Vinculación con WhatsApp</h2>
+        <p>Para vincular este Sub-Bot, tienes dos opciones:</p>
+      </div>
+
+      <div class="pairing-methods">
+        <div class="pairing-method">
+          <div class="method-number">1</div>
+          <h3>Desde el Bot Principal</h3>
+          <p>Envía este comando al chat del bot principal de WhatsApp:</p>
+          <div class="code-block large">
+            <code>.code <%= subbot.id %></code>
+          </div>
+          <p class="text-muted">Recibirás un código de vinculación. Ingresa ese código en WhatsApp > Dispositivos vinculados > Vincular con número.</p>
+        </div>
+
+        <div class="pairing-divider">
+          <span>O</span>
+        </div>
+
+        <div class="pairing-method">
+          <div class="method-number">2</div>
+          <h3>Vinculación Directa</h3>
+          <p>Una vez vinculado el Sub-Bot, su configuración se sincronizará automáticamente con la web. Podrás gestionar comandos, nombre, prefijo y logo desde aquí.</p>
+          <div class="pairing-steps">
+            <div class="step">
+              <span class="step-icon">📱</span>
+              <span>Abre WhatsApp > Dispositivos vinculados</span>
+            </div>
+            <div class="step">
+              <span class="step-icon">🔗</span>
+              <span>Selecciona "Vincular con número de teléfono"</span>
+            </div>
+            <div class="step">
+              <span class="step-icon">✅</span>
+              <span>Ingresa el código que recibiste del bot</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pairing-note">
+        <i class="fas fa-info-circle"></i>
+        <p>Después de vincular, el Sub-Bot aparecerá como "Online" en el dashboard y podrás gestionarlo completamente desde la web.</p>
+      </div>
+
+      <a href="/subbots/<%= subbot.id %>" class="btn btn-primary">
+        <i class="fas fa-arrow-left"></i> Volver al Sub-Bot
+      </a>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>
