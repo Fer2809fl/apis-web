@@ -1,0 +1,64 @@
+# Blueprint de Render para la WEB. (El bot NO va aquí: corre en su propio servidor.)
+services:
+  - type: web
+    name: asta-web
+    runtime: node
+    plan: free            # con "free" Render duerme el servicio tras 15 min sin visitas (ver README)
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: BOT_API_KEY          # la MISMA que pondrás en el bot
+        sync: false
+      - key: BASE_URL             # https://TU-SERVICIO.onrender.com
+        sync: false
+      - key: DATABASE_URL         # Postgres (Neon / Supabase / Render Postgres)
+        sync: false
+      - key: OLD_HOSTS
+        value: astabot.hidenplay.net
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RECAPTCHA_SITE_KEY
+        sync: false
+      - key: RECAPTCHA_SECRET_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: MASTER_ADMIN_EMAIL
+        sync: false
+      - key: MASTER_ADMIN_USERNAME
+        sync: false
+      - key: MASTER_ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: FB_COOKIE
+        sync: false
+      - key: TIKTOK_COOKIE
+        sync: false
+      - key: IG_SESSION_ID
+        sync: false
