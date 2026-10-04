@@ -1,0 +1,60 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-users"></i> Nueva Tarjeta de Comunidad</h1>
+      <p>Foto + botón que lleva a una URL (redes, discord, proyectos, lo que quieras)</p>
+    </div>
+    <a href="/minecraft/comunidad/ver" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Volver</a>
+  </div>
+
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <div class="card" style="max-width:700px;margin:0 auto">
+    <div class="card-header">
+      <h2><i class="fas fa-cube"></i> Datos de la tarjeta</h2>
+    </div>
+    <div class="card-body">
+      <form action="/minecraft/admin/comunidad/create" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label><i class="fas fa-heading"></i> Título</label>
+          <input type="text" name="title" required maxlength="100" placeholder="Ej: Discord de la comunidad">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-align-left"></i> Descripción corta (opcional)</label>
+          <textarea name="description" rows="3" placeholder="De qué se trata este enlace..." style="font-size:0.9rem;line-height:1.6"></textarea>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-image"></i> URL de Foto (opcional)</label>
+          <input type="url" name="image_url" placeholder="https://ejemplo.com/imagen.jpg">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-upload"></i> O sube una foto (opcional)</label>
+          <input type="file" name="photo" accept=".png,.jpg,.jpeg,.gif,.webp">
+          <small style="color:var(--text-muted);display:block;margin-top:4px">Si subes una foto, se usará en lugar de la URL de arriba.</small>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-tag"></i> Texto del botón</label>
+          <input type="text" name="button_label" maxlength="40" placeholder="Abrir">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-link"></i> URL a la que lleva el botón</label>
+          <input type="url" name="button_url" required placeholder="https://discord.gg/tuservidor">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-sort-numeric-down"></i> Orden (opcional)</label>
+          <input type="number" name="sort_order" placeholder="0">
+          <small style="color:var(--text-muted);display:block;margin-top:4px">Las tarjetas con número más bajo aparecen primero. Puedes agregar todas las que quieras.</small>
+        </div>
+        <div class="form-actions">
+          <a href="/minecraft/comunidad/ver" class="btn btn-ghost"><i class="fas fa-times"></i> Cancelar</a>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Publicar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>
