@@ -1,0 +1,836 @@
+<%- include('../partials/header') %>
+
+<div class="page" style="max-width:920px">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-plug" style="color:var(--accent)"></i> APIs</h1>
+      <p>API pública de Asta Bot. Cada key tiene su propio límite diario <strong>por API</strong> y se envía con header <code>x-api-key</code> o <code>?key=</code>.</p>
+    </div>
+  </div>
+
+  <% if (success) { %><div class="alert alert-success" style="margin-bottom:16px"><%= success %></div><% } %>
+  <% if (error) { %><div class="alert alert-danger" style="margin-bottom:16px"><%= error %></div><% } %>
+
+  <!-- ─── Tu plan ─── -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="card-header">
+      <h2><i class="fas fa-crown"></i> Tu plan</h2>
+      <span class="badge <%= plan.tier === 'admin' ? 'badge-danger' : (plan.tier === 'vip' ? 'badge-warning' : 'badge-info') %>">
+        <%= plan.tier === 'admin' ? 'ADMIN · sin límite' : (plan.tier === 'vip' ? 'VIP' : 'FREE') %>
+      </span>
+    </div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px">
+        <div class="apis-plan-stat">
+          <span class="apis-plan-stat-value"><%= plan.maxKeys === -1 ? '∞' : plan.maxKeys %></span>
+          <span class="apis-plan-stat-label">keys disponibles</span>
+        </div>
+        <div class="apis-plan-stat">
+          <span class="apis-plan-stat-value"><%= keys.length %></span>
+          <span class="apis-plan-stat-label">keys creadas</span>
+        </div>
+        <div class="apis-plan-stat">
+          <span class="apis-plan-stat-value"><%= plan.tier === 'admin' ? '∞' : (plan.tier === 'vip' ? '150' : '35') %></span>
+          <span class="apis-plan-stat-label">peticiones / día / API</span>
+        </div>
+      </div>
+      <p style="font-size:0.8rem;color:var(--text-secondary)">
+        El límite <strong>ya no es un tope total diario</strong>: cada API tiene su propio tope y cada key puede usar menos (nunca más) del tope de tu plan.
+        <% if (plan.tier === 'admin') { %>Como admin puedes poner cuantos límites quieras — incluso casos como <code>-1</code> = ilimitado. <% } %>
+      </p>
+    </div>
+  </div>
+
+  <!-- ─── Crear key ─── -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+    <h2 style="font-size:1.05rem;display:flex;align-items:center;gap:8px"><i class="fas fa-key"></i> Mis keys</h2>
+    <button type="button" class="btn btn-primary" id="newKeyBtn"
+            <%= plan.maxKeys !== -1 && keys.length >= plan.maxKeys ? 'disabled' : '' %>>
+      <i class="fas fa-plus"></i> Crear key
+      <% if (plan.maxKeys !== -1) { %><span style="opacity:0.7;font-weight:400">(<%= keys.length %>/<%= plan.maxKeys %>)</span><% } %>
+    </button>
+  </div>
+
+  <% if (keys.length === 0) { %>
+    <div class="card" style="text-align:center;padding:48px 20px">
+      <i class="fas fa-key" style="font-size:2.2rem;opacity:0.3;margin-bottom:10px;display:block"></i>
+      <h3 style="color:var(--text-secondary);font-weight:500;margin-bottom:6px">Aún no tienes keys</h3>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:16px">Crea tu primera key y empieza a usar la API en segundos.</p>
+    </div>
+  <% } else { %>
+    <% keys.forEach(function(key, i) { %>
+      <div class="card apis-key-card" id="key-card-<%= key.id %>" style="margin-bottom:16px">
+        <!-- Acciones rápidas: regenerar / eliminar -->
+        <div class="apis-key-regen" style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px">
+          <button type="button" class="btn btn-sm" data-act="regen" data-id="<%= key.id %>" title="Regenerar (la vieja deja de funcionar al instante)">
+            <i class="fas fa-rotate"></i> Regenerar
+          </button>
+          <button type="button" class="btn btn-sm btn-danger-ghost" data-act="delete" data-id="<%= key.id %>" title="Eliminar key"
+                  <%= (plan.tier === 'free' && keys.length <= 1) ? 'style="display:none"' : '' %>>
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </div>
+
+        <div class="card-header" style="flex-wrap:wrap">
+          <h2 style="font-size:1rem;display:flex;align-items:center;gap:8px;min-width:0">
+            <i class="fas fa-key <%= i === 0 ? 'apis-key-active' : '' %>"></i>
+            <span class="apis-key-name"><%= key.name || 'API Key' %></span>
+          </h2>
+          <span class="badge <%= key.tier === 'admin' ? 'badge-danger' : (key.tier === 'vip' ? 'badge-warning' : 'badge-info') %>">
+            <%= key.tier === 'admin' ? 'ADMIN · sin límite' : (key.tier === 'vip' ? 'VIP' : 'FREE') %>
+          </span>
+        </div>
+
+        <div class="card-body">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <code class="apis-key-code" data-key="<%= key.key_value %>"
+                  style="font-size:0.85rem;background:var(--bg-card);padding:8px 12px;border-radius:8px;cursor:pointer;flex:1;min-width:220px;border:1px solid var(--border-color)" title="Tocar para copiar"><%= key.key_value %></code>
+            <button type="button" class="btn btn-sm" onclick="copyApiKey(this)" style="border:1px solid var(--border-color)">
+              <i class="fas fa-copy"></i>
+            </button>
+            <button type="button" class="btn btn-sm" data-act="edit" data-id="<%= key.id %>" style="border:1px solid var(--border-color)">
+              <i class="fas fa-sliders-h"></i> Límites
+            </button>
+          </div>
+          <% if (key.regenerated_at) { %>
+            <div class="apis-regen-countdown" data-regen="<%= key.regenerated_at %>" style="font-size:0.72rem;color:var(--text-muted);margin-top:8px"></div>
+          <% } %>
+
+          <!-- Uso por API -->
+          <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
+            <% endpoints.forEach(function(ep) {
+              const limit = key.endpointLimits && (ep.id in key.endpointLimits) ? key.endpointLimits[ep.id] : (plan.caps[ep.id] ?? 35);
+              const used = (key.usageToday && key.usageToday[ep.id]) || 0;
+              const pct = limit === -1 ? 8 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
+            %>
+              <div class="apis-endpoint-usage">
+                <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:4px">
+                  <span style="font-weight:600"><%= ep.label %></span>
+                  <span style="color:var(--text-muted)"><%= used %> / <%= limit === -1 ? '∞' : limit %></span>
+                </div>
+                <div class="apis-usage-bar"><div style="width:<%= pct %>%;background:var(--accent);<%= pct >= 90 && limit !== -1 ? 'background:#f59e0b' : '' %>"></div></div>
+              </div>
+            <% }); %>
+          </div>
+
+          <!-- Editor de límites (inline) -->
+          <form class="apis-key-editor" data-keyid="<%= key.id %>" style="display:none;margin-top:18px;border-top:1px solid var(--border-color);padding-top:16px">
+            <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px">
+              Límites diarios <strong>por API</strong> para esta key
+              <% if (plan.tier !== 'admin') { %>(máx. <%= plan.caps[endpoints[0]?.id] ?? 35 %> por API según tu plan)<% } else { %>(vacío = ilimitado)<% } %>:
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:8px">
+              <% endpoints.forEach(function(ep) {
+                const cur = key.endpointLimits && (ep.id in key.endpointLimits) ? key.endpointLimits[ep.id] : (plan.caps[ep.id] ?? 35);
+              %>
+                <label style="font-size:0.72rem;color:var(--text-muted)">
+                  <%= ep.label %>
+                  <input type="number" name="limits[<%= ep.id %>]" data-endpoint="<%= ep.id %>" value="<%= cur === -1 ? '' : cur %>"
+                         min="0" <% if (plan.tier !== 'admin') { %> max="<%= plan.caps[ep.id] ?? 35 %>" <% } %>
+                         placeholder="<%= plan.tier === 'admin' ? 'ilimitado' : (plan.caps[ep.id] ?? 35) %>"
+                         style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:8px;padding:7px 9px;color:var(--text-primary);font-size:0.85rem">
+                </label>
+              <% }); %>
+            </div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:10px">
+              Nombre de la key
+              <input type="text" name="name" value="<%= key.name || '' %>" maxlength="60" placeholder="Mi API Key"
+                     style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:8px;padding:7px 9px;color:var(--text-primary);font-size:0.85rem">
+            </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-check"></i> Guardar</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-act="cancel"><i class="fas fa-times"></i> Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    <% }); %>
+  <% } %>
+
+  <!-- ─── Zona de Descargas ─── -->
+  <div class="card apis-zone-card" id="zona-descargas" style="margin-top:8px">
+    <div class="card-header">
+      <h2><i class="fas fa-download" style="color:#3b82f6"></i> Zona de Descargas</h2>
+      <% if (keys.length > 1) { %>
+        <select id="docKeySelect" style="font-size:0.78rem;background:var(--bg-input);border:1px solid var(--border-color);border-radius:8px;padding:6px 10px;color:var(--text-primary)">
+          <% keys.forEach(function(key) { %>
+            <option value="<%= key.key_value %>" <%= key.key_value === keys[0].key_value ? 'selected' : '' %>><%= key.name || 'API Key' %>…</option>
+          <% }); %>
+        </select>
+      <% } %>
+    </div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('instagram')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4)"><i class="fab fa-instagram"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/dl/instagram</span>
+          <span class="apis-endpoint-desc">Fotos, videos y reels</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('facebook')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#1877f2,#0a58c9)"><i class="fab fa-facebook-f"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/dl/facebook</span>
+          <span class="apis-endpoint-desc">Videos públicos de Facebook</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('youtube')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#ff0000,#b30000)"><i class="fab fa-youtube"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/dl/youtube</span>
+          <span class="apis-endpoint-desc">Video (mp4) o audio (mp3)</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('tiktok')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#010101,#25f4ee,#fe2c55)"><i class="fab fa-tiktok"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/dl/tiktok</span>
+          <span class="apis-endpoint-desc">Videos, perfil y búsqueda</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('sticker')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9)"><i class="fas fa-sticky-note"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/sticker</span>
+          <span class="apis-endpoint-desc">Crea stickers desde imágenes/gifs</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Zona IA ─── -->
+  <div class="card apis-zone-card" id="zona-ia" style="margin-top:20px">
+    <div class="card-header">
+      <h2><i class="fas fa-wand-magic-sparkles" style="color:#a855f7"></i> IA</h2>
+      <span class="badge badge-info">Crear imágenes</span>
+    </div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('ali')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#7c3aed,#a855f7,#ec4899)"><i class="fas fa-wand-magic-sparkles"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path"><strong>Ali · AI Image</strong></span>
+          <span class="apis-endpoint-desc">Crear imágenes con IA desde un prompt</span>
+        </span>
+        <span class="badge badge-secondary"><%= (() => { const key = keys[0]; const limit = key && key.endpointLimits && ('ali' in key.endpointLimits) ? key.endpointLimits.ali : (plan.caps.ali ?? 35); const used = key && key.usageToday && key.usageToday.ali ? key.usageToday.ali : 0; return used + ' / ' + (limit === -1 ? '∞' : limit); })() %></span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <p style="font-size:.76rem;color:var(--text-muted);margin:2px 2px 0">
+        Usa tu API key para generar imágenes. Abre <strong>Ali · AI Image</strong> para ver la URL, parámetros y ejemplos.
+      </p>
+    </div>
+  </div>
+
+  <!-- ─── Otros ─── -->
+  <div class="card apis-zone-card" style="margin-top:20px">
+    <div class="card-header">
+      <h2><i class="fas fa-book" style="color:var(--text-muted)"></i> Otros</h2>
+    </div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('me')">
+        <span class="apis-endpoint-icon" style="background:var(--bg-input);border:1px solid var(--border-color)"><i class="fas fa-key" style="color:var(--text-secondary)"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/me</span>
+          <span class="apis-endpoint-desc">Info de tu key (límite y uso por API)</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Modal: crear key ─── -->
+<div class="modal-overlay" id="newKeyModal" style="display:none" onclick="if(event.target===this)closeNewKeyModal()">
+  <div class="modal-card" style="max-width:560px;width:94%">
+    <div class="modal-header">
+      <h3><i class="fas fa-plus-circle"></i> Crear key</h3>
+      <button class="modal-close" onclick="closeNewKeyModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:12px">
+        Define cuántas peticiones por día puede hacer esta key <strong>en cada API</strong>.
+        <% if (plan.tier !== 'admin') { %>No puedes superar el tope de tu plan (<%= plan.caps[endpoints[0]?.id] ?? 35 %> por API).<% } %>
+      </p>
+      <form id="newKeyForm">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px">
+          <% endpoints.forEach(function(ep) { %>
+            <label style="font-size:0.72rem;color:var(--text-muted)">
+              <%= ep.label %>
+              <input type="number" name="limits[<%= ep.id %>]" data-endpoint="<%= ep.id %>"
+                     value="<%= plan.caps[ep.id] ?? 35 %>" min="0"
+                     <% if (plan.tier !== 'admin') { %> max="<%= plan.caps[ep.id] ?? 35 %>" <% } %>
+                     placeholder="<%= plan.tier === 'admin' ? 'ilimitado' : (plan.caps[ep.id] ?? 35) %>"
+                     style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;color:var(--text-primary);font-size:0.9rem">
+            </label>
+          <% }); %>
+        </div>
+        <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:16px">
+          Nombre de la key (opcional)
+          <input type="text" name="name" maxlength="60" placeholder="Mi API Key"
+                 style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;color:var(--text-primary);font-size:0.9rem">
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeNewKeyModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="newKeySubmit"><i class="fas fa-key"></i> Crear key</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Modal de documentación por endpoint ─── -->
+<div class="modal-overlay" id="apiDocsModal" style="display:none" onclick="if(event.target===this)closeApiDocs()">
+  <div class="modal-card apis-doc-modal" style="max-width:660px;width:94%">
+    <div class="apis-doc-header" id="apiDocsHeader">
+      <button class="modal-close apis-doc-close" onclick="closeApiDocs()">&times;</button>
+      <span class="apis-doc-icon" id="apiDocsIcon"><i class="fas fa-book"></i></span>
+      <div class="apis-doc-headtext">
+        <h3 id="apiDocsTitle">Endpoint</h3>
+        <span class="apis-doc-path" id="apiDocsPath"></span>
+      </div>
+    </div>
+    <div class="modal-body" style="max-height:72vh;overflow-y:auto">
+      <p id="apiDocsDesc" class="apis-doc-desc"></p>
+
+      <span class="apis-doc-label"><i class="fas fa-link"></i> URL de la petición</span>
+      <button type="button" class="apis-doc-url" id="apiDocsUrlBtn" onclick="copyApiDocsUrl()" title="Tocar para copiar">
+        <code id="apiDocsUrl"></code>
+        <span class="apis-doc-url-copy"><i class="fas fa-copy"></i></span>
+      </button>
+
+      <span class="apis-doc-label" style="margin-top:18px;display:block"><i class="fas fa-code"></i> Código de ejemplo</span>
+      <div class="apis-lang-tabs" style="display:flex;gap:6px;margin:8px 0 10px">
+        <button type="button" class="apis-lang-tab active" data-lang="javascript" onclick="switchApiLang('javascript')">JavaScript</button>
+        <button type="button" class="apis-lang-tab" data-lang="python" onclick="switchApiLang('python')">Python</button>
+        <button type="button" class="apis-lang-tab" data-lang="typescript" onclick="switchApiLang('typescript')">TypeScript</button>
+      </div>
+      <div class="apis-doc-codebox">
+        <button type="button" class="apis-doc-code-copy" onclick="copyApiDocsCode()" title="Copiar código"><i class="fas fa-copy"></i></button>
+        <pre><code id="apiDocsCode"></code></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.apis-plan-stat {
+  padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-color);
+  background: var(--bg-card); display: flex; flex-direction: column; gap: 4px;
+}
+.apis-plan-stat-value { font-size: 1.35rem; font-weight: 700; }
+.apis-plan-stat-label { font-size: 0.72rem; color: var(--text-muted); }
+.apis-endpoint-usage { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-card); }
+.apis-usage-bar { height: 6px; border-radius: 999px; background: var(--bg-input); overflow: hidden; }
+.apis-usage-bar > div { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+.apis-key-active { color: var(--accent); }
+.apis-regen-countdown::before { content: 'Regenerable en '; }
+@keyframes apisFadeInUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.apis-zone-card { animation: apisFadeInUp 0.4s ease both; }
+.apis-zone-card:nth-of-type(2) { animation-delay: 0.06s; }
+.apis-zone-card:nth-of-type(3) { animation-delay: 0.12s; }
+.apis-endpoint-btn {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 14px; background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: 12px; color: var(--text-primary); cursor: pointer; font-size: 0.85rem;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.apis-endpoint-btn:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.18); }
+.apis-endpoint-btn:active { transform: translateY(0) scale(0.99); }
+.apis-endpoint-icon {
+  width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.95rem;
+}
+.apis-endpoint-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.apis-endpoint-path { font-family: 'JetBrains Mono', monospace; }
+.apis-endpoint-desc { font-size: 0.72rem; color: var(--text-muted); }
+.apis-endpoint-btn i.fa-chevron-right { color: var(--text-muted); transition: transform 0.18s ease; }
+.apis-endpoint-btn:hover i.fa-chevron-right { transform: translateX(3px); color: var(--accent); }
+.apis-lang-tab {
+  padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border-color);
+  background: transparent; color: var(--text-secondary); font-size: 0.78rem; cursor: pointer;
+  transition: all 0.15s ease;
+}
+.apis-lang-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+@media (max-width: 640px) { .apis-endpoint-desc { display: none; } }
+
+/* ─── Modal de documentación ─── */
+.apis-doc-modal { padding: 0; overflow: hidden; border-radius: 16px; }
+.apis-doc-header {
+  position: relative; display: flex; align-items: center; gap: 14px;
+  padding: 22px 52px 20px 22px;
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-input) 100%);
+  border-bottom: 1px solid var(--border-color);
+}
+.apis-doc-icon { width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.15rem; box-shadow: 0 6px 16px rgba(0,0,0,0.25); }
+.apis-doc-headtext { min-width: 0; }
+.apis-doc-headtext h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.apis-doc-path { display: block; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; word-break: break-all; }
+.apis-doc-close { position: absolute; top: 14px; right: 14px; margin: 0; }
+.apis-doc-desc { font-size: 0.85rem; color: var(--text-secondary); margin: 18px 0 16px; line-height: 1.55; }
+.apis-doc-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+.apis-doc-url {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  background: var(--bg-card); border: 1px dashed var(--border-color); border-radius: 10px;
+  padding: 12px 14px; margin-top: 8px; cursor: pointer; text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+.apis-doc-url:hover { border-color: var(--accent); border-style: solid; }
+.apis-doc-url:active { transform: scale(0.995); }
+.apis-doc-url code { flex: 1; min-width: 0; font-size: 0.76rem; white-space: nowrap; overflow-x: auto; color: var(--text-primary); }
+.apis-doc-url-copy { flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--bg-input); color: var(--text-secondary); font-size: 0.75rem; }
+.apis-doc-url.apis-copied .apis-doc-url-copy { background: #22c55e; color: #fff; }
+.apis-doc-codebox { position: relative; }
+.apis-doc-codebox pre { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; padding-right: 44px; overflow-x: auto; font-size: 0.78rem; line-height: 1.6; margin: 0; }
+.apis-doc-code-copy { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; transition: background 0.15s ease, color 0.15s ease; }
+.apis-doc-code-copy:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.apis-doc-code-copy.apis-copied { background: #22c55e; color: #fff; border-color: #22c55e; }
+.apis-key-editor input:focus, .notification-preferences input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+</style>
+
+<script>
+const API_BASE = "<%= baseUrl %>";
+const MY_KEYS = <%- JSON.stringify(keys.map(function(k){return {id:k.id, value:k.key_value, name:k.name||'API Key', tier:k.tier};})) %>;
+const DOC_TIER_CAP = "<%= plan.tier %>";
+
+function getDocKey() {
+  const sel = document.getElementById('docKeySelect');
+  if (sel && sel.value) return sel.value;
+  return MY_KEYS.length ? MY_KEYS[0].value : 'TU_KEY';
+}
+
+const API_DOCS = {
+  instagram: {
+    title: "Descargar de Instagram",
+    icon: "fab fa-instagram",
+    color: "linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4)",
+    desc: "Descarga fotos, videos y reels públicos de Instagram. Cada descarga cuenta contra el límite diario de esta API en tu key.",
+    url: function () { return API_BASE + "/api/v1/dl/instagram?url=<link_de_instagram>&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `fetch("${API_BASE}/api/v1/dl/instagram?url=" + encodeURIComponent(url) + "&key=${key}")
+  .then(res => res.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "instagram.mp4";
+    a.click();
+  });`,
+        python: `import requests
+
+url = "https://www.instagram.com/reel/XXXXXXX/"
+r = requests.get(
+    "${API_BASE}/api/v1/dl/instagram",
+    params={"url": url, "key": "${key}"}
+)
+with open("instagram.mp4", "wb") as f:
+    f.write(r.content)`,
+        typescript: `const res = await fetch(
+  \`${API_BASE}/api/v1/dl/instagram?url=\${encodeURIComponent(url)}&key=${key}\`
+);
+const buffer = Buffer.from(await res.arrayBuffer());
+// buffer ya es el video/imagen listo para guardar o enviar`,
+      };
+    },
+  },
+  facebook: {
+    title: "Descargar de Facebook",
+    icon: "fab fa-facebook-f",
+    color: "linear-gradient(135deg,#1877f2,#0a58c9)",
+    desc: "Descarga videos públicos de Facebook (posts, reels y watch). Cada descarga cuenta contra el límite diario de esta API en tu key.",
+    url: function () { return API_BASE + "/api/v1/dl/facebook?url=<link_de_facebook>&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `fetch("${API_BASE}/api/v1/dl/facebook?url=" + encodeURIComponent(url) + "&key=${key}")
+  .then(res => res.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "facebook.mp4";
+    a.click();
+  });`,
+        python: `import requests
+
+url = "https://www.facebook.com/watch/?v=XXXXXXXXXXXXX"
+r = requests.get(
+    "${API_BASE}/api/v1/dl/facebook",
+    params={"url": url, "key": "${key}"}
+)
+with open("facebook.mp4", "wb") as f:
+    f.write(r.content)`,
+        typescript: `const res = await fetch(
+  \`${API_BASE}/api/v1/dl/facebook?url=\${encodeURIComponent(url)}&key=${key}\`
+);
+const buffer = Buffer.from(await res.arrayBuffer());
+// buffer ya es el video listo para guardar o enviar`,
+      };
+    },
+  },
+  youtube: {
+    title: "Descargar de YouTube",
+    icon: "fab fa-youtube",
+    color: "linear-gradient(135deg,#ff0000,#b30000)",
+    desc: "Descarga video (mp4) o audio (mp3) de YouTube. Agregá &type=audio para bajar solo el audio. Cada descarga cuenta contra el límite diario de esta API en tu key.",
+    url: function () { return API_BASE + "/api/v1/dl/youtube?url=<link_de_youtube>&key=" + getDocKey() + "&type=video"; },
+    code: function (key) {
+      return {
+        javascript: `// type=video (por defecto) o type=audio
+fetch("${API_BASE}/api/v1/dl/youtube?url=" + encodeURIComponent(url) + "&key=${key}&type=video")
+  .then(res => res.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "video.mp4";
+    a.click();
+  });`,
+        python: `import requests
+
+url = "https://www.youtube.com/watch?v=XXXXXXXXXXX"
+r = requests.get(
+    "${API_BASE}/api/v1/dl/youtube",
+    params={"url": url, "key": "${key}", "type": "video"}  # o "audio"
+)
+with open("video.mp4", "wb") as f:
+    f.write(r.content)`,
+        typescript: `const res = await fetch(
+  \`${API_BASE}/api/v1/dl/youtube?url=\${encodeURIComponent(url)}&key=${key}&type=video\`
+);
+const buffer = Buffer.from(await res.arrayBuffer());
+// buffer ya es el video/audio listo para guardar o enviar`,
+      };
+    },
+  },
+  tiktok: {
+    title: "TikTok",
+    icon: "fab fa-tiktok",
+    color: "linear-gradient(135deg,#010101,#25f4ee,#fe2c55)",
+    desc: "Descarga videos/fotos, lee perfiles públicos y busca videos. Solo scraper local de tiktok.com (sin APIs externas). Cada petición cuenta contra el límite diario de TikTok en tu key. También existen /api/v1/tiktok/profile?user= y /api/v1/tiktok/search?q=",
+    url: function () { return API_BASE + "/api/v1/dl/tiktok?url=<link_de_tiktok>&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `// Descargar video
+fetch("${API_BASE}/api/v1/dl/tiktok?url=" + encodeURIComponent(url) + "&key=${key}")
+  .then(res => res.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "tiktok.mp4";
+    a.click();
+  });
+
+// Perfil
+fetch("${API_BASE}/api/v1/tiktok/profile?user=nasa&key=${key}")
+  .then(res => res.json())
+  .then(console.log);
+
+// Búsqueda
+fetch("${API_BASE}/api/v1/tiktok/search?q=nasa&key=${key}")
+  .then(res => res.json())
+  .then(console.log);`,
+        python: `import requests
+
+# Descargar
+r = requests.get(
+    "${API_BASE}/api/v1/dl/tiktok",
+    params={"url": "https://www.tiktok.com/@user/video/ID", "key": "${key}"}
+)
+with open("tiktok.mp4", "wb") as f:
+    f.write(r.content)
+
+# Perfil
+print(requests.get("${API_BASE}/api/v1/tiktok/profile", params={"user": "nasa", "key": "${key}"}).json())
+
+# Búsqueda
+print(requests.get("${API_BASE}/api/v1/tiktok/search", params={"q": "nasa", "key": "${key}"}).json())`,
+        typescript: `const res = await fetch(
+  \`${API_BASE}/api/v1/dl/tiktok?url=\${encodeURIComponent(url)}&key=${key}\`
+);
+const buffer = Buffer.from(await res.arrayBuffer());
+
+const profile = await fetch(\`${API_BASE}/api/v1/tiktok/profile?user=nasa&key=${key}\`).then(r => r.json());
+const search = await fetch(\`${API_BASE}/api/v1/tiktok/search?q=nasa&key=${key}\`).then(r => r.json());`,
+      };
+    },
+  },
+  sticker: {
+    title: "Crear sticker",
+    icon: "fas fa-sticky-note",
+    color: "linear-gradient(135deg,#8b5cf6,#6d28d9)",
+    desc: "Convierte una imagen o GIF en un sticker WebP. Cada sticker cuenta contra el límite diario de esta API en tu key.",
+    url: function () { return API_BASE + "/api/v1/sticker?url=<link_de_imagen_o_gif>&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `fetch("${API_BASE}/api/v1/sticker?url=" + encodeURIComponent(url) + "&key=${key}")
+  .then(res => res.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "sticker.webp";
+    a.click();
+  });`,
+        python: `import requests
+
+url = "https://ejemplo.com/imagen.jpg"
+r = requests.get(
+    "${API_BASE}/api/v1/sticker",
+    params={"url": url, "key": "${key}"}
+)
+with open("sticker.webp", "wb") as f:
+    f.write(r.content)`,
+        typescript: `const res = await fetch(
+  \`${API_BASE}/api/v1/sticker?url=\${encodeURIComponent(url)}&key=${key}\`
+);
+const buffer = Buffer.from(await res.arrayBuffer());
+// buffer es el sticker WebP listo para usar`,
+      };
+    },
+  },
+  ali: {
+    title: "Ali · AI Image",
+    icon: "fas fa-wand-magic-sparkles",
+    color: "linear-gradient(135deg,#7c3aed,#a855f7,#ec4899)",
+    desc: "Genera imágenes con IA a partir de un prompt. Usa ?prompt= o ?q= y opcionalmente ?negative= y ?resolution=. Cada generación cuenta contra el límite diario de Ali · AI Image.",
+    url: function () { return API_BASE + "/api/v1/ali?prompt=un%20guerrero%20anime&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: 'const prompt = "un guerrero anime con espada negra";\n\nfetch("' + API_BASE + '/api/v1/ali?prompt=" + encodeURIComponent(prompt) + "&key=' + key + '")\n  .then(res => res.blob())\n  .then(blob => {\n    const imageUrl = URL.createObjectURL(blob);\n    document.querySelector("#resultado").src = imageUrl;\n  });',
+        python: 'import requests\n\nprompt = "un guerrero anime con espada negra"\nr = requests.get("' + API_BASE + '/api/v1/ali", params={"prompt": prompt, "key": "' + key + '", "resolution": "768x768"})\nr.raise_for_status()\nwith open("ali.png", "wb") as f:\n    f.write(r.content)',
+        typescript: 'const prompt = "un guerrero anime con espada negra";\n\nconst url = "' + API_BASE + '/api/v1/ali?prompt=" + encodeURIComponent(prompt) + "&key=' + key + '&resolution=768x768";\nconst res = await fetch(url);\nif (!res.ok) throw new Error("HTTP " + res.status);\nconst image = Buffer.from(await res.arrayBuffer());\n// image contiene el PNG generado por Ali · AI Image',
+      };
+    },
+  },
+  me: {
+    title: "Info de tu key",
+    icon: "fas fa-key",
+    color: "var(--bg-input)",
+    desc: "Devuelve tu nivel y el detalle por API: límite diario, uso de hoy y cuántos quedan en cada una. No cuenta como uso contra tu límite.",
+    url: function () { return API_BASE + "/api/v1/me?key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `fetch("${API_BASE}/api/v1/me?key=${key}")
+  .then(res => res.json())
+  .then(data => console.log(data));
+// { success: true, tier: "vip",
+//   endpoints: [{ id:"instagram", label:"Instagram", limit:150, used:3, remaining:147 }, ...] }`,
+        python: `import requests
+
+r = requests.get("${API_BASE}/api/v1/me", params={"key": "${key}"})
+print(r.json())`,
+        typescript: `const res = await fetch(\`${API_BASE}/api/v1/me?key=${key}\`);
+const data = await res.json();
+// data.endpoints: Array<{ id, label, limit, used, remaining }>`,
+      };
+    },
+  },
+};
+
+let currentApiLang = "javascript";
+
+function openApiDocs(key) {
+  const doc = API_DOCS[key];
+  if (!doc) return;
+  document.getElementById("apiDocsTitle").textContent = doc.title;
+  document.getElementById("apiDocsIcon").style.background = doc.color;
+  document.getElementById("apiDocsIcon").innerHTML = '<i class="' + doc.icon + '"></i>';
+  document.getElementById("apiDocsPath").textContent = doc.url().split("?")[0].replace(API_BASE, "");
+  document.getElementById("apiDocsDesc").textContent = doc.desc;
+  document.getElementById("apiDocsModal").dataset.current = key;
+  switchApiLang(currentApiLang);
+  document.getElementById("apiDocsModal").style.display = "flex";
+}
+
+function copyApiDocsUrl() {
+  const doc = API_DOCS[document.getElementById("apiDocsModal").dataset.current];
+  if (!doc) return;
+  navigator.clipboard.writeText(doc.url()).then(function () {
+    const btn = document.getElementById("apiDocsUrlBtn");
+    const iconEl = btn.querySelector(".apis-doc-url-copy i");
+    btn.classList.add("apis-copied");
+    iconEl.className = "fas fa-check";
+    setTimeout(function () { btn.classList.remove("apis-copied"); iconEl.className = "fas fa-copy"; }, 1200);
+  });
+}
+
+function copyApiDocsCode() {
+  navigator.clipboard.writeText(document.getElementById("apiDocsCode").textContent).then(function () {
+    const btn = document.querySelector(".apis-doc-code-copy");
+    const iconEl = btn.querySelector("i");
+    btn.classList.add("apis-copied");
+    iconEl.className = "fas fa-check";
+    setTimeout(function () { btn.classList.remove("apis-copied"); iconEl.className = "fas fa-copy"; }, 1200);
+  });
+}
+
+function closeApiDocs() { document.getElementById("apiDocsModal").style.display = "none"; }
+
+function switchApiLang(lang) {
+  currentApiLang = lang;
+  const key = document.getElementById("apiDocsModal").dataset.current;
+  const doc = API_DOCS[key];
+  if (!doc) return;
+  const keyValue = getDocKey();
+  document.getElementById("apiDocsUrl").textContent = doc.url();
+  document.getElementById("apiDocsCode").textContent = doc.code(keyValue)[lang];
+  document.querySelectorAll(".apis-lang-tab").forEach(function (tab) {
+    tab.classList.toggle("active", tab.dataset.lang === lang);
+  });
+}
+
+// ─── Copiar key ───
+function copyApiKey(btn) {
+  const codeEl = btn.closest('.card-body')?.querySelector('.apis-key-code');
+  const keyValue = codeEl?.dataset?.key;
+  if (!keyValue) return;
+  navigator.clipboard.writeText(keyValue).then(function () {
+    const icon = btn.querySelector('i');
+    icon.className = 'fas fa-check';
+    setTimeout(function () { icon.className = 'fas fa-copy'; }, 1200);
+  });
+}
+
+// ─── Crear key ───
+function openNewKeyModal() {
+  document.getElementById('newKeyModal').style.display = 'flex';
+  document.getElementById('newKeyForm').reset();
+  <% endpoints.forEach(function(ep) { %>
+  {
+    const input = document.querySelector('#newKeyForm input[data-endpoint="<%= ep.id %>"]');
+    if (input) input.value = "<%= plan.caps[ep.id] ?? 35 %>";
+  }
+  <% }); %>
+}
+function closeNewKeyModal() { document.getElementById('newKeyModal').style.display = 'none'; }
+document.getElementById('newKeyBtn').addEventListener('click', openNewKeyModal);
+document.getElementById('newKeyForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const btn = document.getElementById('newKeySubmit');
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creando...';
+  const limits = {};
+  this.querySelectorAll('input[data-endpoint]').forEach(function (input) {
+    limits[input.dataset.endpoint] = input.value === '' ? '' : Number(input.value);
+  });
+  fetch('/apis/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: this.name.value, endpointLimits: limits })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.ok) { location.reload(); }
+    else { alert(res.error || 'No se pudo crear la key'); btn.disabled = false; btn.innerHTML = '<i class="fas fa-key"></i> Crear key'; }
+  })
+  .catch(() => { alert('Error al crear la key'); btn.disabled = false; btn.innerHTML = '<i class="fas fa-key"></i> Crear key'; });
+});
+
+// ─── Editar límites (inline) ───
+document.querySelectorAll('[data-act="edit"]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    const card = document.getElementById('key-card-' + btn.dataset.id);
+    const editor = card.querySelector('.apis-key-editor');
+    const display = editor.style.display === 'none' || !editor.style.display ? true : false;
+    editor.style.display = display ? 'block' : 'none';
+  });
+});
+document.querySelectorAll('[data-act="cancel"]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    const editor = btn.closest('.apis-key-editor');
+    if (editor) editor.style.display = 'none';
+  });
+});
+document.querySelectorAll('.apis-key-editor').forEach(function (form) {
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const limits = {};
+    form.querySelectorAll('input[data-endpoint]').forEach(function (input) {
+      limits[input.dataset.endpoint] = input.value === '' ? '' : Number(input.value);
+    });
+    fetch('/apis/keys/' + form.dataset.keyid + '/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: form.name.value, endpointLimits: limits })
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.ok) { location.reload(); }
+      else { alert(res.error || 'No se pudo actualizar la key'); }
+    })
+    .catch(() => alert('Error al actualizar la key'));
+  });
+});
+
+// ─── Regenerar / eliminar ───
+document.querySelectorAll('[data-act="regen"]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    if (!confirm('¿Regenerar esta key? La actual dejará de funcionar de inmediato.')) return;
+    btn.disabled = true;
+    fetch('/apis/keys/' + btn.dataset.id + '/regenerate', { method: 'POST' })
+    .then(r => r.json())
+    .then(res => {
+      if (res.ok) { location.reload(); }
+      else { alert(res.error || 'No se pudo regenerar'); btn.disabled = false; }
+    })
+    .catch(() => { alert('Error al regenerar'); btn.disabled = false; });
+  });
+});
+document.querySelectorAll('[data-act="delete"]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    if (!confirm('¿Eliminar esta key definitivamente?')) return;
+    btn.disabled = true;
+    fetch('/apis/keys/' + btn.dataset.id + '/delete', { method: 'POST' })
+    .then(r => r.json())
+    .then(res => {
+      if (res.ok) { location.reload(); }
+      else { alert(res.error || 'No se pudo eliminar'); btn.disabled = false; }
+    })
+    .catch(() => { alert('Error al eliminar'); btn.disabled = false; });
+  });
+});
+
+// ─── Cuenta regresiva de regeneración por key (1 hora) ───
+(function () {
+  const REGEN_MS = 60 * 60 * 1000;
+  function render() {
+    document.querySelectorAll('.apis-regen-countdown').forEach(function (el) {
+      const raw = el.dataset.regen;
+      if (!raw) return;
+      const last = new Date(raw.replace(' ', 'T') + 'Z').getTime();
+      const remaining = REGEN_MS - (Date.now() - last);
+      const card = el.closest('.apis-key-card');
+      const regenBtn = card ? card.querySelector('[data-act="regen"]') : null;
+      if (remaining > 0) {
+        const m = Math.floor(remaining / 60000);
+        const s = Math.floor((remaining % 60000) / 1000);
+        el.textContent = m + 'm ' + s + 's';
+        if (regenBtn) regenBtn.disabled = true;
+      } else {
+        el.textContent = '';
+        if (regenBtn) regenBtn.disabled = false;
+      }
+    });
+  }
+  render();
+  setInterval(render, 1000);
+})();
+
+// Actualiza URLs de la doc si hay más de una key
+const docSel = document.getElementById('docKeySelect');
+if (docSel) docSel.addEventListener('change', function () {
+  const current = document.getElementById('apiDocsModal').dataset.current;
+  if (current) switchApiLang(currentApiLang);
+});
+</script>
+
+<%- include('../partials/footer') %>
