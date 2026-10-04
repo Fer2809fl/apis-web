@@ -1,0 +1,530 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-terminal"></i> Comandos: <span style="color:#f1f5f9"><%= subbot.name %></span></h1>
+      <p>ID: <%= subbot.id %> | Prefijo: <span style="color:var(--primary);font-weight:600">"<%= subbot.prefix %>"</span></p>
+    </div>
+    <div class="header-actions">
+      <a href="/subbots/<%= subbot.id %>" class="btn btn-ghost">
+        <i class="fas fa-arrow-left"></i> Volver
+      </a>
+      <a href="/commands/subbot/<%= subbot.id %>/create" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Nuevo Comando
+      </a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-code"></i> Comandos Personalizados</h2>
+      <% if (typeof commands !== "undefined") { %>
+      <span class="badge badge-primary"><%= commands.length %> comandos</span>
+      <% } %>
+    </div>
+    <div class="card-body">
+      <% if (typeof commands !== "undefined" && commands.length > 0) { %>
+        <div class="commands-list">
+          <% commands.forEach(function(cmd) { %>
+            <div class="command-card">
+              <div class="command-header">
+                <div class="command-name">
+                  <code><%= subbot.prefix %><%= cmd.name %></code>
+                  <% if (cmd.is_published) { %>
+                    <span class="badge badge-success"><i class="fas fa-store"></i> Publicado</span>
+                  <% } %>
+                </div>
+                <div class="command-actions">
+                  <button onclick="testCommand('<%= cmd.id %>','<%= cmd.name %>')" class="btn btn-sm btn-ghost" title="Probar Comando" style="color:var(--success);border-color:rgba(34,197,94,0.3)">
+                    <i class="fas fa-play"></i>
+                  </button>
+                  <a href="/commands/<%= cmd.id %>/edit" class="btn btn-sm btn-ghost" title="Editar">
+                    <i class="fas fa-edit"></i>
+                  </a>
+                  <% if (cmd.is_published) { %>
+                    <form action="/commands/<%= cmd.id %>/unpublish" method="POST" style="display:inline"
+                          onsubmit="return confirm('¿Retirar este comando del Marketplace?')">
+                      <button type="submit" class="btn btn-sm btn-ghost" title="Retirar del Marketplace"
+                              style="color:var(--warning);border-color:rgba(245,158,11,0.3)">
+                        <i class="fas fa-store-slash"></i>
+                      </button>
+                    </form>
+                  <% } %>
+                  <form action="/commands/<%= cmd.id %>/delete" method="POST" style="display:inline" 
+                        onsubmit="return confirm('Eliminar este comando?')">
+                    <button type="submit" class="btn btn-sm btn-danger" title="Eliminar">
+                      <i class="fas fa-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </div>
+              <div class="command-body">
+                <p><%= cmd.description || "Sin descripcion" %></p>
+                <div class="command-meta">
+                  <span class="cmd-badge"><%= cmd.response_type %></span>
+                  <span class="cmd-uses"><i class="fas fa-play"></i> <%= cmd.uses_count || "0" %> usos</span>
+                </div>
+              </div>
+              <% if (!cmd.is_published) { %>
+                <div class="command-footer">
+                  <form action="/commands/<%= cmd.id %>/publish" method="POST" class="publish-form">
+                    <select name="category" required class="input-sm">
+                      <option value="">Categoria...</option>
+                      <option value="general">General</option>
+                      <option value="diversion">Diversion</option>
+                      <option value="utilidad">Utilidad</option>
+                      <option value="moderacion">Moderacion</option>
+                      <option value="economia">Economia</option>
+                      <option value="imagenes">Imagenes</option>
+                      <option value="anime">Anime</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-secondary">
+                      <i class="fas fa-store"></i> Publicar en Marketplace
+                    </button>
+                  </form>
+                </div>
+              <% } %>
+            </div>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div class="empty-state">
+          <i class="fas fa-code"></i>
+          <h3>Sin comandos personalizados</h3>
+          <p>Crea tu primer comando. Solo tu Sub-Bot podra ejecutarlo.</p>
+          <a href="/commands/subbot/<%= subbot.id %>/create" class="btn btn-primary">Crear Comando</a>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (typeof installed !== "undefined" && installed.length > 0) { %>
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-store"></i> Instalados del Marketplace</h2>
+      <span class="badge badge-info"><%= installed.length %> instalados</span>
+    </div>
+    <div class="card-body">
+      <div class="commands-list">
+        <% installed.forEach(function(cmd) { %>
+          <div class="command-card installed">
+            <div class="command-header">
+              <div class="command-name">
+                <code><%= subbot.prefix %><%= cmd.name %></code>
+                <span class="badge badge-info"><i class="fas fa-store"></i> Marketplace</span>
+              </div>
+              <div class="command-actions">
+                <a href="/commands/marketplace/<%= cmd.id %>" class="btn btn-sm btn-ghost">
+                  <i class="fas fa-external-link-alt"></i>
+                </a>
+              </div>
+            </div>
+            <div class="command-body">
+              <p><%= cmd.description || "Sin descripcion" %></p>
+              <div class="command-meta">
+                <span class="cmd-badge"><%= cmd.response_type %></span>
+                <span class="cmd-author"><i class="fas fa-user"></i> <%= cmd.author_name %></span>
+                <span class="cmd-installs"><i class="fas fa-download"></i> <%= cmd.installs_count %></span>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  </div>
+  <% } %>
+</div>
+
+<!-- ─── Test Command Modal ─── -->
+<div class="modal-overlay" id="testModal" style="display:none" onclick="closeTestModal(event)">
+  <div class="modal-container" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">
+        <i class="fas fa-flask"></i>
+        <span>Probar Comando: <code id="testCmdName"></code></span>
+      </div>
+      <button class="modal-close" onclick="closeTestModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="testModalBody">
+      <div class="test-loading" id="testLoading">
+        <i class="fas fa-spinner fa-spin"></i> Procesando comando...
+      </div>
+      <div class="test-result" id="testResult" style="display:none">
+        <!-- Result will be rendered here by JS -->
+      </div>
+    </div>
+    <div class="modal-footer" id="testModalFooter" style="display:none">
+      <div class="test-whatsapp">
+        <label><i class="fab fa-whatsapp"></i> Enviar prueba a WhatsApp:</label>
+        <div class="whatsapp-input-group">
+          <input type="text" id="testWhatsappNumber" placeholder="5214181234567" class="input-sm">
+          <button onclick="sendTestToWhatsapp()" class="btn btn-sm btn-success" id="testWABtn">
+            <i class="fab fa-whatsapp"></i> Enviar
+          </button>
+        </div>
+        <small class="form-help">Número con código de país, sin + ni espacios</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: modalFadeIn 0.2s ease;
+}
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.modal-container {
+  background: var(--bg-card, #1e293b);
+  border: 1px solid var(--border, #334155);
+  border-radius: 16px;
+  width: 90%;
+  max-width: 560px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 25px 80px rgba(0,0,0,0.5);
+  animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes modalSlideUp {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border, #334155);
+}
+.modal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.modal-title code {
+  color: var(--primary, #3b82f6);
+  font-size: 0.9rem;
+}
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-secondary, #64748b);
+  font-size: 24px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+.modal-close:hover {
+  background: rgba(255,255,255,0.05);
+  color: var(--text-primary, #f1f5f9);
+}
+.modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+.modal-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border, #334155);
+}
+.test-loading {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 1rem;
+}
+.test-loading i {
+  margin-right: 8px;
+}
+
+/* Test Result */
+.test-response-box {
+  background: var(--bg-input, #0f172a);
+  border: 1px solid var(--border, #334155);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.test-response-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg-card, #1e293b);
+  border-bottom: 1px solid var(--border, #334155);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary, #94a3b8);
+}
+.test-response-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+.badge-text { background: rgba(59,130,246,0.15); color: #60a5fa; }
+.badge-image { background: rgba(34,197,94,0.15); color: #34d399; }
+.test-response-content {
+  padding: 16px;
+  font-size: 0.95rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+  font-family: var(--font-mono, monospace);
+}
+.test-image-preview {
+  margin-top: 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border, #334155);
+}
+.test-image-preview img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  display: block;
+}
+.test-image-caption {
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #94a3b8);
+  border-top: 1px solid var(--border, #334155);
+  background: var(--bg-card, #1e293b);
+}
+.test-vars-info {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.test-var-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  background: rgba(59,130,246,0.1);
+  border: 1px solid rgba(59,130,246,0.2);
+  border-radius: 20px;
+  font-size: 0.7rem;
+  color: #60a5fa;
+  font-family: var(--font-mono, monospace);
+}
+.test-var-chip i {
+  font-size: 0.6rem;
+  opacity: 0.7;
+}
+.test-whatsapp label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-secondary, #94a3b8);
+  margin-bottom: 6px;
+}
+.whatsapp-input-group {
+  display: flex;
+  gap: 8px;
+}
+.whatsapp-input-group input {
+  flex: 1;
+  padding: 8px 12px;
+  background: var(--bg-input, #0f172a);
+  border: 1px solid var(--border, #334155);
+  border-radius: 8px;
+  color: white;
+  font-size: 0.9rem;
+}
+.whatsapp-input-group .btn-success {
+  background: #25D366;
+  color: #000;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.whatsapp-input-group .btn-success:hover {
+  background: #20bd5a;
+}
+.test-whatsapp-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(34,197,94,0.1);
+  border: 1px solid rgba(34,197,94,0.2);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: #34d399;
+}
+.test-whatsapp-sent i {
+  font-size: 1.1rem;
+}
+.test-error {
+  padding: 16px;
+  background: rgba(239,68,68,0.1);
+  border: 1px solid rgba(239,68,68,0.2);
+  border-radius: 10px;
+  color: var(--error, #ef4444);
+  text-align: center;
+}
+</style>
+
+<script>
+let currentTestCmdId = null;
+
+function testCommand(cmdId, cmdName) {
+  currentTestCmdId = cmdId;
+  const modal = document.getElementById('testModal');
+  const nameEl = document.getElementById('testCmdName');
+  const loading = document.getElementById('testLoading');
+  const result = document.getElementById('testResult');
+  const footer = document.getElementById('testModalFooter');
+  
+  // Show modal with loading
+  modal.style.display = 'flex';
+  nameEl.textContent = '<%= subbot.prefix %>' + (cmdName || cmdId.replace('cmd-', ''));
+  loading.style.display = 'block';
+  result.style.display = 'none';
+  footer.style.display = 'none';
+  
+  // Fetch test
+  fetch('/commands/' + cmdId + '/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  })
+  .then(r => r.json())
+  .then(data => {
+    loading.style.display = 'none';
+    result.style.display = 'block';
+    
+    if (!data.success) {
+      result.innerHTML = '<div class="test-error"><i class="fas fa-exclamation-circle"></i> ' + (data.error || 'Error desconocido') + '</div>';
+      return;
+    }
+    
+    let html = '';
+    
+    // Response box
+    html += '<div class="test-response-box">';
+    html += '<div class="test-response-header">';
+    html += '<span><i class="fas fa-reply"></i> Respuesta del Bot</span>';
+    html += '<span class="test-response-badge badge-' + data.type + '">' + data.type + '</span>';
+    html += '</div>';
+    
+    if (data.type === 'image' && data.imageUrl) {
+      html += '<div class="test-image-preview">';
+      html += '<img src="' + escapeHtml(data.imageUrl) + '" alt="Preview" onerror="this.style.display=\'none\'">';
+      if (data.caption) {
+        html += '<div class="test-image-caption">' + escapeHtml(data.caption) + '</div>';
+      }
+      html += '</div>';
+    }
+    
+    html += '<div class="test-response-content">' + escapeHtml(data.processedContent) + '</div>';
+    html += '</div>';
+    
+    // Variables info
+    html += '<div class="test-vars-info">';
+    if (data.processedContent.includes('@')) {
+      html += '<span class="test-var-chip"><i class="fas fa-at"></i> @Menciones</span>';
+    }
+    if (data.type === 'image' && data.imageUrl) {
+      html += '<span class="test-var-chip"><i class="fas fa-image"></i> Imagen</span>';
+    }
+    html += '</div>';
+    
+    result.innerHTML = html;
+    footer.style.display = 'block';
+  })
+  .catch(err => {
+    loading.style.display = 'none';
+    result.style.display = 'block';
+    result.innerHTML = '<div class="test-error"><i class="fas fa-exclamation-circle"></i> Error de conexión: ' + err.message + '</div>';
+  });
+}
+
+function sendTestToWhatsapp() {
+  const number = document.getElementById('testWhatsappNumber').value.trim();
+  if (!number) {
+    alert('Ingresa un número de WhatsApp');
+    return;
+  }
+  
+  const btn = document.getElementById('testWABtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+  
+  fetch('/commands/' + currentTestCmdId + '/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sendToWhatsApp: true, whatsappNumber: number })
+  })
+  .then(r => r.json())
+  .then(data => {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fab fa-whatsapp"></i> Enviar';
+    
+    const footer = document.getElementById('testModalFooter');
+    if (data.whatsappSent) {
+      const sentMsg = document.createElement('div');
+      sentMsg.className = 'test-whatsapp-sent';
+      sentMsg.innerHTML = '<i class="fab fa-whatsapp"></i> Enviado a <strong>' + data.sentTo + '</strong>';
+      
+      // Replace the whatsapp section with the success message
+      const waSection = footer.querySelector('.test-whatsapp');
+      if (waSection) {
+        waSection.innerHTML = sentMsg.outerHTML;
+        setTimeout(() => footer.style.display = 'none', 3000);
+      }
+    } else {
+      alert('No se pudo enviar a WhatsApp. ' + (data.whatsappError || ''));
+    }
+  })
+  .catch(err => {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fab fa-whatsapp"></i> Enviar';
+    alert('Error: ' + err.message);
+  });
+}
+
+function closeTestModal() {
+  document.getElementById('testModal').style.display = 'none';
+  currentTestCmdId = null;
+  // Reset WhatsApp field
+  const waSection = document.querySelector('.test-whatsapp');
+  if (waSection) {
+    waSection.innerHTML = `
+      <label><i class="fab fa-whatsapp"></i> Enviar prueba a WhatsApp:</label>
+      <div class="whatsapp-input-group">
+        <input type="text" id="testWhatsappNumber" placeholder="5214181234567" class="input-sm">
+        <button onclick="sendTestToWhatsapp()" class="btn btn-sm btn-success" id="testWABtn">
+          <i class="fab fa-whatsapp"></i> Enviar
+        </button>
+      </div>
+      <small class="form-help">Número con código de país, sin + ni espacios</small>
+    `;
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+</script>
+
+<%- include("../partials/footer") %>
