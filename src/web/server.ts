@@ -1,0 +1,172 @@
+import cookieParser from "cookie-parser";
+import "dotenv/config";
+import express from "express";
+import fileUpload from "express-fileupload";
+import rateLimit from "express-rate-limit";
+import session from "express-session";
+import helmet from "helmet";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import passport from "passport";
+import { config } from "../config.js";
+import { SqlJsSessionStore,purgeExpiredSessions } from "./db/sessionStore.js";
+import { setUser } from "./middleware/auth.js";
+import adminRoutes from "./routes/admin.js";
+import apiRoutes from "./routes/apiRoutes.js";
+import apisRoutes from "./routes/apis.js";
+import authRoutes from "./routes/auth.js";
+import commandRoutes from "./routes/commands.js";
+import dashboardRoutes from "./routes/dashboard.js";
+import flowRoutes from "./routes/flows.js";
+import minecraftRoutes from "./routes/minecraft.js";
+import mainbotAssets from "./routes/mainbotAssets.js";
+import newsRoutes from "./routes/news.js";
+import profileRoutes from "./routes/profile.js";
+import publicApiV1Routes from "./routes/publicApi.js";
+import subbotRoutes from "./routes/subbots.js";
+import { initSocketIO } from "./socket.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+
+
+const app: any = express();
+app.set("trust proxy", 1);
+const PORT = config.port;
+
+// ── Dominios viejos → nuevo (por si apuntas el dominio antiguo a Render) ──
+app.use((req: any, res: any, next: any) => {
+  const host = String(req.headers.host || "").split(":")[0].toLowerCase();
+  if (config.oldHosts.includes(host) && !req.path.startsWith("/socket.io")) {
+    return res.redirect(301, config.webUrl + req.originalUrl);
+  }
+  next();
+});
+app.get("/health", (_req: any, res: any) => res.json({ ok: true }));
+
+app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+
+app.use(/^\/(?!socket\.io|api\/v1).*/, rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Demasiadas solicitudes. Intenta de nuevo más tarde." },
+}));
+
+app.use(/^\/api\/v1\/.*/, rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Demasiadas solicitudes desde esta IP. Intenta de nuevo más tarde." },
+}));
+
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
+  const secretDir = path.join(process.cwd(), "database");
+  const secretPath = path.join(secretDir, ".session_secret");
+  try {
+    if (!fs.existsSync(secretDir)) fs.mkdirSync(secretDir, { recursive: true });
+    if (fs.existsSync(secretPath)) process.env.SESSION_SECRET = fs.readFileSync(secretPath, "utf8").trim();
+    if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
+      process.env.SESSION_SECRET = crypto.randomBytes(32).toString("hex");
+      fs.writeFileSync(secretPath, process.env.SESSION_SECRET);
+    }
+    console.warn("⚠️ [Web] SESSION_SECRET no configurado en .env. Usando secreto persistente en database/.session_secret (recomendado: agrégalo a tu .env).");
+  } catch (err) {
+    console.warn("⚠️ [Web] No se pudo persistir SESSION_SECRET en disco, generando uno temporal (las sesiones no sobrevivirán un reinicio):", err);
+    process.env.SESSION_SECRET = crypto.randomBytes(32).toString("hex");
+  }
+}
+
+const sessionSecret = process.env.SESSION_SECRET!;
+
+app.use(cookieParser(sessionSecret));
+app.use(session({
+  name: "asta.sid",
+  store: new SqlJsSessionStore(),
+  secret: sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: config.isProduction,
+    httpOnly: true,
+    maxAge: 24 * 60 * 60 * 1000,
+    sameSite: "lax",
+  },
+}));
+
+app.use(passport.initialize());
+app.use(passport.session());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(fileUpload({
+  createParentPath: true,
+  limits: { fileSize: 300 * 1024 * 1024 },
+  abortOnLimit: true,
+}));
+app.use(express.static(path.join(__dirname, "public")));
+
+import("./db/database.js").then(({ purgeOldStories }) => {
+  setInterval(() => purgeOldStories().catch(() => {}), 6 * 60 * 60 * 1000).unref();
+  setInterval(() => purgeExpiredSessions().catch(() => {}), 6 * 60 * 60 * 1000).unref();
+});
+
+let assetVersion = Date.now().toString(36);
+try {
+  const cssPath = path.join(__dirname, "public", "css", "style.css");
+  assetVersion = fs.statSync(cssPath).mtimeMs.toString(36);
+} catch { }
+app.locals.assetVersion = assetVersion;
+
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views"));
+app.use(setUser);
+
+app.use("/", mainbotAssets);
+app.use("/auth", authRoutes);
+app.use("/", dashboardRoutes);
+app.use("/subbots", subbotRoutes);
+app.use("/commands", commandRoutes);
+app.use("/flows", flowRoutes);
+app.use("/api", apiRoutes);
+app.use("/apis", apisRoutes);
+app.use("/api/v1", publicApiV1Routes);
+app.use("/profile", profileRoutes);
+app.use("/admin", adminRoutes);
+app.use("/news", newsRoutes);
+app.use("/minecraft", minecraftRoutes);
+
+app.use((_req: any, res: any) => {
+  res.status(404).render("error", {
+    title: "404 - No Encontrado",
+    error: "La página que buscas no existe.",
+    user: res.locals.user,
+  });
+});
+
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error("[Web] Error:", err);
+  res.status(500).render("error", {
+    title: "Error del Servidor",
+    error: "Ha ocurrido un error interno.",
+    user: res.locals.user,
+  });
+});
+
+export function startWebServer(): void {
+  try {
+    const httpServer = createServer(app);
+    initSocketIO(httpServer);
+    httpServer.listen(PORT, "0.0.0.0", () => {
+      console.log(`✅ [Web] Escuchando en ${PORT} — ${config.webUrl}`);
+    });
+  } catch (err) {
+    console.error("[Web] Error al iniciar servidor:", err);
+  }
+}
+
+export default app;
