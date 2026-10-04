@@ -1,0 +1,78 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-newspaper"></i> Noticias y Anuncios</h1>
+      <p>Últimas novedades de la comunidad</p>
+    </div>
+    <% if (typeof user !== 'undefined' && user && user.is_admin) { %>
+      <a href="/news/admin/create" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Nueva Noticia
+      </a>
+    <% } %>
+  </div>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> <%= success %></div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <% if (typeof news !== 'undefined' && news.length > 0) { %>
+    <div class="news-grid">
+      <% news.forEach(function(item) { %>
+        <div class="news-card <%= item.is_pinned ? 'pinned' : '' %>">
+          <% if (item.is_pinned) { %>
+            <div class="news-pinned-badge"><i class="fas fa-thumbtack"></i> Fijado</div>
+          <% } %>
+          <% if (item.image_url) { %>
+            <div class="news-card-image">
+              <img src="<%= item.image_url %>" alt="<%= item.title %>" onerror="this.style.display='none'">
+            </div>
+          <% } %>
+          <div class="news-card-body">
+            <h3 class="news-card-title"><%= item.title %></h3>
+            <div class="news-card-meta">
+              <span class="news-author">
+                <img src="<%= item.author_avatar || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" 
+                     class="news-mini-avatar" onerror="this.style.display='none'">
+                <%= item.author_name || 'Anónimo' %>
+              </span>
+              <span class="news-date"><%= new Date(item.created_at + 'Z').toLocaleDateString() %></span>
+              <span class="news-comments-count"><i class="fas fa-comment"></i> <%= item.comment_count || 0 %></span>
+            </div>
+            <div class="news-card-content">
+              <%= item.content.length > 200 ? item.content.slice(0, 200) + '...' : item.content %>
+            </div>
+            <a href="/news/<%= item.id %>" class="btn btn-sm btn-ghost">Leer más <i class="fas fa-arrow-right"></i></a>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  <% } else { %>
+    <div class="card"><div class="card-body">
+      <div class="empty-state"><i class="fas fa-newspaper"></i><h3>Sin noticias aún</h3>
+      <p>No hay publicaciones. Vuelve pronto.</p></div>
+    </div></div>
+  <% } %>
+</div>
+
+<style>
+.news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px; margin-top: 20px; }
+.news-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; transition: all 0.2s; }
+.news-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+.news-card.pinned { border-color: var(--warning); }
+.news-pinned-badge { background: rgba(245,158,11,0.12); color: var(--warning); padding: 4px 12px; font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+.news-card-image { width: 100%; max-height: 200px; overflow: hidden; }
+.news-card-image img { width: 100%; height: 100%; object-fit: cover; }
+.news-card-body { padding: 16px; }
+.news-card-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 8px; }
+.news-card-meta { display: flex; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px; flex-wrap: wrap; }
+.news-author { display: flex; align-items: center; gap: 4px; }
+.news-mini-avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+.news-card-content { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 12px; white-space: pre-wrap; }
+</style>
+
+<%- include('../partials/footer') %>
