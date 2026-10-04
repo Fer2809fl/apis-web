@@ -1,0 +1,22 @@
+# robots.txt - Asta Bot
+# https://astabot.hidenplay.net
+
+User-agent: *
+Allow: /
+
+# Evitar indexar zonas privadas
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /profile/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /subbots/
+
+# Permitir recursos necesarios
+Allow: /css/
+Allow: /js/
+Allow: /img/
+Allow: /assets/
+
+# Sitemap
+Sitemap: https://astabot.hidenplay.net/sitemap.xml
