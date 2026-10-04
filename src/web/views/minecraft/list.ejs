@@ -1,0 +1,252 @@
+<%- include('../partials/header') %>
+
+<div class="page mc-page">
+  <!-- Bloques flotantes decorativos -->
+  <div class="mc-float-layer" aria-hidden="true">
+    <div class="mc-cube-wrap mc-f1"><div class="mc-cube mc-cube-grass"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f2"><div class="mc-cube mc-cube-diamond"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f3"><div class="mc-cube mc-cube-tnt"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f4"><div class="mc-cube mc-cube-dirt"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f5"><div class="mc-cube mc-cube-diamond"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f6"><div class="mc-cube mc-cube-grass"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <h1><span class="mc-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="2" width="20" height="20" fill="#5b8731"/><rect x="2" y="2" width="20" height="6" fill="#6fae3a"/><rect x="4" y="4" width="3" height="2" fill="#4d7a2a"/><rect x="10" y="3" width="3" height="2" fill="#4d7a2a"/><rect x="16" y="5" width="3" height="2" fill="#4d7a2a"/><rect x="2" y="8" width="20" height="14" fill="#7a5230"/><rect x="5" y="11" width="3" height="3" fill="#5e3f24"/><rect x="12" y="15" width="3" height="3" fill="#5e3f24"/><rect x="17" y="10" width="3" height="3" fill="#5e3f24"/></svg></span> Minecraft</h1>
+      <p>Actualizaciones, addons y datos del servidor</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="/minecraft/comunidad/ver" class="btn btn-sm btn-ghost mc-btn-block">
+        <i class="fas fa-users"></i> Comunidad
+      </a>
+      <% if (typeof user !== 'undefined' && user && user.is_admin) { %>
+        <a href="/minecraft/admin/create" class="btn btn-sm btn-primary mc-btn-block">
+          <i class="fas fa-plus"></i> Nueva Publicación
+        </a>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> <%= success %></div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <!-- Servidor -->
+  <div class="card mc-server-card mc-compact">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+      <h2><i class="fas fa-server"></i> Servidor</h2>
+      <% if (typeof user !== 'undefined' && user && user.is_admin) { %>
+        <a href="/minecraft/admin/server" class="btn btn-sm btn-ghost"><i class="fas fa-pen"></i> Editar</a>
+      <% } %>
+    </div>
+    <div class="card-body">
+      <% if (server && (server.address || server.port || server.server_id)) { %>
+        <div class="mc-server-grid">
+          <% if (server.address) { %>
+            <div class="mc-server-field">
+              <span class="mc-server-label"><i class="fas fa-globe"></i> Dirección</span>
+              <div class="mc-server-value-row">
+                <code class="mc-server-value" id="mcAddress"><%= server.address %></code>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="mcCopy('mcAddress', this)"><i class="fas fa-copy"></i></button>
+              </div>
+            </div>
+          <% } %>
+          <% if (server.port) { %>
+            <div class="mc-server-field">
+              <span class="mc-server-label"><i class="fas fa-plug"></i> Puerto</span>
+              <div class="mc-server-value-row">
+                <code class="mc-server-value" id="mcPort"><%= server.port %></code>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="mcCopy('mcPort', this)"><i class="fas fa-copy"></i></button>
+              </div>
+            </div>
+          <% } %>
+          <% if (server.server_id) { %>
+            <div class="mc-server-field">
+              <span class="mc-server-label"><i class="fas fa-hashtag"></i> ID</span>
+              <div class="mc-server-value-row">
+                <code class="mc-server-value" id="mcServerId"><%= server.server_id %></code>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="mcCopy('mcServerId', this)"><i class="fas fa-copy"></i></button>
+              </div>
+            </div>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="empty-state small">
+          <i class="fas fa-server"></i>
+          <p>El servidor aún no tiene datos publicados.</p>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Publicaciones -->
+  <% if (typeof posts !== 'undefined' && posts.length > 0) { %>
+    <div class="news-grid mc-news-grid" style="margin-top:18px">
+      <% posts.forEach(function(item) { %>
+        <div class="news-card mc-news-card <%= item.is_pinned ? 'pinned' : '' %>">
+          <% if (item.is_pinned) { %>
+            <div class="news-pinned-badge"><i class="fas fa-thumbtack"></i> Fijado</div>
+          <% } %>
+          <% if (item.image_url) { %>
+            <div class="news-card-image mc-news-image">
+              <img src="<%= item.image_url %>" alt="<%= item.title %>" onerror="this.style.display='none'">
+              <% if (item.post_type === 'addon') { %>
+                <span class="mc-addon-badge"><i class="fas fa-puzzle-piece"></i> Addon</span>
+              <% } %>
+            </div>
+          <% } else if (item.post_type === 'addon') { %>
+            <div class="mc-addon-badge mc-addon-badge-standalone"><i class="fas fa-puzzle-piece"></i> Addon</div>
+          <% } %>
+          <div class="news-card-body mc-compact-body">
+            <h3 class="news-card-title mc-compact-title"><%= item.title %></h3>
+            <div class="news-card-meta">
+              <span class="news-author">
+                <img src="<%= item.author_avatar || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>"
+                     class="news-mini-avatar" onerror="this.style.display='none'">
+                <%= item.author_name || 'Anónimo' %>
+              </span>
+              <span class="news-date"><%= new Date(item.created_at + 'Z').toLocaleDateString() %></span>
+              <% if (item.file_name) { %>
+                <span class="news-comments-count"><i class="fas fa-file-archive"></i> <%= item.post_type === 'addon' ? 'Addon' : 'APK' %></span>
+              <% } %>
+            </div>
+            <% if (item.content) { %>
+              <div class="news-card-content mc-compact-content">
+                <%= item.content.length > 110 ? item.content.slice(0, 110) + '...' : item.content %>
+              </div>
+            <% } %>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a href="/minecraft/<%= item.id %>" class="btn btn-sm btn-ghost">Ver más <i class="fas fa-arrow-right"></i></a>
+              <% if (item.file_name || item.external_url) { %>
+                <a href="/minecraft/<%= item.id %>/download" class="btn btn-sm btn-primary">
+                  <i class="fas fa-download"></i> <%= item.download_label || 'Descargar' %>
+                </a>
+              <% } %>
+              <% if (typeof user !== 'undefined' && user && user.is_admin) { %>
+                <form action="/minecraft/<%= item.id %>/pin" method="POST" style="display:inline">
+                  <button type="submit" class="btn btn-sm btn-ghost" title="<%= item.is_pinned ? 'Desfijar' : 'Fijar' %>">
+                    <i class="fas fa-thumbtack"></i> <%= item.is_pinned ? 'Desfijar' : 'Fijar' %>
+                  </button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  <% } else { %>
+    <div class="card" style="margin-top:18px"><div class="card-body">
+      <div class="empty-state"><i class="fas fa-cube"></i><h3>Sin publicaciones aún</h3>
+      <p>No hay novedades de Minecraft. Vuelve pronto.</p></div>
+    </div></div>
+  <% } %>
+</div>
+
+<style>
+.mc-hero-icon { display: inline-flex; vertical-align: -5px; margin-right: 4px; }
+.mc-page { position: relative; overflow: hidden; }
+.mc-btn-block { image-rendering: pixelated; }
+
+/* ── Bloques flotantes decorativos: cubos 3D reales en CSS puro (sin imágenes) ── */
+.mc-float-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.mc-cube-wrap { position: absolute; width: 30px; height: 30px; perspective: 500px; opacity: 0.6; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.45)); animation: mcBob 6s ease-in-out infinite; }
+.mc-cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-35deg); animation: mcSpin 16s linear infinite; }
+.mc-cube .face { position: absolute; width: 30px; height: 30px; background-size: 6px 6px; }
+.mc-cube .top { transform: rotateX(90deg) translateZ(15px); }
+.mc-cube .front { transform: translateZ(15px); }
+.mc-cube .left { transform: rotateY(-90deg) translateZ(15px); }
+@keyframes mcSpin {
+  from { transform: rotateX(-20deg) rotateY(-35deg); }
+  to   { transform: rotateX(-20deg) rotateY(325deg); }
+}
+@keyframes mcBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+.mc-f1 { top: 8%; left: 4%; }
+.mc-f2 { top: 62%; left: 90%; animation-delay: 1.2s; }
+.mc-f3 { top: 30%; left: 95%; width: 24px; height: 24px; animation-delay: 2.1s; }
+.mc-f3 .face { width: 24px; height: 24px; }
+.mc-f3 .top { transform: rotateX(90deg) translateZ(12px); }
+.mc-f3 .front { transform: translateZ(12px); }
+.mc-f3 .left { transform: rotateY(-90deg) translateZ(12px); }
+.mc-f4 { top: 78%; left: 6%; animation-delay: 0.6s; }
+.mc-f5 { top: 4%; left: 80%; width: 22px; height: 22px; animation-delay: 1.8s; }
+.mc-f5 .face { width: 22px; height: 22px; }
+.mc-f5 .top { transform: rotateX(90deg) translateZ(11px); }
+.mc-f5 .front { transform: translateZ(11px); }
+.mc-f5 .left { transform: rotateY(-90deg) translateZ(11px); }
+.mc-f6 { top: 48%; left: 2%; width: 22px; height: 22px; animation-delay: 2.6s; }
+.mc-f6 .face { width: 22px; height: 22px; }
+.mc-f6 .top { transform: rotateX(90deg) translateZ(11px); }
+.mc-f6 .front { transform: translateZ(11px); }
+.mc-f6 .left { transform: rotateY(-90deg) translateZ(11px); }
+@media (max-width: 900px) { .mc-float-layer { display: none; } }
+
+/* Texturas de cada tipo de bloque, pixeladas y con sombreado por cara */
+.mc-cube-grass .top { background-color: #6fae3a; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0 3px, transparent 3px 6px); }
+.mc-cube-grass .front { background-color: #7a5230; background-image: linear-gradient(#5b8731 0 7px, transparent 7px), repeating-linear-gradient(45deg, rgba(0,0,0,0.15) 0 3px, transparent 3px 6px); }
+.mc-cube-grass .left { background-color: #5e3f24; background-image: linear-gradient(#4d7a2a 0 7px, transparent 7px), repeating-linear-gradient(45deg, rgba(0,0,0,0.22) 0 3px, transparent 3px 6px); }
+
+.mc-cube-dirt .top { background-color: #7a5230; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0 3px, transparent 3px 6px); }
+.mc-cube-dirt .front { background-color: #6b492b; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.14) 0 3px, transparent 3px 6px); }
+.mc-cube-dirt .left { background-color: #5e3f24; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.2) 0 3px, transparent 3px 6px); }
+
+.mc-cube-diamond .top { background-color: #8f8f8f; background-image: radial-gradient(circle at 30% 30%, #4dd0e1 0 2px, transparent 2px), radial-gradient(circle at 70% 65%, #4dd0e1 0 2px, transparent 2px); }
+.mc-cube-diamond .front { background-color: #7a7a7a; background-image: radial-gradient(circle at 40% 35%, #4dd0e1 0 2px, transparent 2px), radial-gradient(circle at 68% 72%, #8be9f2 0 2px, transparent 2px); }
+.mc-cube-diamond .left { background-color: #626262; background-image: radial-gradient(circle at 50% 45%, #4dd0e1 0 2px, transparent 2px); }
+
+.mc-cube-tnt .top { background-color: #c0392b; }
+.mc-cube-tnt .front { background-color: #c0392b; background-image: linear-gradient(#f5f5f5 0 4px, transparent 4px 8px, #1a1a1a 8px 12px, transparent 12px 16px); background-position: 0 9px; }
+.mc-cube-tnt .left { background-color: #96291d; background-image: linear-gradient(#f5f5f5 0 4px, transparent 4px 8px, #1a1a1a 8px 12px, transparent 12px 16px); background-position: 0 9px; }
+
+.mc-server-card { border-color: rgba(95,161,64,0.35); }
+.mc-compact .card-body { padding: 12px 14px; }
+.mc-server-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.mc-server-field { background: var(--bg-input); border-radius: 8px; padding: 8px 10px; }
+.mc-server-label { font-size: 0.7rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.mc-server-value-row { display: flex; align-items: center; gap: 8px; }
+.mc-server-value { font-size: 0.88rem; color: var(--text-primary); word-break: break-all; }
+
+.news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.mc-news-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; position: relative; z-index: 1; }
+.news-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; transition: all 0.2s; }
+.mc-news-card { border-radius: 8px; }
+.news-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+.news-card.pinned { border-color: var(--warning); }
+.news-pinned-badge { background: rgba(245,158,11,0.12); color: var(--warning); padding: 3px 10px; font-size: 0.68rem; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+.news-card-image { width: 100%; max-height: 200px; overflow: hidden; }
+.mc-news-image { max-height: 130px; position: relative; }
+.news-card-image img { width: 100%; height: 100%; object-fit: cover; }
+.mc-addon-badge { position: absolute; bottom: 6px; right: 6px; background: rgba(91,135,49,0.92); color: #fff; font-size: 0.65rem; font-weight: 700; padding: 3px 8px; border-radius: 5px; display: flex; align-items: center; gap: 4px; }
+.mc-addon-badge-standalone { position: static; display: inline-flex; margin: 10px 0 0 12px; width: fit-content; }
+.news-card-body { padding: 16px; }
+.mc-compact-body { padding: 10px 12px; }
+.news-card-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 8px; }
+.mc-compact-title { font-size: 0.92rem; margin: 0 0 6px; }
+.news-card-meta { display: flex; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px; flex-wrap: wrap; }
+.mc-compact-body .news-card-meta { font-size: 0.68rem; gap: 7px; margin-bottom: 6px; }
+.news-author { display: flex; align-items: center; gap: 4px; }
+.news-mini-avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+.news-card-content { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 12px; white-space: pre-wrap; }
+.mc-compact-content { font-size: 0.78rem; margin-bottom: 8px; line-height: 1.4; }
+</style>
+
+<script>
+function mcCopy(id, btn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent.trim()).then(() => {
+    const icon = btn.querySelector('i');
+    const original = icon.className;
+    icon.className = 'fas fa-check';
+    setTimeout(() => { icon.className = original; }, 1200);
+  }).catch(() => {});
+}
+</script>
+
+<%- include('../partials/footer') %>
