@@ -1,0 +1,143 @@
+<%- include('../partials/header') %>
+
+<div class="page mc-page">
+  <!-- Bloques flotantes decorativos -->
+  <div class="mc-float-layer" aria-hidden="true">
+    <div class="mc-cube-wrap mc-f1"><div class="mc-cube mc-cube-diamond"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f2"><div class="mc-cube mc-cube-grass"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f3"><div class="mc-cube mc-cube-tnt"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f4"><div class="mc-cube mc-cube-dirt"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f5"><div class="mc-cube mc-cube-grass"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+    <div class="mc-cube-wrap mc-f6"><div class="mc-cube mc-cube-diamond"><div class="face top"></div><div class="face front"></div><div class="face left"></div></div></div>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-users" style="color:#5b8731"></i> Comunidad Minecraft</h1>
+      <p>Enlaces, redes y proyectos de la comunidad</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="/minecraft" class="btn btn-sm btn-ghost"><i class="fas fa-arrow-left"></i> Minecraft</a>
+      <% if (typeof user !== 'undefined' && user && user.is_admin) { %>
+        <a href="/minecraft/admin/comunidad/create" class="btn btn-sm btn-primary">
+          <i class="fas fa-plus"></i> Nueva Tarjeta
+        </a>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success"><i class="fas fa-check-circle"></i> <%= success %></div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <% if (typeof items !== 'undefined' && items.length > 0) { %>
+    <div class="mc-comm-grid">
+      <% items.forEach(function(item) { %>
+        <div class="mc-comm-card">
+          <% if (item.image_url) { %>
+            <div class="mc-comm-image">
+              <img src="<%= item.image_url %>" alt="<%= item.title %>" onerror="this.style.display='none'">
+            </div>
+          <% } else { %>
+            <div class="mc-comm-image mc-comm-image-empty"><i class="fas fa-cube"></i></div>
+          <% } %>
+          <div class="mc-comm-body">
+            <h3 class="mc-comm-title"><%= item.title %></h3>
+            <% if (item.description) { %>
+              <p class="mc-comm-desc"><%= item.description.length > 90 ? item.description.slice(0, 90) + '...' : item.description %></p>
+            <% } %>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+              <a href="<%= item.button_url %>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary mc-comm-btn">
+                <i class="fas fa-external-link-alt"></i> <%= item.button_label || 'Abrir' %>
+              </a>
+              <% if (typeof user !== 'undefined' && user && user.is_admin) { %>
+                <form action="/minecraft/comunidad/<%= item.id %>/delete" method="POST"
+                      onsubmit="return confirm('¿Eliminar esta tarjeta?')" style="display:inline">
+                  <button type="submit" class="btn btn-sm btn-ghost" title="Eliminar"><i class="fas fa-trash"></i></button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  <% } else { %>
+    <div class="card" style="margin-top:18px"><div class="card-body">
+      <div class="empty-state"><i class="fas fa-users"></i><h3>Aún no hay tarjetas de comunidad</h3>
+      <p>Pronto habrá enlaces y proyectos de la comunidad aquí.</p></div>
+    </div></div>
+  <% } %>
+</div>
+
+<style>
+.mc-page { position: relative; overflow: hidden; }
+
+/* ── Bloques flotantes decorativos: cubos 3D reales en CSS puro (sin imágenes) ── */
+.mc-float-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.mc-cube-wrap { position: absolute; width: 30px; height: 30px; perspective: 500px; opacity: 0.6; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.45)); animation: mcBob 6s ease-in-out infinite; }
+.mc-cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-35deg); animation: mcSpin 16s linear infinite; }
+.mc-cube .face { position: absolute; width: 30px; height: 30px; background-size: 6px 6px; }
+.mc-cube .top { transform: rotateX(90deg) translateZ(15px); }
+.mc-cube .front { transform: translateZ(15px); }
+.mc-cube .left { transform: rotateY(-90deg) translateZ(15px); }
+@keyframes mcSpin {
+  from { transform: rotateX(-20deg) rotateY(-35deg); }
+  to   { transform: rotateX(-20deg) rotateY(325deg); }
+}
+@keyframes mcBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+.mc-f1 { top: 8%; left: 4%; }
+.mc-f2 { top: 62%; left: 90%; animation-delay: 1.2s; }
+.mc-f3 { top: 30%; left: 95%; width: 24px; height: 24px; animation-delay: 2.1s; }
+.mc-f3 .face { width: 24px; height: 24px; }
+.mc-f3 .top { transform: rotateX(90deg) translateZ(12px); }
+.mc-f3 .front { transform: translateZ(12px); }
+.mc-f3 .left { transform: rotateY(-90deg) translateZ(12px); }
+.mc-f4 { top: 78%; left: 6%; animation-delay: 0.6s; }
+.mc-f5 { top: 4%; left: 80%; width: 22px; height: 22px; animation-delay: 1.8s; }
+.mc-f5 .face { width: 22px; height: 22px; }
+.mc-f5 .top { transform: rotateX(90deg) translateZ(11px); }
+.mc-f5 .front { transform: translateZ(11px); }
+.mc-f5 .left { transform: rotateY(-90deg) translateZ(11px); }
+.mc-f6 { top: 48%; left: 2%; width: 22px; height: 22px; animation-delay: 2.6s; }
+.mc-f6 .face { width: 22px; height: 22px; }
+.mc-f6 .top { transform: rotateX(90deg) translateZ(11px); }
+.mc-f6 .front { transform: translateZ(11px); }
+.mc-f6 .left { transform: rotateY(-90deg) translateZ(11px); }
+@media (max-width: 900px) { .mc-float-layer { display: none; } }
+
+/* Texturas de cada tipo de bloque, pixeladas y con sombreado por cara */
+.mc-cube-grass .top { background-color: #6fae3a; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0 3px, transparent 3px 6px); }
+.mc-cube-grass .front { background-color: #7a5230; background-image: linear-gradient(#5b8731 0 7px, transparent 7px), repeating-linear-gradient(45deg, rgba(0,0,0,0.15) 0 3px, transparent 3px 6px); }
+.mc-cube-grass .left { background-color: #5e3f24; background-image: linear-gradient(#4d7a2a 0 7px, transparent 7px), repeating-linear-gradient(45deg, rgba(0,0,0,0.22) 0 3px, transparent 3px 6px); }
+
+.mc-cube-dirt .top { background-color: #7a5230; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0 3px, transparent 3px 6px); }
+.mc-cube-dirt .front { background-color: #6b492b; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.14) 0 3px, transparent 3px 6px); }
+.mc-cube-dirt .left { background-color: #5e3f24; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.2) 0 3px, transparent 3px 6px); }
+
+.mc-cube-diamond .top { background-color: #8f8f8f; background-image: radial-gradient(circle at 30% 30%, #4dd0e1 0 2px, transparent 2px), radial-gradient(circle at 70% 65%, #4dd0e1 0 2px, transparent 2px); }
+.mc-cube-diamond .front { background-color: #7a7a7a; background-image: radial-gradient(circle at 40% 35%, #4dd0e1 0 2px, transparent 2px), radial-gradient(circle at 68% 72%, #8be9f2 0 2px, transparent 2px); }
+.mc-cube-diamond .left { background-color: #626262; background-image: radial-gradient(circle at 50% 45%, #4dd0e1 0 2px, transparent 2px); }
+
+.mc-cube-tnt .top { background-color: #c0392b; }
+.mc-cube-tnt .front { background-color: #c0392b; background-image: linear-gradient(#f5f5f5 0 4px, transparent 4px 8px, #1a1a1a 8px 12px, transparent 12px 16px); background-position: 0 9px; }
+.mc-cube-tnt .left { background-color: #96291d; background-image: linear-gradient(#f5f5f5 0 4px, transparent 4px 8px, #1a1a1a 8px 12px, transparent 12px 16px); background-position: 0 9px; }
+
+.mc-comm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 16px; position: relative; z-index: 1; }
+.mc-comm-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; transition: all 0.2s; }
+.mc-comm-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); border-color: rgba(95,161,64,0.4); }
+.mc-comm-image { width: 100%; height: 110px; overflow: hidden; background: var(--bg-input); }
+.mc-comm-image img { width: 100%; height: 100%; object-fit: cover; }
+.mc-comm-image-empty { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 1.6rem; }
+.mc-comm-body { padding: 10px 12px; }
+.mc-comm-title { font-size: 0.9rem; font-weight: 700; margin: 0 0 4px; }
+.mc-comm-desc { font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; margin: 0; }
+.mc-comm-btn { width: 100%; justify-content: center; }
+</style>
+
+<%- include('../partials/footer') %>
