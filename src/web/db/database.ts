@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import initSqlJs,{ Database as SqlJsDatabase } from "sql.js";
-import { pushBackupToBot, pullBackupFromBot } from "./botBackup.js";
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), "database");
 const DB_PATH = path.join(DATA_DIR, "web.db");
@@ -55,13 +54,6 @@ async function getDb(): Promise<SqlJsDatabase> {
     catch (e) { console.error("[Web DB] No se pudo leer PostgreSQL:", e); }
   }
   if (!initial && fs.existsSync(DB_PATH)) initial = fs.readFileSync(DB_PATH);
-  if (!initial) {
-    try {
-      initial = await pullBackupFromBot();
-      if (initial) console.log("🤖 [Web DB] Restaurada desde el respaldo guardado en el BOT");
-      else console.log("🗄️  [Web DB] Sin respaldo en el bot: base nueva");
-    } catch (e) { console.error("[Web DB] No se pudo restaurar desde el bot:", e); }
-  }
   db = initial ? new SQL.Database(initial) : new SQL.Database();
 
   const d = db as SqlJsDatabase;
@@ -101,16 +93,6 @@ function initSchema(database: SqlJsDatabase): void {
       sid TEXT PRIMARY KEY,
       expires DATETIME,
       data TEXT
-    )
-  `);
-
-  /* Copias que sube el BOT (sesiones de WhatsApp y archivos de datos) para no
-     perderlas nunca: viven en esta DB y por tanto también en PostgreSQL. */
-  database.run(`
-    CREATE TABLE IF NOT EXISTS bot_backups (
-      name TEXT PRIMARY KEY,
-      data TEXT,
-      updated_at DATETIME DEFAULT (datetime('now'))
     )
   `);
 
@@ -456,7 +438,6 @@ function flushDatabaseSync(): void {
       if (!PG_URL) console.error("[Web DB] Error saving:", err);
     }
     if (PG_URL) void pushSnapshotSafe(buffer);
-    void pushBackupToBot(buffer);          // copia redundante en el disco del bot
   } catch (err) {
     console.error("[Web DB] Error saving:", err);
   }
@@ -480,7 +461,6 @@ export async function flushDatabaseAsync(): Promise<void> {
     const buffer = Buffer.from((db as SqlJsDatabase).export());
     try { fs.writeFileSync(DB_PATH, buffer); } catch {}
     if (PG_URL) await pushPgSnapshot(buffer);
-    await pushBackupToBot(buffer, true);   // apagado: fuerza la copia en el bot
     dbDirty = false;
   } catch (e) { console.error("[Web DB] Error en flush final:", e); }
 }
@@ -2058,33 +2038,3 @@ export async function getAllRecentActivity(limit = 100): Promise<any[]> {
 }
 
 export { getDb };
-
-/* ── Respaldo del BOT dentro de la web ─────────────────────────────────────
-   El bot sube aquí sus sesiones de WhatsApp (zip en base64) y sus archivos
-   de datos (database/*.json). Como viven en esta DB, también se replican a
-   PostgreSQL con el snapshot normal. El bot los recupera con getBotBackup. */
-export async function saveBotBackup(name: string, dataB64: string): Promise<boolean> {
-  try {
-    if (!/^[\w:.-]{1,80}$/.test(String(name || ""))) return false;
-    if (typeof dataB64 !== "string" || !dataB64.length || dataB64.length > 14_000_000) return false;
-    (await getDb()).run(
-      "INSERT OR REPLACE INTO bot_backups (name, data, updated_at) VALUES (?, ?, datetime('now'))",
-      [name, dataB64]
-    );
-    save();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function getBotBackup(name: string): Promise<string | null> {
-  try {
-    const result = (await getDb()).exec("SELECT data FROM bot_backups WHERE name = ?", [name]);
-    if (!result.length || !result[0].values.length) return null;
-    const data = result[0].values[0][0];
-    return typeof data === "string" && data.length ? data : null;
-  } catch {
-    return null;
-  }
-}
