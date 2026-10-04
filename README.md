@@ -1,35 +1,29 @@
-# Asta APIs Web
+# Asta Web (Render)
 
-Panel de APIs con registro, inicio de sesión y los scrapers de medios que usaba Asta (Instagram, Facebook, YouTube, TikTok y sticker).
+Toda la web de Asta Bot: login, dashboard, sub-bots, comandos, flujos, chat, perfil, noticias, minecraft, admin y API pública `/api/v1`.
+El bot corre aparte y se conecta aquí por Socket.IO (`/bot`).
 
-La página pública no muestra las APIs. La documentación solo se abre con sesión.
+## Subir a Render
+1. Sube esta carpeta a GitHub (`.env`, `node_modules` y `database/` ya están ignorados).
+2. Render → New → Web Service → Build `npm install`, Start `npm start`, Health Check `/health` (o usa `render.yaml`).
+3. Variables (ver `.env.example`). Imprescindibles: `BASE_URL`, `SESSION_SECRET`, `BOT_API_KEY`, `DATABASE_URL`, `OLD_HOSTS`.
+4. Cambia en Google/GitHub los callbacks a `BASE_URL/auth/.../callback` y agrega el dominio nuevo a reCAPTCHA.
 
-Registro con correo, Google o GitHub. En Vercel hacen falta `DATABASE_URL`, `AUTH_SECRET` y, para los botones sociales:
-
-- `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, callback `/api/auth/google/callback`
-- `GITHUB_CLIENT_ID` y `GITHUB_CLIENT_SECRET`, callback `/api/auth/github/callback`
-
-
-## Probar en local
-
+## Base de datos (importante)
+La web usa SQLite en memoria con una copia completa en PostgreSQL (`DATABASE_URL`: Neon, Supabase o Render Postgres).
+Para traer tus datos actuales, con el `database/web.db` del servidor viejo:
 ```bash
 npm install
-npm run dev
+DATABASE_URL="postgresql://..." node scripts/import-db.mjs ruta/a/web.db
 ```
+Hazlo ANTES del primer arranque en Render (si no, empieza con una base vacía).
+Es una sola instancia: no escales a 2+ instancias (se pisarían las copias).
 
-Abre http://localhost:3000, crea una cuenta y genera una key.
+## Limitaciones del plan gratis de Render
+- Se duerme tras 15 min sin visitas (el bot la despierta con un ping cada 10 min).
+- Los archivos subidos (fotos de perfil, noticias, minecraft en `src/web/public/uploads`) se borran en cada deploy.
+  Solución: Disk de Render + montarlo en `src/web/public/uploads`, o almacenamiento externo.
 
-## Ejemplo
-
-```bash
-curl -H "x-api-key: TU_KEY" "https://TU-DOMINIO.vercel.app/api/v1/dl/tiktok?url=ENLACE"
-```
-
-## Vercel
-
-1. Sube esta carpeta a GitHub, sin `node_modules`.
-2. Impórtala en Vercel como proyecto Next.js.
-3. Conecta una base Neon y agrega `AUTH_SECRET`.
-4. Vuelve a desplegar.
-
-Sin Postgres en Vercel las cuentas no se guardan.
+## Dominio viejo
+`OLD_HOSTS` (por defecto `astabot.hidenplay.net`): si ese dominio llega a Render, redirige a `BASE_URL`.
+Normalmente el dominio viejo sigue en el servidor del bot, que hace la redirección.
