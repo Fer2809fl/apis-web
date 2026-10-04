@@ -1,0 +1,289 @@
+    </div>
+  </main>
+</div>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <i class="fas fa-bolt"></i> ASTA BOT
+          <span class="footer-version">v1.0</span>
+        </div>
+        <div class="footer-links">
+          <a href="/commands/marketplace"><i class="fas fa-store"></i> Marketplace</a>
+          <a href="/dashboard"><i class="fas fa-home"></i> Dashboard</a>
+        </div>
+        <div class="footer-copy">
+          &copy; 2026 ASTA BOT. Todos los derechos reservados.
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // ─── PWA Service Worker ───
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then(reg => {
+          console.log('[PWA] Service Worker registrado');
+        }).catch(err => {
+          console.log('[PWA] Service Worker no disponible:', err.message);
+        });
+      });
+    }
+
+    // Auto-hide alerts
+    document.querySelectorAll('.alert').forEach(el => {
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-20px)';
+        setTimeout(() => el.remove(), 300);
+      }, 5000);
+    });
+
+    // Theme toggle (global) — usado por el login y el botón del sidebar
+    function setSiteTheme(mode) {
+      document.documentElement.setAttribute('data-theme', mode);
+      try { localStorage.setItem('theme', mode); } catch (e) {}
+
+      const light = document.getElementById('authThemeLight');
+      const dark = document.getElementById('authThemeDark');
+      if (light && dark) {
+        light.classList.toggle('active', mode === 'light');
+        dark.classList.toggle('active', mode === 'dark');
+      }
+
+      const icon = document.getElementById('sidebarThemeIcon');
+      const label = document.getElementById('sidebarThemeLabel');
+      if (icon) icon.className = mode === 'dark' ? 'fas fa-circle-half-stroke' : 'fas fa-sun';
+      if (label) label.textContent = mode === 'dark' ? 'Tema oscuro' : 'Tema claro';
+    }
+    // Refleja el tema actual en el botón del sidebar al cargar la página
+    (function () {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      setSiteTheme(current);
+    })();
+
+    // ─── Socket.IO Global (window-scoped for all pages) ───
+    <% if (typeof user !== 'undefined' && user) { %>
+      (function() {
+        if (typeof io === 'undefined') return;
+        
+        const socket = io();
+        window.globalSocket = socket;
+        
+        // Join user room
+        socket.emit('join-user', '<%= user.id %>');
+
+        // ─── Notification Handler ───
+        function showNotificationToast(data) {
+          let container = document.getElementById('notification-toast-container');
+          if (!container) {
+            container = document.createElement('div');
+            container.id = 'notification-toast-container';
+            container.style.cssText = 'position:fixed;top:16px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:380px';
+            document.body.appendChild(container);
+          }
+
+          // Increment bell badge
+          const badge = document.getElementById('notif-badge');
+          if (badge) {
+            const count = parseInt(badge.textContent || '0') + 1;
+            badge.textContent = count;
+            badge.style.display = 'flex';
+          }
+
+          const toast = document.createElement('div');
+          toast.style.cssText = `
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            animation: notifSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            transition: opacity 0.3s, transform 0.3s;
+          `;
+          
+          const avatarHtml = data.senderAvatar 
+            ? `<img src="${data.senderAvatar}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--border-light)">`
+            : `<div style="width:36px;height:36px;border-radius:50%;background:var(--primary-light);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:0.9rem">${data.type === 'like' ? '💖' : data.type === 'comment' ? '💬' : data.type === 'message' ? '💬' : '📌'}</div>`;
+          
+          const linkHref = data.link || '#';
+          
+          toast.innerHTML = `
+            ${avatarHtml}
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:600;font-size:0.82rem;color:var(--text-primary)">${data.title}</div>
+              <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${data.body}</div>
+            </div>
+            <button onclick="event.stopPropagation();this.closest('[id^=\\"toast-\\"]').remove()" 
+                    style="background:none;border:none;color:var(--text-muted);font-size:1rem;cursor:pointer;padding:2px;flex-shrink:0">&times;</button>
+          `;
+          
+          toast.onclick = function() {
+            if (data.link) window.location.href = data.link;
+            this.remove();
+          };
+          
+          container.appendChild(toast);
+          
+          // Auto-remove after 6 seconds
+          setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(40px)';
+            setTimeout(() => toast.remove(), 400);
+          }, 6000);
+        }
+
+        // ─── Listen for all notification types ───
+        socket.on('notification', function(data) {
+          showNotificationToast(data);
+        });
+
+        // ─── Live new message (from chat) ───
+        socket.on('new-message', function(data) {
+          // If chat is not open with this user, show badge
+          const chatUserId = window.activeChatUserId || null;
+          if (chatUserId !== data.senderId) {
+            const badge = document.getElementById('unread-' + data.senderId);
+            if (badge) {
+              const count = parseInt(badge.textContent || '0') + 1;
+              badge.textContent = count;
+              badge.style.display = 'flex';
+            }
+          }
+          
+          // If chat is open and message is from active user, reload messages
+          if (chatUserId === data.senderId) {
+            if (typeof window.loadChatMessages === 'function') {
+              window.loadChatMessages();
+            }
+          }
+        });
+
+        // ─── News comment (legacy) ───
+        socket.on('news-comment', function(data) {
+          showNotificationToast({
+            type: 'comment',
+            title: 'Nuevo comentario',
+            body: data.commenterName + ' comentó en "' + data.newsTitle + '"',
+            link: '/news/' + data.newsId,
+            senderName: data.commenterName,
+          });
+        });
+
+        // Click bell to clear badge
+        const notifBtn = document.getElementById('notifBtn');
+        if (notifBtn) {
+          notifBtn.addEventListener('click', function() {
+            const badge = document.getElementById('notif-badge');
+            if (badge) { badge.style.display = 'none'; badge.textContent = '0'; }
+          });
+        }
+
+        function escapeHtml(text) {
+          const div = document.createElement('div');
+          div.textContent = text || '';
+          return div.innerHTML;
+        }
+      })();
+    <% } %>
+    
+    // ─── Push Notification Subscription ───
+    async function subscribeToPush() {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        console.log('[Push] Notificaciones push no soportadas');
+        return;
+      }
+      
+      try {
+        // Get VAPID public key from server
+        const keyRes = await fetch('/api/push/vapid-key');
+        const keyData = await keyRes.json();
+        
+        if (!keyData.success || !keyData.publicKey) {
+          console.log('[Push] VAPID key no disponible');
+          return;
+        }
+        
+        // Convert base64 key to Uint8Array
+        const vapidKey = urlBase64ToUint8Array(keyData.publicKey);
+        
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: vapidKey
+        });
+        
+        // Send subscription to server
+        const subData = subscription.toJSON ? subscription.toJSON() : JSON.parse(JSON.stringify(subscription));
+        
+        const res = await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(subData)
+        });
+        const result = await res.json();
+        
+        if (result.success) {
+          console.log('[Push] ✅ Suscrito exitosamente');
+          localStorage.setItem('pushSubscribed', 'true');
+        } else {
+          console.log('[Push] Error del servidor:', result.error);
+        }
+      } catch (err) {
+        console.log('[Push] Error:', err.message);
+        localStorage.setItem('pushSubscribed', 'false');
+      }
+    }
+    
+    // Helper: convert base64 string to Uint8Array for VAPID key
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+    
+    // Try to subscribe to push notifications
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      if (!localStorage.getItem('pushSubscribed')) {
+        // Ask user for permission on next interaction
+        document.addEventListener('click', function() {
+          if (!localStorage.getItem('pushAsked')) {
+            localStorage.setItem('pushAsked', 'true');
+            if (Notification.permission === 'default') {
+              Notification.requestPermission().then(perm => {
+                if (perm === 'granted') {
+                  subscribeToPush();
+                }
+              });
+            } else if (Notification.permission === 'granted') {
+              subscribeToPush();
+            }
+          }
+        }, { once: true });
+      }
+    }
+
+    // ─── Notification slide animation ───
+    const styleSheet = document.createElement('style');
+    styleSheet.textContent = `
+      @keyframes notifSlideIn {
+        from { transform: translateX(60px); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+      }
+    `;
+    document.head.appendChild(styleSheet);
+  </script>
+</body>
+</html>
