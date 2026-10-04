@@ -1,0 +1,70 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-plus-circle"></i> Nueva Publicación de Minecraft</h1>
+      <p>Sube una actualización, addon, información, foto o archivo para descargar</p>
+    </div>
+    <a href="/minecraft" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Volver</a>
+  </div>
+
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <div class="card" style="max-width:700px;margin:0 auto">
+    <div class="card-header">
+      <h2><i class="fas fa-cube"></i> Datos de la publicación</h2>
+    </div>
+    <div class="card-body">
+      <form action="/minecraft/admin/create" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label><i class="fas fa-heading"></i> Título</label>
+          <input type="text" name="title" required maxlength="100" placeholder="Ej: Nueva actualización 1.21">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-cubes"></i> Tipo de publicación</label>
+          <select name="post_type">
+            <option value="update">Actualización / APK</option>
+            <option value="addon">Addon</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-align-left"></i> Información (opcional)</label>
+          <textarea name="content" rows="6" placeholder="Detalles, novedades, instrucciones..." style="font-size:0.9rem;line-height:1.6"></textarea>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-image"></i> URL de Foto (opcional)</label>
+          <input type="url" name="image_url" placeholder="https://ejemplo.com/imagen.jpg">
+        </div>
+
+        <div class="form-group">
+          <label><i class="fas fa-file-archive"></i> Archivo (opcional)</label>
+          <input type="file" name="apk_file" accept=".apk,.mcaddon,.mcpack,.mcworld,.zip">
+          <small style="color:var(--text-muted);display:block;margin-top:4px">Admite .apk, .mcaddon, .mcpack, .mcworld o .zip. Al tocar "Descargar" se descargará automáticamente.</small>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-link"></i> URL externa alternativa (opcional)</label>
+          <input type="url" name="external_url" placeholder="https://ejemplo.com/descarga.apk">
+          <small style="color:var(--text-muted);display:block;margin-top:4px">Se usa si no subes un archivo, o como respaldo.</small>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-tag"></i> Texto del botón de descarga (opcional)</label>
+          <input type="text" name="download_label" maxlength="40" placeholder="Descargar APK">
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" name="is_pinned" value="1">
+            <i class="fas fa-thumbtack"></i> Fijar esta publicación al inicio
+          </label>
+        </div>
+        <div class="form-actions">
+          <a href="/minecraft" class="btn btn-ghost"><i class="fas fa-times"></i> Cancelar</a>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Publicar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>
