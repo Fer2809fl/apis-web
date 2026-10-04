@@ -1,0 +1,56 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-plus-circle"></i> Publicar Noticia</h1>
+      <p>Crea un anuncio para la comunidad</p>
+    </div>
+    <a href="/news" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Volver</a>
+  </div>
+
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error"><i class="fas fa-exclamation-circle"></i> <%= error %></div>
+  <% } %>
+
+  <div class="card" style="max-width:700px;margin:0 auto">
+    <div class="card-header">
+      <h2><i class="fas fa-newspaper"></i> Nueva Noticia</h2>
+    </div>
+    <div class="card-body">
+      <form action="/news/admin/create" method="POST">
+        <div class="form-group">
+          <label><i class="fas fa-heading"></i> Título</label>
+          <input type="text" name="title" required maxlength="100" placeholder="Título de la noticia">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-image"></i> URL de Imagen (opcional)</label>
+          <input type="url" name="image_url" placeholder="https://ejemplo.com/imagen.jpg">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-align-left"></i> Contenido</label>
+          <textarea name="content" rows="8" required placeholder="Escribe el contenido de la noticia..." style="font-size:0.9rem;line-height:1.6"></textarea>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-link"></i> Botón - Texto (opcional)</label>
+          <input type="text" name="button_text" placeholder="Ej: Ver más, Descargar, Ir al sitio">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-external-link-alt"></i> Botón - URL (opcional)</label>
+          <input type="url" name="button_url" placeholder="https://ejemplo.com">
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" name="is_pinned" value="1">
+            <i class="fas fa-thumbtack"></i> Fijar esta noticia al inicio
+          </label>
+        </div>
+        <div class="form-actions">
+          <a href="/news" class="btn btn-ghost"><i class="fas fa-times"></i> Cancelar</a>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Publicar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>
