@@ -1,0 +1,1146 @@
+<%- include('partials/header') %>
+
+<div class="dash-layout">
+  <!-- ─── MAIN COLUMN ─── -->
+  <div class="dash-main">
+    <!-- Stories Bar -->
+    <div class="stories-bar" id="storiesBar">
+      <button class="story-btn" onclick="openStoryCreator()">
+        <div class="story-avatar" style="background:var(--bg-card);border:2px dashed var(--border-light);padding:0;display:flex;align-items:center;justify-content:center">
+          <div style="font-size:1.2rem;color:var(--primary)"><i class="fas fa-plus"></i></div>
+          <div class="story-add"><i class="fas fa-plus"></i></div>
+        </div>
+        <span class="story-name" style="color:var(--primary);font-weight:600">Tu historia</span>
+      </button>
+      <button class="story-btn" onclick="openStoryHistory()" title="Tu historial (7 días)">
+        <div class="story-avatar" style="background:var(--bg-card);border:2px dashed var(--border-light);padding:0;display:flex;align-items:center;justify-content:center">
+          <i class="fas fa-history" style="color:var(--text-secondary)"></i>
+        </div>
+        <span class="story-name">Historial</span>
+      </button>
+      <% if (typeof stories !== 'undefined' && stories.length > 0) { %>
+        <% stories.slice(0, 10).forEach(function(s) { %>
+          <button class="story-btn" onclick="viewStory('<%= s.id %>')">
+            <div class="story-avatar">
+              <img src="<%= s.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" alt="">
+            </div>
+            <span class="story-name"><%= s.username %></span>
+          </button>
+        <% }); %>
+      <% } %>
+    </div>
+
+    <% if (typeof creators !== 'undefined' && creators && creators.length > 0) { %>
+    <div class="creators-section" style="padding:0 0 20px">
+      <div class="creators-header" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <i class="fas fa-code" style="color:var(--accent)"></i>
+        <span style="font-weight:700;font-size:0.95rem">Creadores</span>
+      </div>
+      <div class="creators-strip" style="max-width:none;justify-content:flex-start">
+        <% creators.forEach(function(c) { %>
+          <a href="https://wa.me/<%= c.number %>" target="_blank" rel="noopener" class="creator-tile">
+            <img src="<%= c.photo || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>"
+                 alt="<%= c.name || 'Creador' %>" class="creator-tile-avatar"
+                 onerror="this.src='https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'">
+            <span class="creator-tile-name"><%= c.name || 'Creador' %></span>
+            <span class="creator-tile-role"><%= c.role || 'Creador' %></span>
+          </a>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- ─── DESTACADAS ─── -->
+    <div class="destacadas-section">
+      <div class="destacadas-header">
+        <div class="destacadas-title">
+          <i class="fas fa-star" style="color:var(--warning)"></i>
+          <span>Destacadas</span>
+        </div>
+        <button class="create-post-btn" onclick="openStoryCreator()" title="Crear historia">
+          <i class="fas fa-history"></i>
+        </button>
+      </div>
+      <% 
+        const pinnedPosts = typeof feed !== 'undefined' ? feed.filter(function(p) { return p.is_pinned || p.is_official; }).slice(0, 5) : [];
+        const hasPinned = pinnedPosts.length > 0;
+      %>
+      <% if (hasPinned) { %>
+        <div class="destacadas-scroll">
+          <% pinnedPosts.forEach(function(post) { %>
+            <div class="destacada-card" onclick="scrollToPost('<%= post.id %>')">
+              <div class="destacada-badge">
+                <% if (post.is_official) { %><span class="badge-official">Oficial</span><% } %>
+                <% if (post.is_pinned) { %><span class="badge-pinned"><i class="fas fa-thumbtack"></i> Fijado</span><% } %>
+              </div>
+              <div class="destacada-author">
+                <img src="<%= post.author_avatar || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" class="destacada-avatar">
+                <span><%= post.author_name %></span>
+              </div>
+              <div class="destacada-preview"><%= post.content?.slice(0, 80) || 'Ver publicación' %></div>
+            </div>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div class="destacadas-empty">
+          <i class="fas fa-star"></i>
+          <span>No hay publicaciones destacadas aún</span>
+        </div>
+      <% } %>
+    </div>
+
+    <!-- ─── QUICK POST ─── -->
+    <div class="quick-post">
+      <img src="<%= user.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" 
+           class="quick-post-avatar"
+           onerror="this.src='https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'">
+      <div class="quick-post-input-wrap">
+        <input type="text" class="quick-post-input" id="postInput" 
+               placeholder="Comparte algo con la comunidad..." 
+               onkeydown="if(event.key==='Enter')submitPost()">
+      </div>
+      <button class="quick-post-btn" onclick="submitPost()">
+        <i class="fas fa-paper-plane"></i>
+      </button>
+      <input type="file" id="postImageInput" accept="image/*" style="display:none" onchange="uploadPostImage(this)">
+    </div>
+
+    <!-- Feed -->
+    <div class="feed-container" id="feedContainer">
+      <% if (typeof feed !== 'undefined' && feed.length > 0) { %>
+        <% feed.forEach(function(post) { %>
+          <div class="feed-post <%= post.is_pinned ? 'pinned' : '' %> <%= post.is_official ? 'official' : '' %>" data-post-id="<%= post.id %>" id="post-<%= post.id %>">
+            <div class="feed-post-header">
+              <img src="<%= post.author_avatar || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" 
+                   class="feed-post-avatar"
+                   onerror="this.src='https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'">
+              <div class="feed-post-author">
+                <div class="feed-post-name">
+                  <a href="/profile?user=<%= post.author_name %>" class="post-author-link"><%= post.author_name || 'Usuario' %></a>
+                  <% if (post.author_is_admin) { %><span class="feed-post-badge admin">Admin</span><% } %>
+                  <% if (post.is_official) { %><span class="feed-post-badge official">Oficial</span><% } %>
+                  <% if (post.is_pinned) { %><span class="feed-post-badge pinned"><i class="fas fa-thumbtack"></i> Fijado</span><% } %>
+                </div>
+                <div class="feed-post-time">
+                  <%= new Date(post.created_at + 'Z').toLocaleDateString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %>
+                </div>
+              </div>
+              <% if (post.author_id === user.id || user.is_admin) { %>
+                <button class="feed-post-menu" onclick="deletePost('<%= post.id %>')" title="Eliminar">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              <% } %>
+            </div>
+
+            <div class="feed-post-body">
+              <% if (post.image_url) { %>
+                <img src="<%= post.image_url %>" class="feed-post-image" alt="" onerror="this.style.display='none'">
+              <% } %>
+              <div class="feed-post-text"><%- post.rendered_content || post.content %></div>
+            </div>
+
+            <div class="feed-post-actions">
+              <button class="feed-action-btn <%= post.liked_by_me ? 'liked' : '' %>" onclick="toggleLike('<%= post.id %>', this)">
+                <i class="<%= post.liked_by_me ? 'fas' : 'far' %> fa-heart"></i>
+                <span class="feed-action-count" id="like-count-<%= post.id %>"><%= post.likes_count || 0 %></span>
+              </button>
+              <button class="feed-action-btn comment-btn" onclick="toggleComments('<%= post.id %>')">
+                <i class="far fa-comment"></i>
+                <span class="feed-action-count"><%= post.comments_count || 0 %></span>
+              </button>
+              <button class="feed-action-btn share-btn" onclick="sharePost('<%= post.id %>')">
+                <i class="fas fa-retweet"></i>
+              </button>
+              <button class="feed-action-btn chat-btn" onclick="openChatWithUser('<%= post.author_id %>', '<%= post.author_name %>')" title="Enviar mensaje">
+                <i class="far fa-comment-dots"></i>
+              </button>
+            </div>
+
+            <div class="feed-comments" id="comments-<%= post.id %>">
+              <div class="feed-comments-list" id="comments-list-<%= post.id %>"></div>
+              <div class="feed-comment-input-wrap">
+                <input type="text" class="feed-comment-input" id="comment-input-<%= post.id %>" 
+                       placeholder="Escribe un comentario..." 
+                       onkeydown="if(event.key==='Enter')submitComment('<%= post.id %>')">
+                <button class="feed-comment-send" onclick="submitComment('<%= post.id %>')">
+                  <i class="fas fa-paper-plane"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+      <% } else { %>
+        <div style="text-align:center;padding:60px 20px;color:var(--text-muted)">
+          <i class="fas fa-newspaper" style="font-size:2.5rem;opacity:0.3;margin-bottom:12px;display:block"></i>
+          <h3 style="color:var(--text-secondary);font-weight:500">No hay publicaciones aún</h3>
+          <p style="font-size:0.85rem">¡Sé el primero en publicar algo!</p>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- ─── AMIGOS SIDEBAR ─── -->
+  <aside class="dash-sidebar">
+    <div class="amigos-header">
+      <div class="amigos-header-left">
+        <i class="fas fa-users"></i>
+        <span>Amigos</span>
+      </div>
+      <a href="/chats" class="amigos-chats-link" title="Ir a Chats">
+        <i class="fas fa-comments"></i>
+      </a>
+    </div>
+    <div class="amigos-search">
+      <i class="fas fa-search"></i>
+      <input type="text" id="amigosSearch" placeholder="Buscar amigos..." oninput="filterAmigos(this.value)">
+    </div>
+    <div class="amigos-list" id="amigosList">
+      <% if (typeof amigos !== 'undefined' && amigos.length > 0) { %>
+        <% amigos.slice(0, 15).forEach(function(amigo) { %>
+          <div class="amigo-card" data-username="<%= amigo.username %>" data-userid="<%= amigo.id %>" onclick="openChatWithUser('<%= amigo.id %>', '<%= amigo.username %>')">
+            <div class="amigo-avatar-wrap">
+              <img src="<%= amigo.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" 
+                   class="amigo-avatar"
+                   onerror="this.src='https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'">
+              <span class="amigo-status online"></span>
+            </div>
+            <div class="amigo-info">
+              <div class="amigo-name">
+                <%= amigo.username %>
+                <% if (amigo.is_admin) { %><i class="fas fa-shield-alt admin-shield"></i><% } %>
+              </div>
+              <div class="amigo-meta">
+                <%= amigo.total_subbots || 0 %> bots · <%= amigo.total_commands || 0 %> cmds
+              </div>
+            </div>
+            <div class="amigo-unread" id="unread-<%= amigo.id %>" style="display:none">0</div>
+          </div>
+        <% }); %>
+        <a href="/chats" class="amigos-view-all">
+          <i class="fas fa-arrow-right"></i> Ver todos en Chats
+        </a>
+      <% } else { %>
+        <div class="amigos-empty">
+          <i class="fas fa-user-friends"></i>
+          <p>No hay otros usuarios registrados</p>
+        </div>
+      <% } %>
+    </div>
+  </aside>
+</div>
+
+<!-- ─── CHAT PANEL ─── -->
+<div class="chat-overlay" id="chatOverlay" onclick="closeChat()" style="display:none"></div>
+<div class="chat-panel" id="chatPanel" style="display:none">
+  <div class="chat-header">
+    <div class="chat-header-user">
+      <img id="chatAvatar" src="" class="chat-avatar">
+      <div>
+        <div class="chat-username" id="chatUsername">Usuario</div>
+        <div class="chat-userstatus">En línea</div>
+      </div>
+    </div>
+    <div class="chat-header-actions">
+      <button class="chat-min-btn" onclick="toggleChatSize()" title="Minimizar"><i class="fas fa-minus"></i></button>
+      <button class="chat-close-btn" onclick="closeChat()" title="Cerrar"><i class="fas fa-times"></i></button>
+    </div>
+  </div>
+  <div class="chat-messages" id="chatMessages">
+    <div class="chat-loading"><i class="fas fa-spinner fa-spin"></i> Cargando mensajes...</div>
+  </div>
+  <div class="chat-input-area">
+    <button class="chat-attach-btn" id="chatAttachBtn" onclick="toggleChatAttach()" title="Adjuntar">
+      <i class="fas fa-paperclip"></i>
+    </button>
+    <div class="chat-attach-menu" id="chatAttachMenu" style="display:none">
+      <button onclick="showAttachPicker('flow')"><i class="fas fa-bolt"></i> Flujo</button>
+      <button onclick="showAttachPicker('command')"><i class="fas fa-terminal"></i> Comando</button>
+      <button onclick="showAttachPicker('document')"><i class="fas fa-file"></i> Documento</button>
+    </div>
+    <div class="chat-attach-picker" id="chatAttachPicker" style="display:none">
+      <div class="attach-picker-header">
+        <span id="attachPickerTitle">Seleccionar</span>
+        <button class="attach-picker-close" onclick="closeAttachPicker()">&times;</button>
+      </div>
+      <div class="attach-picker-list" id="attachPickerList">
+        <div class="attach-picker-loading"><i class="fas fa-spinner fa-spin"></i> Cargando...</div>
+      </div>
+    </div>
+    <div class="chat-input-wrap">
+      <input type="text" id="chatInput" class="chat-input" placeholder="Escribe un mensaje..." 
+             onkeydown="if(event.key==='Enter')sendChatMessage()">
+    </div>
+    <button class="chat-send-btn" onclick="sendChatMessage()">
+      <i class="fas fa-paper-plane"></i>
+    </button>
+  </div>
+</div>
+
+<!-- Story Viewer Fullscreen -->
+<div class="sv-overlay" id="storyViewer" style="display:none">
+  <div class="sv-container" onclick="closeStoryViewer()">
+    <div class="sv-animated-bg"></div>
+    <div class="sv-tap-left" onclick="event.stopPropagation();storyViewerNav('prev')"></div>
+    <div class="sv-tap-right" onclick="event.stopPropagation();storyViewerNav('next')"></div>
+    <div class="sv-top">
+      <div class="sv-progress-bar" id="sv-progress-bar"></div>
+      <div class="sv-header">
+        <div class="sv-user">
+          <img id="sv-avatar" src="" class="sv-avatar" onerror="this.src='https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'">
+          <div>
+            <div class="sv-username" id="sv-username"></div>
+            <div class="sv-time" id="sv-time"></div>
+          </div>
+        </div>
+        <div class="sv-actions">
+          <span class="sv-counter" id="sv-counter"></span>
+          <button class="sv-close" onclick="closeStoryViewer()"><i class="fas fa-times"></i></button>
+        </div>
+      </div>
+    </div>
+    <div class="sv-body">
+      <div class="sv-content" id="sv-content"></div>
+      <div class="sv-text glow-multi" id="sv-text"></div>
+    </div>
+    <div class="sv-bottom" onclick="event.stopPropagation()">
+      <button class="sv-like-btn" id="sv-like-btn" onclick="toggleStoryLikeUI()">
+        <i class="fas fa-heart" id="sv-like-icon"></i> <span id="sv-like-count">0</span>
+      </button>
+      <a class="sv-download-btn" id="sv-download-btn" href="#" style="display:none">
+        <i class="fas fa-download"></i> Descargar
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Historial de Historias (últimos 7 días) -->
+<div class="modal-overlay" id="storyHistoryModal" style="display:none" onclick="if(event.target===this)closeStoryHistory()">
+  <div class="modal-card" style="max-width:480px">
+    <div class="modal-header">
+      <h3><i class="fas fa-history" style="color:var(--accent)"></i> Historial de Historias</h3>
+      <button class="modal-close" onclick="closeStoryHistory()">&times;</button>
+    </div>
+    <div class="modal-body" id="storyHistoryList" style="max-height:60vh;overflow-y:auto">
+      <p style="color:var(--text-muted);font-size:0.85rem">Cargando...</p>
+    </div>
+  </div>
+</div>
+
+<!-- Story Creator Modal -->
+<div class="modal-overlay" id="storyModal" style="display:none" onclick="if(event.target===this)closeStoryCreator()">
+  <div class="modal-card" style="max-width:420px" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3><i class="fas fa-history" style="color:var(--accent)"></i> Crear Historia</h3>
+      <button class="modal-close" onclick="closeStoryCreator()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="sc-preview" id="scPreview" style="background: linear-gradient(135deg, #3b82f6, #8b5cf6)">
+        <span class="sc-preview-text" id="scPreviewText">¡Texto con brillo ✨</span>
+      </div>
+      <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">💡 Brillo del texto</label>
+      <div class="sc-bg-options" id="glowOptions">
+        <button class="sc-bg-opt active" data-glow="multi" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6,#ec4899)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-glow="white" style="background:linear-gradient(135deg,#fff,#ccc)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-glow="cyan" style="background:linear-gradient(135deg,#06b6d4,#0891b2)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-glow="purple" style="background:linear-gradient(135deg,#a855f7,#7c3aed)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-glow="pink" style="background:linear-gradient(135deg,#ec4899,#db2777)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-glow="gold" style="background:linear-gradient(135deg,#f59e0b,#d97706)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
+      </div>
+      <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">🎨 Fondo de historia</label>
+      <div class="sc-bg-options" id="bgOptions">
+        <button class="sc-bg-opt active" data-bg="linear-gradient(135deg, #3b82f6, #8b5cf6)" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #06b6d4, #6366f1)" style="background:linear-gradient(135deg,#06b6d4,#6366f1)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #ec4899, #a855f7)" style="background:linear-gradient(135deg,#ec4899,#a855f7)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #f59e0b, #ef4444)" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #22c55e, #06b6d4)" style="background:linear-gradient(135deg,#22c55e,#06b6d4)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #1e1e2a, #0a0a0f)" style="background:linear-gradient(135deg,#1e1e2a,#0a0a0f);border:1px solid #333" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+      </div>
+      <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">😊 Emojis rápidos</label>
+      <div class="sc-emoji-bar" id="emojiBar">
+        <button class="sc-emoji-btn" onclick="addEmoji('🔥')">🔥</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('✨')">✨</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('💫')">💫</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('⭐')">⭐</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('❤️')">❤️</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('💜')">💜</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('🎉')">🎉</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('🎊')">🎊</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('🌸')">🌸</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('🌙')">🌙</button>
+        <button class="sc-emoji-btn" onclick="addEmoji('⚡')">⚡</button>
+      </div>
+      <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">📷 Imagen (opcional)</label>
+      <input type="file" id="storyImage" accept="image/*" onchange="previewStoryImage(this)" style="margin-bottom:12px">
+      <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">💬 Texto</label>
+      <textarea id="storyContent" rows="2" placeholder="¿Qué está pasando?" style="margin-bottom:14px" oninput="updateStoryPreview()"></textarea>
+      <button class="btn btn-glow btn-block" onclick="publishStory()">
+        <i class="fas fa-history"></i> Publicar Historia ✨
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+.feed-comment { position: relative; padding-right: 36px; }
+.feed-comment-delete {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  background: transparent; border: none; color: var(--text-muted);
+  cursor: pointer; padding: 6px 8px; border-radius: 8px; font-size: 0.72rem;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.feed-comment-delete:hover { color: var(--error); background: var(--error-light); }
+@media (prefers-reduced-motion: reduce) { .feed-comment-delete { transition: none; } }
+</style>
+
+<script>
+// ─── CONSTANTS ───
+const CURRENT_USER_ID = '<%= user.id %>';
+const CURRENT_USERNAME = '<%= user.username %>';
+const CURRENT_IS_ADMIN = <%= user.is_admin ? 'true' : 'false' %>;
+let activeChatUserId = null;
+let activeChatUsername = null;
+let chatConversationId = null;
+let chatMinimized = false;
+window.activeChatUserId = null;
+
+// ─── DESTACADAS / SCROLL ───
+function scrollToPost(postId) {
+  const el = document.getElementById('post-' + postId);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ─── POST FUNCTIONS ───
+function submitPost() {
+  const input = document.getElementById('postInput');
+  const content = input.value.trim();
+  if (!content) return;
+  fetch('/api/social/post', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      input.value = '';
+      showToast('✅ Publicado', 'success');
+      setTimeout(() => location.reload(), 500);
+    } else {
+      showToast('❌ ' + (res.error || 'Error'), 'error');
+    }
+  })
+  .catch(() => showToast('❌ Error de conexión', 'error'));
+}
+
+function uploadPostImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const formData = new FormData();
+  formData.append('image', file);
+  formData.append('content', document.getElementById('postInput').value.trim() || '📷 Foto');
+  fetch('/api/social/post-with-image', { method: 'POST', body: formData })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      document.getElementById('postInput').value = '';
+      showToast('✅ Publicado con foto', 'success');
+      setTimeout(() => location.reload(), 500);
+    } else {
+      showToast('❌ ' + (res.error || 'Error'), 'error');
+    }
+  })
+  .catch(() => showToast('❌ Error', 'error'));
+  input.value = '';
+}
+
+function toggleLike(postId, btn) {
+  fetch('/api/social/like', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postId })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      btn.classList.toggle('liked', res.liked);
+      const icon = btn.querySelector('i');
+      icon.className = res.liked ? 'fas fa-heart' : 'far fa-heart';
+      const count = btn.querySelector('.feed-action-count');
+      if (count) count.textContent = res.count;
+    }
+  })
+  .catch(() => {});
+}
+
+function toggleComments(postId) {
+  const el = document.getElementById('comments-' + postId);
+  const isOpen = el.classList.contains('open');
+  el.classList.toggle('open');
+  if (!isOpen && !el.dataset.loaded) {
+    el.dataset.loaded = '1';
+    fetch('/api/social/comments/' + postId)
+    .then(r => r.json())
+    .then(res => {
+      if (res.comments && res.comments.length) {
+        const list = document.getElementById('comments-list-' + postId);
+        list.innerHTML = res.comments.map(c => `
+          <div class="feed-comment" id="feed-comment-${c.id}">
+            <img src="${c.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'}" 
+                 class="feed-comment-avatar" onerror="this.style.display='none'">
+            <div class="feed-comment-body">
+              <div><span class="feed-comment-name">${escapeHtml(c.username || '')}</span><span class="feed-comment-text">${escapeHtml(c.content || '')}</span></div>
+              <div class="feed-comment-time">${new Date(c.created_at + 'Z').toLocaleDateString('es', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</div>
+            </div>
+            ${(c.user_id === CURRENT_USER_ID || CURRENT_IS_ADMIN) ? `<button class="feed-comment-delete" onclick="deleteComment('${c.id}', '${postId}')" title="Eliminar comentario"><i class="fas fa-trash-alt"></i></button>` : ''}
+          </div>
+        `).join('');
+      }
+    })
+    .catch(() => {});
+  }
+}
+
+function submitComment(postId) {
+  const input = document.getElementById('comment-input-' + postId);
+  const content = input.value.trim();
+  if (!content) return;
+  fetch('/api/social/comment', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postId, content })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success && res.comment) {
+      const list = document.getElementById('comments-list-' + postId);
+      list.insertAdjacentHTML('beforeend', `<div class="feed-comment" id="feed-comment-${res.comment.id}"><img src="${res.comment.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'}" class="feed-comment-avatar" onerror="this.style.display='none'"><div class="feed-comment-body"><div><span class="feed-comment-name">${escapeHtml(res.comment.username || '')}</span><span class="feed-comment-text">${escapeHtml(res.comment.content || '')}</span></div><div class="feed-comment-time">Ahora</div></div><button class="feed-comment-delete" onclick="deleteComment('${res.comment.id}', '${postId}')" title="Eliminar comentario"><i class="fas fa-trash-alt"></i></button></div>`);
+      input.value = '';
+      const countEl = document.querySelector(`[data-post-id="${postId}"] .comment-btn .feed-action-count`);
+      if (countEl) countEl.textContent = parseInt(countEl.textContent || '0') + 1;
+    }
+  })
+  .catch(() => {});
+}
+
+function deleteComment(commentId, postId) {
+  if (!confirm('¿Eliminar este comentario?')) return;
+  fetch('/api/social/comment/' + commentId + '/delete', { method: 'POST' })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      document.getElementById('feed-comment-' + commentId)?.remove();
+      const countEl = document.querySelector(`[data-post-id="${postId}"] .comment-btn .feed-action-count`);
+      if (countEl) countEl.textContent = Math.max(0, parseInt(countEl.textContent || '0') - 1);
+      showToast('🗑️ Comentario eliminado', 'success');
+    } else { showToast('❌ ' + (res.error || 'Error'), 'error'); }
+  })
+  .catch(() => showToast('❌ Error al eliminar', 'error'));
+}
+
+function deletePost(postId) {
+  if (!confirm('¿Eliminar esta publicación?')) return;
+  fetch('/api/social/post/' + postId + '/delete', { method: 'POST' })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      document.querySelector(`[data-post-id="${postId}"]`)?.remove();
+      showToast('🗑️ Eliminado', 'info');
+    } else { showToast('❌ ' + (res.error || 'Error'), 'error'); }
+  })
+  .catch(() => showToast('❌ Error', 'error'));
+}
+
+function sharePost(postId) {
+  if (navigator.share) {
+    navigator.share({ title: 'ASTA BOT Post', url: window.location.href + '#post-' + postId });
+  } else {
+    navigator.clipboard?.writeText(window.location.href + '#post-' + postId).then(() => showToast('🔗 Enlace copiado', 'success'));
+  }
+}
+
+// ─── AMIGOS SIDEBAR ───
+function filterAmigos(query) {
+  const cards = document.querySelectorAll('.amigo-card');
+  const q = query.toLowerCase().trim();
+  cards.forEach(card => {
+    const name = card.dataset.username.toLowerCase();
+    card.style.display = !q || name.includes(q) ? 'flex' : 'none';
+  });
+}
+
+// ─── CHAT SYSTEM (Socket.IO Real-time) ───
+function openChatWithUser(userId, username) {
+  if (userId === CURRENT_USER_ID) return;
+  activeChatUserId = userId;
+  window.activeChatUserId = userId;
+  activeChatUsername = username;
+  chatConversationId = null;
+  
+  const panel = document.getElementById('chatPanel');
+  const overlay = document.getElementById('chatOverlay');
+  panel.style.display = 'flex';
+  overlay.style.display = 'block';
+  chatMinimized = false;
+  panel.classList.remove('minimized');
+  
+  document.getElementById('chatUsername').textContent = username;
+  const avatarImg = document.querySelector(`[data-username="${username}"] .amigo-avatar`);
+  document.getElementById('chatAvatar').src = avatarImg?.src || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png';
+  
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML = '<div class="chat-loading"><i class="fas fa-spinner fa-spin"></i> Conectando...</div>';
+  document.getElementById('chatInput').focus();
+  
+  // Get or create conversation and load messages
+  loadChatMessages();
+  
+  // Clear unread badge
+  const unreadBadgeEl = document.getElementById('unread-' + userId);
+  if (unreadBadgeEl) unreadBadgeEl.style.display = 'none';
+}
+
+function closeChat() {
+  document.getElementById('chatPanel').style.display = 'none';
+  document.getElementById('chatOverlay').style.display = 'none';
+  activeChatUserId = null;
+  window.activeChatUserId = null;
+  chatConversationId = null;
+}
+
+function toggleChatSize() {
+  const panel = document.getElementById('chatPanel');
+  chatMinimized = !chatMinimized;
+  panel.classList.toggle('minimized', chatMinimized);
+}
+
+function loadChatMessages() {
+  if (!activeChatUserId) return;
+  
+  const url = chatConversationId 
+    ? '/api/chat/messages/' + chatConversationId
+    : '/api/chat/conversation-with/' + activeChatUserId;
+  
+  fetch(url)
+  .then(r => r.json())
+  .then(data => {
+    if (data.conversationId) {
+      chatConversationId = data.conversationId;
+      return fetch('/api/chat/messages/' + data.conversationId).then(r => r.json());
+    }
+    if (data.messages) return data;
+    return null;
+  })
+  .then(data => {
+    if (!data || !data.messages) return;
+    
+    if (data.messages.length === 0) {
+      document.getElementById('chatMessages').innerHTML = '<div class="chat-empty"><i class="fas fa-comment-dots"></i><p>Envía un mensaje para empezar a conversar</p></div>';
+      return;
+    }
+    
+    const msgsEl = document.getElementById('chatMessages');
+    let html = '';
+    data.messages.forEach(m => {
+      const isMe = m.sender_id === CURRENT_USER_ID;
+      let contentHtml = escapeHtml(m.content);
+      
+      // Render attachments
+      if (m.message_type === 'flow' && m.attachment_url) {
+        contentHtml = `<div class="chat-attachment"><i class="fas fa-bolt"></i> <a href="${m.attachment_url}" target="_blank">${escapeHtml(m.attachment_name || 'Flujo')}</a></div>` + contentHtml;
+      } else if (m.message_type === 'command' && m.attachment_url) {
+        contentHtml = `<div class="chat-attachment"><i class="fas fa-terminal"></i> <a href="${m.attachment_url}" target="_blank">${escapeHtml(m.attachment_name || 'Comando')}</a></div>` + contentHtml;
+      } else if (m.message_type === 'document' && m.attachment_url) {
+        contentHtml = `<div class="chat-attachment"><i class="fas fa-file"></i> <a href="${m.attachment_url}" target="_blank">${escapeHtml(m.attachment_name || 'Documento')}</a></div>` + contentHtml;
+      }
+      
+      html += `<div class="chat-msg ${isMe ? 'msg-me' : 'msg-other'}">
+        <div class="msg-content">${contentHtml}</div>
+        <div class="msg-time">${new Date(m.created_at + 'Z').toLocaleTimeString('es', { hour:'2-digit', minute:'2-digit' })}</div>
+      </div>`;
+    });
+    msgsEl.innerHTML = html;
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    
+    const unreadEl2 = document.getElementById('unread-' + activeChatUserId);
+    if (unreadEl2) unreadEl2.style.display = 'none';
+  })
+  .catch(() => {});
+}
+
+function sendChatMessage() {
+  const input = document.getElementById('chatInput');
+  const content = input.value.trim();
+  if (!content || !activeChatUserId) return;
+  
+  input.value = '';
+  
+  // Send via HTTP (stores in DB)
+  fetch('/api/chat/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ receiverId: activeChatUserId, content })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      chatConversationId = data.conversationId;
+      loadChatMessages();
+      
+      // Notify receiver via Socket.IO
+      if (window.globalSocket) {
+        window.globalSocket.emit('chat-message', {
+          receiverId: activeChatUserId,
+          message: {
+            conversationId: data.conversationId,
+            senderId: CURRENT_USER_ID,
+            senderName: CURRENT_USERNAME,
+            senderAvatar: document.querySelector('#chatAvatar')?.src || '',
+            content: content,
+            messageType: 'text',
+            created_at: new Date().toISOString()
+          }
+        });
+      }
+    }
+  })
+  .catch(() => {});
+}
+
+function showAttachPicker(type) {
+  document.getElementById('chatAttachMenu').style.display = 'none';
+  if (!activeChatUserId) return;
+  
+  const picker = document.getElementById('chatAttachPicker');
+  const list = document.getElementById('attachPickerList');
+  const title = document.getElementById('attachPickerTitle');
+  
+  if (type === 'flow') {
+    title.textContent = '📦 Seleccionar Flujo';
+    list.innerHTML = '<div class="attach-picker-loading"><i class="fas fa-spinner fa-spin"></i> Cargando flujos...</div>';
+    picker.style.display = 'flex';
+    
+    fetch('/api/chat/my-flows')
+    .then(r => r.json())
+    .then(data => {
+      if (data.success && data.flows.length > 0) {
+        list.innerHTML = data.flows.map(f => `
+          <div class="attach-picker-item" onclick="sendAttachItem('flow', '${escapeHtml(f.name)}', '/flows/${f.id}', '${f.id}')">
+            <div class="attach-picker-icon"><i class="fas fa-bolt" style="color:#a78bfa"></i></div>
+            <div class="attach-picker-info">
+              <div class="attach-picker-name">${escapeHtml(f.name)}</div>
+              <div class="attach-picker-meta">${f.subbot_name || 'Flujo'} · ${f.description ? escapeHtml(f.description.slice(0, 40)) : 'Sin descripción'}</div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        list.innerHTML = '<div class="attach-picker-empty"><i class="fas fa-bolt"></i><p>No tienes flujos creados</p><a href="/flows" class="btn btn-sm btn-primary" style="margin-top:8px">Crear Flujo</a></div>';
+      }
+    })
+    .catch(() => {
+      list.innerHTML = '<div class="attach-picker-empty"><p>Error al cargar</p></div>';
+    });
+  } else if (type === 'command') {
+    title.textContent = '⚡ Seleccionar Comando';
+    list.innerHTML = '<div class="attach-picker-loading"><i class="fas fa-spinner fa-spin"></i> Cargando comandos...</div>';
+    picker.style.display = 'flex';
+    
+    fetch('/api/chat/my-commands')
+    .then(r => r.json())
+    .then(data => {
+      if (data.success && data.commands.length > 0) {
+        list.innerHTML = data.commands.map(c => `
+          <div class="attach-picker-item" onclick="sendAttachItem('command', '${escapeHtml(c.name)}', '/commands/${c.id}', '${c.id}')">
+            <div class="attach-picker-icon"><i class="fas fa-terminal" style="color:#60a5fa"></i></div>
+            <div class="attach-picker-info">
+              <div class="attach-picker-name"><code>${escapeHtml(c.name)}</code></div>
+              <div class="attach-picker-meta">${c.response_type} · ${escapeHtml(c.description?.slice(0, 40) || 'Sin descripción')}</div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        list.innerHTML = '<div class="attach-picker-empty"><i class="fas fa-terminal"></i><p>No tienes comandos creados</p><a href="/commands/create" class="btn btn-sm btn-primary" style="margin-top:8px">Crear Comando</a></div>';
+      }
+    })
+    .catch(() => {
+      list.innerHTML = '<div class="attach-picker-empty"><p>Error al cargar</p></div>';
+    });
+  } else {
+    // Document - just send generic
+    sendAttachItem('document', 'Documento', '/download', '');
+    return;
+  }
+}
+
+function closeAttachPicker() {
+  document.getElementById('chatAttachPicker').style.display = 'none';
+}
+
+function sendAttachItem(type, name, url, id) {
+  closeAttachPicker();
+  if (!activeChatUserId) return;
+  
+  const content = type === 'flow' ? `📦 Flujo: ${name}` : type === 'command' ? `⚡ Comando: ${name}` : `📄 Documento: ${name}`;
+  
+  fetch('/api/chat/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ 
+      receiverId: activeChatUserId, 
+      content, 
+      messageType: type,
+      attachmentUrl: url,
+      attachmentName: name
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      chatConversationId = data.conversationId;
+      loadChatMessages();
+      
+      // Notify receiver via Socket.IO
+      if (window.globalSocket) {
+        window.globalSocket.emit('chat-message', {
+          receiverId: activeChatUserId,
+          message: {
+            conversationId: data.conversationId,
+            senderId: CURRENT_USER_ID,
+            senderName: CURRENT_USERNAME,
+            senderAvatar: document.querySelector('#chatAvatar')?.src || '',
+            content,
+            messageType: type,
+            attachmentUrl: url,
+            attachmentName: name,
+            created_at: new Date().toISOString()
+          }
+        });
+      }
+      
+      showToast('✅ Enviado', 'success');
+    }
+  })
+  .catch(() => {});
+}
+
+function toggleChatAttach() {
+  const menu = document.getElementById('chatAttachMenu');
+  menu.style.display = menu.style.display === 'none' ? 'flex' : 'none';
+}
+
+// Close attach menu on outside click
+document.addEventListener('click', function(e) {
+  const btn = document.getElementById('chatAttachBtn');
+  const menu = document.getElementById('chatAttachMenu');
+  const picker = document.getElementById('chatAttachPicker');
+  if (btn && menu && !btn.contains(e.target) && !menu.contains(e.target) && (!picker || !picker.contains(e.target))) {
+    menu.style.display = 'none';
+  }
+});
+
+// ─── Socket.IO Real-time message listener ───
+(function() {
+  function setupSocketListener() {
+    const sock = window.globalSocket;
+    if (!sock) {
+      // Socket not ready yet (footer.ejs loads after), retry
+      setTimeout(setupSocketListener, 500);
+      return;
+    }
+    sock.on('new-message', function(data) {
+      if (data.senderId !== CURRENT_USER_ID && activeChatUserId === data.senderId) {
+        loadChatMessages();
+      }
+      // Update unread badge
+      if (activeChatUserId !== data.senderId) {
+        const badge = document.getElementById('unread-' + data.senderId);
+        if (badge) {
+          const count = parseInt(badge.textContent || '0') + 1;
+          badge.textContent = count;
+          badge.style.display = 'flex';
+        }
+      }
+    });
+  }
+  setupSocketListener();
+})();
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+
+// ─── STORY FUNCTIONS ───
+let storyGlow = 'multi';
+let storyBg = 'linear-gradient(135deg, #3b82f6, #8b5cf6)';
+let storyPreviewFile = null;
+
+function openStoryCreator() {
+  document.getElementById('storyModal').style.display = 'flex';
+  updateStoryPreview();
+}
+
+function closeStoryCreator() {
+  document.getElementById('storyModal').style.display = 'none';
+  document.getElementById('storyImage').value = '';
+  storyPreviewFile = null;
+}
+
+function selectStoryGlow(btn) {
+  document.querySelectorAll('#glowOptions .sc-bg-opt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  storyGlow = btn.dataset.glow;
+  updateStoryPreview();
+}
+
+function selectStoryBg(btn) {
+  document.querySelectorAll('#bgOptions .sc-bg-opt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  storyBg = btn.dataset.bg;
+  updateStoryPreview();
+}
+
+function addEmoji(emoji) {
+  const textarea = document.getElementById('storyContent');
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  textarea.value = textarea.value.substring(0, start) + emoji + textarea.value.substring(end);
+  textarea.focus();
+  textarea.selectionStart = textarea.selectionEnd = start + emoji.length;
+  updateStoryPreview();
+}
+
+function previewStoryImage(input) {
+  const file = input.files[0];
+  if (file) {
+    storyPreviewFile = file;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const preview = document.getElementById('scPreview');
+      preview.style.background = `url(${e.target.result}) center/cover no-repeat`;
+      preview.classList.add('has-image');
+      updateStoryPreview();
+    };
+    reader.readAsDataURL(file);
+  } else {
+    storyPreviewFile = null;
+    document.getElementById('scPreview').classList.remove('has-image');
+    updateStoryPreview();
+  }
+}
+
+function updateStoryPreview() {
+  const preview = document.getElementById('scPreview');
+  const text = document.getElementById('storyContent').value.trim() || '¡Texto con brillo ✨';
+  const previewText = document.getElementById('scPreviewText');
+  previewText.textContent = text;
+  const glowClassMap = { 'multi': 'neon-glow-multi', 'white': 'neon-glow', 'cyan': 'neon-glow-cyan', 'purple': 'neon-glow-purple', 'pink': 'neon-glow-pink', 'gold': 'neon-glow-gold' };
+  previewText.className = 'sc-preview-text ' + (glowClassMap[storyGlow] || 'neon-glow-multi');
+  if (!preview.classList.contains('has-image')) preview.style.background = storyBg;
+}
+
+function publishStory() {
+  const content = document.getElementById('storyContent').value.trim();
+  const imageInput = document.getElementById('storyImage');
+  const file = imageInput?.files?.[0];
+  if (!content && !file) { showToast('⚠️ Agrega texto o imagen', 'error'); return; }
+  const formData = new FormData();
+  if (file) formData.append('image', file);
+  formData.append('content', content || '✨');
+  fetch('/api/social/story', { method: 'POST', body: formData })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) { closeStoryCreator(); showToast('✅ Historia publicada ✨', 'success'); setTimeout(() => location.reload(), 800); }
+    else { showToast('❌ ' + (res.error || 'Error'), 'error'); }
+  })
+  .catch(() => showToast('❌ Error', 'error'));
+}
+
+// ─── STORY VIEWER ───
+let storyViewerData = [];
+let storyViewerCurrent = { userIdx: 0, storyIdx: 0 };
+let storyViewerTimer = null;
+
+function viewStory(storyId) {
+  const allStories = <% 
+    const grouped = {};
+    if (typeof stories !== 'undefined') {
+      stories.forEach(function(s) {
+        if (!grouped[s.user_id]) grouped[s.user_id] = [];
+        grouped[s.user_id].push(s);
+      });
+    }
+    const arr = Object.values(grouped);
+  %>JSON.parse('<%- JSON.stringify(arr).replace(/'/g, "\\'").replace(/</g, "\\u003C") %>');
+  storyViewerData = allStories;
+  let found = false;
+  for (let ui = 0; ui < storyViewerData.length; ui++) {
+    for (let si = 0; si < storyViewerData[ui].length; si++) {
+      if (storyViewerData[ui][si].id === storyId) { storyViewerCurrent = { userIdx: ui, storyIdx: si }; found = true; break; }
+    }
+    if (found) break;
+  }
+  const overlay = document.getElementById('storyViewer');
+  overlay.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+  renderStoryViewer();
+}
+
+function closeStoryViewer() {
+  document.getElementById('storyViewer').style.display = 'none';
+  document.body.style.overflow = '';
+  if (storyViewerTimer) { clearTimeout(storyViewerTimer); storyViewerTimer = null; }
+}
+
+let storyViewedIds = new Set();
+
+function renderStoryViewer() {
+  const { userIdx, storyIdx } = storyViewerCurrent;
+  if (!storyViewerData[userIdx]) { closeStoryViewer(); return; }
+  const stories = storyViewerData[userIdx];
+  const story = stories[storyIdx];
+  if (!story) { closeStoryViewer(); return; }
+  const total = stories.length;
+
+  // ─── Like + vista + descarga ───
+  const likeIcon = document.getElementById('sv-like-icon');
+  const likeBtn = document.getElementById('sv-like-btn');
+  likeBtn.dataset.storyId = story.id;
+  likeBtn.classList.toggle('liked', !!story.liked_by_me);
+  likeIcon.style.color = story.liked_by_me ? '#ec4899' : '';
+  document.getElementById('sv-like-count').textContent = story.likes_count || 0;
+  const dlBtn = document.getElementById('sv-download-btn');
+  if (story.image_url) { dlBtn.style.display = 'inline-flex'; dlBtn.href = '/api/social/story/' + story.id + '/download'; }
+  else { dlBtn.style.display = 'none'; }
+  if (!storyViewedIds.has(story.id)) {
+    storyViewedIds.add(story.id);
+    fetch('/api/social/story/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storyId: story.id }) }).catch(() => {});
+  }
+  document.getElementById('sv-avatar').src = story.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png';
+  document.getElementById('sv-username').textContent = story.username || 'Usuario';
+  document.getElementById('sv-time').textContent = new Date(story.created_at + 'Z').toLocaleDateString('es', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+  let progressHtml = '';
+  const glowColors = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#22c55e', '#06b6d4'];
+  for (let i = 0; i < total; i++) {
+    const color = glowColors[i % glowColors.length];
+    progressHtml += `<div class="sv-progress"><div class="sv-progress-fill" id="sv-pf-${i}" style="width:${i < storyIdx ? '100%' : (i === storyIdx ? '0%' : '0%')};background:linear-gradient(90deg, ${color}, ${glowColors[(i+1) % glowColors.length]})"></div></div>`;
+  }
+  document.getElementById('sv-progress-bar').innerHTML = progressHtml;
+  const contentEl = document.getElementById('sv-content');
+  if (story.image_url) { contentEl.innerHTML = `<img src="${story.image_url}" class="sv-image" alt="">`; }
+  else { contentEl.innerHTML = ''; }
+  const textEl = document.getElementById('sv-text');
+  if (story.content) {
+    const glowClasses = ['glow-multi', 'glow-white', 'glow-cyan', 'glow-purple', 'glow-pink', 'glow-gold'];
+    textEl.className = 'sv-text ' + glowClasses[storyIdx % glowClasses.length];
+    textEl.innerHTML = story.content; textEl.style.display = 'block';
+  } else { textEl.style.display = 'none'; }
+  document.getElementById('sv-counter').textContent = storyIdx + 1 + ' / ' + total;
+  requestAnimationFrame(() => {
+    const fill = document.getElementById('sv-pf-' + storyIdx);
+    if (fill) { fill.style.transition = 'width 5s linear'; fill.style.width = '100%'; }
+  });
+  if (storyViewerTimer) clearTimeout(storyViewerTimer);
+  storyViewerTimer = setTimeout(() => {
+    storyViewerCurrent.storyIdx++;
+    if (storyViewerCurrent.storyIdx >= stories.length) {
+      storyViewerCurrent.userIdx++; storyViewerCurrent.storyIdx = 0;
+      if (storyViewerCurrent.userIdx >= storyViewerData.length) { closeStoryViewer(); return; }
+    }
+    renderStoryViewer();
+  }, 5000);
+}
+
+function storyViewerNav(direction) {
+  if (storyViewerTimer) clearTimeout(storyViewerTimer);
+  const stories = storyViewerData[storyViewerCurrent.userIdx];
+  if (!stories) return;
+  if (direction === 'prev') {
+    storyViewerCurrent.storyIdx--;
+    if (storyViewerCurrent.storyIdx < 0) {
+      storyViewerCurrent.userIdx--;
+      if (storyViewerCurrent.userIdx < 0) { storyViewerCurrent = { userIdx: 0, storyIdx: 0 }; closeStoryViewer(); return; }
+      storyViewerCurrent.storyIdx = (storyViewerData[storyViewerCurrent.userIdx]?.length || 1) - 1;
+    }
+  } else {
+    storyViewerCurrent.storyIdx++;
+    if (storyViewerCurrent.storyIdx >= stories.length) {
+      storyViewerCurrent.userIdx++; storyViewerCurrent.storyIdx = 0;
+      if (storyViewerCurrent.userIdx >= storyViewerData.length) { closeStoryViewer(); return; }
+    }
+  }
+  renderStoryViewer();
+}
+
+function toggleStoryLikeUI() {
+  const btn = document.getElementById('sv-like-btn');
+  const storyId = btn.dataset.storyId;
+  if (!storyId) return;
+  fetch('/api/social/story/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storyId }) })
+    .then(r => r.json())
+    .then(res => {
+      if (!res.success) return;
+      btn.classList.toggle('liked', res.liked);
+      document.getElementById('sv-like-icon').style.color = res.liked ? '#ec4899' : '';
+      document.getElementById('sv-like-count').textContent = res.count;
+    })
+    .catch(() => {});
+}
+
+// ─── HISTORIAL DE HISTORIAS (7 días) ───
+function openStoryHistory() {
+  document.getElementById('storyHistoryModal').style.display = 'flex';
+  const list = document.getElementById('storyHistoryList');
+  list.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem">Cargando...</p>';
+  fetch('/api/social/story/history')
+    .then(r => r.json())
+    .then(res => {
+      if (!res.success || !res.stories.length) {
+        list.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem">No tienes historias en los últimos 7 días.</p>';
+        return;
+      }
+      list.innerHTML = res.stories.map(s => `
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-color)">
+          ${s.image_url ? `<img src="${s.image_url}" style="width:48px;height:48px;border-radius:8px;object-fit:cover">` : `<div style="width:48px;height:48px;border-radius:8px;background:var(--bg-card);display:flex;align-items:center;justify-content:center"><i class="fas fa-font" style="color:var(--text-muted)"></i></div>`}
+          <div style="flex:1;min-width:0">
+            <div style="font-size:0.82rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.content || '(sin texto)'}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted)">
+              <i class="fas fa-heart"></i> ${s.likes_count} · <i class="fas fa-eye"></i> ${s.views_count} · ${s.is_active ? 'Activa' : 'Vencida'}
+            </div>
+          </div>
+          ${s.image_url ? `<a href="/api/social/story/${s.id}/download" title="Descargar" style="color:var(--accent)"><i class="fas fa-download"></i></a>` : ''}
+        </div>
+      `).join('');
+    })
+    .catch(() => { list.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem">Error al cargar el historial.</p>'; });
+}
+
+function closeStoryHistory() {
+  document.getElementById('storyHistoryModal').style.display = 'none';
+}
+
+document.addEventListener('keydown', function(e) {
+  if (document.getElementById('storyViewer').style.display !== 'flex') return;
+  if (e.key === 'Escape') closeStoryViewer();
+  if (e.key === 'ArrowRight') storyViewerNav('next');
+  if (e.key === 'ArrowLeft') storyViewerNav('prev');
+});
+
+// ─── TOAST ───
+function showToast(text, type) {
+  let container = document.getElementById('status-toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'status-toast-container';
+    container.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;align-items:flex-end';
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + (type || 'info');
+  toast.textContent = text;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
+}
+</script>
+
+<%- include('partials/footer') %>
