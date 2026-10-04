@@ -1,0 +1,307 @@
+<%- include('../partials/header') %>
+<script src="/socket.io/socket.io.js"></script>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-link"></i> Vincular: <%= subbot.name %></h1>
+      <p>Conecta este Sub-Bot con WhatsApp para empezar a usarlo</p>
+    </div>
+    <a href="/subbots/<%= subbot.id %>" class="btn btn-ghost">
+      <i class="fas fa-arrow-left"></i> Volver
+    </a>
+  </div>
+
+  <!-- Status Banner -->
+  <div class="link-status-banner" id="link-status-banner" style="display:none"></div>
+
+  <div class="card">
+    <div class="card-body">
+      <!-- Method Tabs -->
+      <div class="link-tabs">
+        <button class="link-tab active" onclick="switchMethod('code')">
+          <i class="fas fa-key"></i> Código de Vinculación
+        </button>
+        <button class="link-tab" onclick="switchMethod('qr')">
+          <i class="fas fa-qrcode"></i> Código QR
+        </button>
+      </div>
+
+      <!-- Code Method -->
+      <div id="code-method" class="method-content">
+        <div class="method-header">
+          <i class="fas fa-mobile-alt method-icon"></i>
+          <h3>Vinculación por Código</h3>
+          <p>Ingresa el número de teléfono del Sub-Bot (con código de país, sin + ni espacios)</p>
+        </div>
+
+        <div class="code-input-group">
+          <div class="phone-input-wrapper">
+            <span class="phone-prefix">+</span>
+            <input type="text" id="phone-input" placeholder="5214181234567" class="phone-input">
+          </div>
+          <button onclick="generateCode()" class="btn btn-primary" id="code-btn">
+            <i class="fas fa-key"></i> Generar Código
+          </button>
+        </div>
+
+        <div id="code-result" class="method-result" style="display:none">
+          <div class="pairing-code-display">
+            <span class="pairing-label">Código de vinculación (ingrésalo en WhatsApp):</span>
+            <div class="pairing-code" id="pairing-code-text">---</div>
+          </div>
+          <div class="pairing-steps">
+            <div class="step-item">
+              <span class="step-num">1</span>
+              <span>Abre WhatsApp en tu teléfono</span>
+            </div>
+            <div class="step-item">
+              <span class="step-num">2</span>
+              <span>Ve a Dispositivos vinculados</span>
+            </div>
+            <div class="step-item">
+              <span class="step-num">3</span>
+              <span>Selecciona "Vincular con número de teléfono"</span>
+            </div>
+            <div class="step-item">
+              <span class="step-num">4</span>
+              <span>Ingresa este código cuando te lo pida</span>
+            </div>
+          </div>
+          <div class="waiting-indicator" id="code-waiting">
+            <i class="fas fa-spinner fa-spin"></i> Esperando vinculación...
+          </div>
+        </div>
+      </div>
+
+      <!-- QR Method -->
+      <div id="qr-method" class="method-content" style="display:none">
+        <div class="method-header">
+          <i class="fas fa-qrcode method-icon"></i>
+          <h3>Vinculación por QR</h3>
+          <p>Genera un código QR para escanear con WhatsApp</p>
+        </div>
+
+        <div class="qr-generate-section">
+          <button onclick="generateQR()" class="btn btn-primary" id="qr-btn">
+            <i class="fas fa-qrcode"></i> Generar QR
+          </button>
+          <div id="qr-result" class="qr-result-box" style="display:none">
+            <div class="qr-image-container">
+              <img id="qr-image" src="" alt="QR Code">
+            </div>
+            <div class="pairing-steps">
+              <div class="step-item">
+                <span class="step-num">1</span>
+                <span>Abre WhatsApp > Dispositivos vinculados</span>
+              </div>
+              <div class="step-item">
+                <span class="step-num">2</span>
+                <span>Selecciona "Vincular con QR"</span>
+              </div>
+              <div class="step-item">
+                <span class="step-num">3</span>
+                <span>Escanea el código con tu teléfono</span>
+              </div>
+            </div>
+            <div class="waiting-indicator" id="qr-waiting">
+              <i class="fas fa-spinner fa-spin"></i> Esperando vinculación...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error/Status -->
+      <div id="status-message" class="status-message-box" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+.link-tabs { display: flex; gap: 0; margin-bottom: 24px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-color); }
+.link-tab { flex: 1; padding: 12px 20px; background: var(--bg-input); border: none; color: var(--text-secondary); cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: all 0.15s; }
+.link-tab.active { background: var(--primary); color: white; }
+.link-tab:not(.active):hover { background: var(--bg-card); }
+
+.method-content { padding: 8px 0; }
+.method-header { text-align: center; margin-bottom: 20px; }
+.method-icon { font-size: 2.5rem; color: var(--primary); margin-bottom: 12px; display: block; }
+.method-header h3 { font-size: 1.1rem; margin-bottom: 4px; }
+.method-header p { color: var(--text-secondary); font-size: 0.85rem; margin: 0; }
+
+.code-input-group { display: flex; gap: 10px; max-width: 500px; margin: 0 auto; align-items: center; }
+.phone-input-wrapper { display: flex; align-items: center; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; flex: 1; overflow: hidden; }
+.phone-input-wrapper:focus-within { border-color: var(--primary); }
+.phone-prefix { padding: 10px 6px 10px 14px; color: var(--text-muted); font-weight: 600; font-size: 1rem; background: var(--bg-card); border-right: 1px solid var(--border-color); }
+.phone-input { flex: 1; padding: 10px 12px; background: transparent; border: none; color: var(--text-primary); font-size: 1rem; outline: none; font-family: var(--font-mono); }
+
+.method-result { margin-top: 20px; padding: 20px; background: var(--bg-input); border-radius: 10px; border: 1px solid var(--border-color); }
+.pairing-code-display { text-align: center; margin-bottom: 16px; }
+.pairing-label { display: block; color: var(--text-secondary); margin-bottom: 10px; font-size: 0.85rem; }
+.pairing-code { font-family: var(--font-mono); font-size: 2rem; font-weight: 800; color: var(--primary); letter-spacing: 10px; padding: 14px 20px; background: var(--bg-card); border-radius: 8px; border: 2px dashed var(--primary); display: inline-block; }
+
+.pairing-steps { display: flex; flex-direction: column; gap: 8px; max-width: 400px; margin: 16px auto; }
+.step-item { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--text-secondary); }
+.step-num { width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; flex-shrink: 0; }
+
+.qr-generate-section { text-align: center; }
+.qr-result-box { margin-top: 20px; padding: 20px; background: var(--bg-input); border-radius: 10px; border: 1px solid var(--border-color); }
+.qr-image-container { margin: 16px auto; display: inline-block; padding: 12px; background: white; border-radius: 8px; }
+.qr-image-container img { width: 220px; height: 220px; image-rendering: pixelated; display: block; }
+
+.waiting-indicator { text-align: center; padding: 12px; color: var(--primary); font-size: 0.85rem; margin-top: 12px; border-top: 1px solid var(--border-color); }
+
+.status-message-box { margin-top: 16px; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
+.status-message-box.error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: var(--error); }
+.status-message-box.success { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); color: var(--success); }
+
+.link-status-banner { padding: 14px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; }
+.link-status-banner.linked { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); color: var(--success); }
+.link-status-banner.unlinked { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); color: var(--warning); }
+</style>
+
+<script>
+let socket = null;
+let isLinked = <%= subbot.is_linked ? 'true' : 'false' %>;
+
+function connectSocket() {
+  try {
+    socket = io();
+    
+    socket.on("connect", () => {
+      socket.emit("join-subbot", "<%= subbot.id %>");
+      socket.emit("join-user", "<%= user.id %>");
+    });
+
+    socket.on("pairing-code", (data) => {
+      document.getElementById("code-result").style.display = "block";
+      document.getElementById("pairing-code-text").textContent = data.code;
+      document.getElementById("code-btn").disabled = false;
+      document.getElementById("code-btn").innerHTML = '<i class=\"fas fa-key\"></i> Generar Código';
+      document.getElementById("status-message").style.display = "none";
+      // Show waiting
+      document.getElementById("code-waiting").style.display = "block";
+      isLinked = false;
+    });
+
+    socket.on("qr-code", (data) => {
+      document.getElementById("qr-result").style.display = "block";
+      document.getElementById("qr-image").src = `data:image/png;base64,${data.qrBufferBase64}`;
+      document.getElementById("qr-btn").disabled = false;
+      document.getElementById("qr-btn").innerHTML = '<i class=\"fas fa-qrcode\"></i> Generar QR';
+      document.getElementById("status-message").style.display = "none";
+      // Show waiting
+      document.getElementById("qr-waiting").style.display = "block";
+      isLinked = false;
+    });
+
+    socket.on("pairing-error", (data) => {
+      const msg = document.getElementById("status-message");
+      msg.style.display = "flex";
+      msg.className = "status-message-box error";
+      msg.innerHTML = `<i class=\"fas fa-exclamation-circle\"></i> ${data.error || "Error desconocido"}`;
+      document.getElementById("code-btn").disabled = false;
+      document.getElementById("qr-btn").disabled = false;
+      document.getElementById("code-btn").innerHTML = '<i class=\"fas fa-key\"></i> Generar Código';
+      document.getElementById("qr-btn").innerHTML = '<i class=\"fas fa-qrcode\"></i> Generar QR';
+    });
+
+    // Listen for subbot status changes (linked/unlinked/online)
+    socket.on("subbot-status", (data) => {
+      if (data.subbotId === "<%= subbot.id %>") {
+        const isConnected = data.status === "linked" || data.status === "online";
+        if (isConnected && !isLinked) {
+          isLinked = true;
+          const banner = document.getElementById("link-status-banner");
+          banner.style.display = "flex";
+          banner.className = "link-status-banner linked";
+          banner.innerHTML = `<i class=\"fas fa-check-circle\"></i> ✅ ¡Sub-Bot vinculado exitosamente! Redirigiendo...`;
+          // Hide waiting indicators
+          const cw = document.getElementById("code-waiting");
+          const qw = document.getElementById("qr-waiting");
+          if (cw) cw.style.display = "none";
+          if (qw) qw.style.display = "none";
+          // Redirect to detail page after a moment
+          setTimeout(() => {
+            window.location.href = "/subbots/<%= subbot.id %>";
+          }, 2000);
+        } else if (data.status === "unlinked" || data.status === "offline") {
+          isLinked = false;
+          const banner = document.getElementById("link-status-banner");
+          banner.style.display = "flex";
+          banner.className = "link-status-banner unlinked";
+          banner.innerHTML = `<i class=\"fas fa-exclamation-circle\"></i> ⚠️ Sub-Bot desconectado. Intenta de nuevo.`;
+        }
+      }
+    });
+
+    // Check initial status
+    if (isLinked) {
+      const banner = document.getElementById("link-status-banner");
+      banner.style.display = "flex";
+      banner.className = "link-status-banner linked";
+      banner.innerHTML = `<i class=\"fas fa-check-circle\"></i> Este Sub-Bot ya está vinculado a WhatsApp.`;
+    }
+  } catch(e) {
+    console.error("Socket connection error:", e);
+  }
+}
+
+function switchMethod(method) {
+  document.querySelectorAll(".link-tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".method-content").forEach(c => c.style.display = "none");
+  if (method === "code") {
+    document.querySelectorAll(".link-tab")[0].classList.add("active");
+    document.getElementById("code-method").style.display = "block";
+  } else {
+    document.querySelectorAll(".link-tab")[1].classList.add("active");
+    document.getElementById("qr-method").style.display = "block";
+  }
+}
+
+function generateCode() {
+  const phone = document.getElementById("phone-input").value.replace(/\D/g, "");
+  if (phone.length < 8) {
+    const msg = document.getElementById("status-message");
+    msg.style.display = "flex";
+    msg.className = "status-message-box error";
+    msg.innerHTML = '<i class=\"fas fa-exclamation-circle\"></i> Ingresa un número válido con código de país (ej: 5214181234567)';
+    return;
+  }
+  document.getElementById("code-btn").disabled = true;
+  document.getElementById("code-btn").innerHTML = '<i class=\"fas fa-spinner fa-spin\"></i> Generando...';
+  document.getElementById("status-message").style.display = "none";
+  document.getElementById("code-result").style.display = "none";
+  if (socket) {
+    socket.emit("generate-code", { subbotId: "<%= subbot.id %>", phoneNumber: phone });
+  } else {
+    const msg = document.getElementById("status-message");
+    msg.style.display = "flex";
+    msg.className = "status-message-box error";
+    msg.innerHTML = '<i class=\"fas fa-exclamation-circle\"></i> Error de conexión. Recarga la página.';
+    document.getElementById("code-btn").disabled = false;
+    document.getElementById("code-btn").innerHTML = '<i class=\"fas fa-key\"></i> Generar Código';
+  }
+}
+
+function generateQR() {
+  document.getElementById("qr-btn").disabled = true;
+  document.getElementById("qr-btn").innerHTML = '<i class=\"fas fa-spinner fa-spin\"></i> Generando...';
+  document.getElementById("status-message").style.display = "none";
+  document.getElementById("qr-result").style.display = "none";
+  if (socket) {
+    socket.emit("generate-qr", { subbotId: "<%= subbot.id %>" });
+  } else {
+    const msg = document.getElementById("status-message");
+    msg.style.display = "flex";
+    msg.className = "status-message-box error";
+    msg.innerHTML = '<i class=\"fas fa-exclamation-circle\"></i> Error de conexión. Recarga la página.';
+    document.getElementById("qr-btn").disabled = false;
+    document.getElementById("qr-btn").innerHTML = '<i class=\"fas fa-qrcode\"></i> Generar QR';
+  }
+}
+
+document.addEventListener("DOMContentLoaded", connectSocket);
+</script>
+
+<%- include('../partials/footer') %>
