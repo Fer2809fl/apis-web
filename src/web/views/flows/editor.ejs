@@ -1,0 +1,3025 @@
+<%- include('../partials/header-flow') %>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// ─── PWA Service Worker (for flow editor, which doesn't include footer.ejs) ───
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').then(reg => {
+      console.log('[PWA] SW registrado desde editor');
+    }).catch(err => {
+      console.log('[PWA] SW no disponible:', err.message);
+    });
+  });
+}
+</script>
+
+<style>
+* {
+  box-sizing: border-box;
+  font-family: 'Inter', Arial, sans-serif;
+}
+
+:root {
+  --bg-body: #0b0f19;
+  --bg-topbar: #111827;
+  --bg-left: #111827;
+  --bg-right: #111827;
+  --bg-canvas: #0f172a;
+  --bg-node: #111827;
+  --bg-item: #1e293b;
+  --bg-card: #1e293b;
+  --bg-input: #0f172a;
+  --border-color: #263244;
+  --border-light: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #2563eb;
+  --accent-hover: #3b82f6;
+  --node-border: #3b82f6;
+  --success: #22c55e;
+  --error: #ef4444;
+  --warning: #f59e0b;
+  --node-event: #3b82f6;
+  --node-action: #22c55e;
+  --node-media: #f59e0b;
+  --node-api: #8b5cf6;
+  --node-ai: #ec4899;
+  --node-logic: #f97316;
+  --node-economy: #f59e0b;
+  --node-database: #06b6d4;
+  --node-groups: #8b5cf6;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-body);
+  color: var(--text-primary);
+  overflow: hidden;
+  font-family: 'Inter', Arial, sans-serif;
+}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+
+/* ─── TOPBAR ─── */
+.topbar {
+  height: 56px;
+  background: var(--bg-topbar);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-color);
+  gap: 12px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 60;
+}
+
+.logo {
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.logo span {
+  color: var(--accent);
+}
+
+.top-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.topbar-btn {
+  background: var(--accent);
+  border: none;
+  color: white;
+  padding: 7px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+}
+
+.topbar-btn:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.topbar-btn-outline {
+  background: transparent;
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  padding: 7px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+}
+
+.topbar-btn-outline:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.topbar-back {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  font-size: 0.9rem;
+}
+
+.topbar-back:hover {
+  background: rgba(255,255,255,0.06);
+  color: var(--text-primary);
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 28px;
+  background: var(--border-color);
+}
+
+.flow-name-input {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 5px 10px;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 5px;
+  width: 170px;
+  outline: none;
+  transition: all 0.15s;
+}
+
+.flow-name-input:focus {
+  border-color: var(--accent);
+  background: rgba(0,0,0,0.3);
+}
+
+.flow-prefix {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.node-count-badge {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  background: var(--bg-item);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.desc-input {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 4px 10px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  border-radius: 5px;
+  width: 180px;
+  outline: none;
+  transition: all 0.15s;
+}
+
+.desc-input:focus {
+  border-color: var(--border-color);
+  background: rgba(0,0,0,0.3);
+  color: var(--text-primary);
+}
+
+/* ─── MAIN LAYOUT ─── */
+.editor-wrap {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-body);
+}
+
+.editor-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ─── PERMISSIONS BAR ─── */
+.perms-bar {
+  padding: 8px 16px;
+  background: var(--bg-left);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.perms-title {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.perms-options {
+  display: flex;
+  gap: 6px;
+}
+
+.perm-badge {
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  cursor: pointer;
+  border: 1px solid var(--border-light);
+  transition: all 0.15s;
+  background: transparent;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.perm-badge:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.perm-badge.active {
+  background: rgba(37,99,235,0.15);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.perm-badge.owner {
+  border-color: rgba(239,68,68,0.3);
+  color: var(--error);
+}
+
+.perm-badge.owner.active {
+  background: rgba(239,68,68,0.12);
+}
+
+/* ─── LEFT PANEL ─── */
+.left-panel {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg-left);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.left-header {
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.left-search {
+  margin-left: auto;
+}
+
+.left-search input {
+  width: 100%;
+  padding: 4px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-light);
+  border-radius: 5px;
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  outline: none;
+}
+
+.left-search input:focus {
+  border-color: var(--accent);
+}
+
+.left-list {
+  padding: 8px 10px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.category-title {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+  padding: 8px 4px 4px;
+  margin-top: 4px;
+}
+
+.category-title:first-child {
+  margin-top: 0;
+}
+
+.palette-item {
+  background: var(--bg-item);
+  padding: 8px 10px;
+  margin-top: 4px;
+  border-radius: 6px;
+  cursor: grab;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.palette-item:hover {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent-hover);
+  transform: translateX(2px);
+}
+
+.palette-item:active {
+  cursor: grabbing;
+  transform: scale(0.97);
+}
+
+.palette-item-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 0.6rem;
+  flex-shrink: 0;
+}
+
+/* ─── CANVAS ─── */
+.canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+
+.canvas-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+}
+
+.canvas-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4000px;
+  height: 4000px;
+  background-image: radial-gradient(#1e293b 1px, transparent 1px);
+  background-size: 25px 25px;
+  pointer-events: none;
+}
+
+.connections-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.connections-layer svg {
+  width: 100%;
+  height: 100%;
+}
+
+.canvas-placeholder {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--text-muted);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.canvas-placeholder h3 {
+  font-size: 1rem;
+  margin: 8px 0 4px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.canvas-placeholder p {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* ─── CANVAS NODES ─── */
+.canvas-node {
+  position: absolute;
+  width: 220px;
+  background: var(--bg-node);
+  border: 1px solid var(--node-cat-color, var(--node-border));
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  cursor: move;
+  z-index: 10;
+  transition: box-shadow 0.2s, border-color 0.15s, opacity 0.15s;
+}
+
+.canvas-node:hover {
+  z-index: 12;
+  box-shadow: 0 12px 32px var(--node-glow, rgba(0,0,0,0.5));
+}
+
+.canvas-node.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(37,99,235,0.3), 0 12px 32px rgba(0,0,0,0.5);
+}
+
+.canvas-node.selected .node-header {
+  border-bottom-color: var(--accent);
+}
+
+.canvas-node.dragging {
+  opacity: 0.85;
+  z-index: 20;
+}
+
+.node-header {
+  padding: 8px 12px;
+  background: var(--bg-item);
+  border-radius: 9px 9px 0 0;
+  font-weight: 600;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: move;
+  user-select: none;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  transition: background 0.2s;
+}
+
+.node-header i {
+  font-size: 0.7rem;
+  color: var(--accent);
+  transition: color 0.2s;
+}
+
+.node-type-label {
+  margin-left: auto;
+  font-size: 0.6rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  background: rgba(0,0,0,0.2);
+  padding: 1px 6px;
+  border-radius: 3px;
+  transition: all 0.2s;
+}
+
+.node-body {
+  padding: 8px 12px 10px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  min-height: 24px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.node-body-content {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.node-port {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  position: absolute;
+  border: 2px solid var(--bg-node);
+  cursor: crosshair;
+  z-index: 15;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.node-port:hover {
+  transform: scale(1.4);
+  box-shadow: 0 0 10px rgba(37,99,235,0.6);
+}
+
+.node-port-input {
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--success);
+}
+
+.node-port-input:hover {
+  transform: translateX(-50%) scale(1.4);
+}
+
+.node-port-output {
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+}
+
+.node-port-output:hover {
+  transform: translateX(-50%) scale(1.4);
+}
+
+.node-delete-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  background: var(--error);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 0.55rem;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  transition: all 0.15s;
+}
+
+.node-delete-btn:hover {
+  transform: scale(1.2);
+}
+
+.canvas-node:hover .node-delete-btn {
+  display: flex;
+}
+
+/* ─── ZOOM CONTROLS ─── */
+.zoom-controls {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 3px;
+  background: var(--bg-left);
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  z-index: 50;
+}
+
+.zoom-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.zoom-btn:hover {
+  background: var(--bg-item);
+  color: var(--text-primary);
+}
+
+.zoom-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  min-width: 40px;
+  justify-content: center;
+}
+
+/* ─── MINIMAP ─── */
+.minimap {
+  position: absolute;
+  bottom: 70px;
+  right: 16px;
+  width: 150px;
+  height: 90px;
+  background: var(--bg-left);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  z-index: 40;
+  overflow: hidden;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+.minimap:hover {
+  opacity: 1;
+}
+
+.minimap canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* ─── RIGHT PANEL ─── */
+.right-panel {
+  width: 310px;
+  min-width: 310px;
+  background: var(--bg-right);
+  border-left: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.right-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.right-tab {
+  padding: 9px 14px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  border-bottom: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.right-tab:hover {
+  color: var(--text-secondary);
+}
+
+.right-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.right-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.right-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 30px;
+}
+
+.right-placeholder i {
+  font-size: 2rem;
+  opacity: 0.3;
+  margin-bottom: 8px;
+}
+
+.right-placeholder p {
+  font-size: 0.82rem;
+}
+
+.right-actions {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ─── CARDS (Right Panel) ─── */
+.card {
+  background: var(--bg-card);
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-color);
+}
+
+.card h3 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.card-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+/* ─── FORM ELEMENTS ─── */
+label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  font-weight: 500;
+}
+
+input, textarea, select {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-light);
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  outline: none;
+  transition: border-color 0.15s;
+  margin-bottom: 10px;
+  font-family: 'Inter', Arial, sans-serif;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: var(--accent);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 50px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+select {
+  cursor: pointer;
+  appearance: auto;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  margin-right: 6px;
+  margin-bottom: 0;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  margin-bottom: 10px;
+}
+
+.form-help {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  margin-bottom: 8px;
+}
+
+.form-separator {
+  border: none;
+  border-top: 1px solid var(--border-color);
+  margin: 12px 0;
+}
+
+/* ─── VARIABLE CHIPS ─── */
+.var-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
+  margin-bottom: 8px;
+}
+
+.var-chip {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-family: var(--font-mono);
+  background: rgba(37,99,235,0.12);
+  color: #60a5fa;
+  cursor: pointer;
+  border: 1px solid rgba(37,99,235,0.2);
+  transition: all 0.15s;
+}
+
+.var-chip:hover {
+  background: rgba(37,99,235,0.3);
+}
+
+/* ─── PROP BUTTONS ─── */
+.prop-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s;
+}
+
+.prop-btn-danger {
+  background: transparent;
+  border: 1px solid rgba(239,68,68,0.3);
+  color: var(--error);
+}
+
+.prop-btn-danger:hover {
+  background: rgba(239,68,68,0.12);
+}
+
+.prop-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.prop-btn-ghost:hover {
+  border-color: var(--text-secondary);
+  color: var(--text-secondary);
+}
+
+.prop-btn-primary {
+  background: var(--accent);
+  border: none;
+  color: white;
+}
+
+.prop-btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+/* ─── TOAST ─── */
+.status-toast-container {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 100;
+}
+
+.toast {
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  animation: slideUp 0.3s ease;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toast.success {
+  background: rgba(34,197,94,0.12);
+  border: 1px solid rgba(34,197,94,0.25);
+  color: var(--success);
+}
+
+.toast.error {
+  background: rgba(239,68,68,0.12);
+  border: 1px solid rgba(239,68,68,0.25);
+  color: var(--error);
+}
+
+.toast.info {
+  background: rgba(37,99,235,0.12);
+  border: 1px solid rgba(37,99,235,0.25);
+  color: #60a5fa;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nodeIn {
+  from { opacity: 0; transform: scale(0.8) translateY(20px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes nodeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.5); }
+}
+
+.canvas-node.node-enter {
+  animation: nodeIn 0.3s ease forwards;
+}
+
+.canvas-node.node-leave {
+  animation: nodeOut 0.2s ease forwards;
+  pointer-events: none;
+}
+
+/* ─── RESPONSIVE (móvil/tablet) ─── */
+.mobile-only-flex { display: none; }
+
+.left-mobile-hint {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  background: rgba(37,99,235,0.08);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mobile-panel-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 75;
+}
+
+.mobile-panel-backdrop.open { display: block; }
+
+@media (max-width: 900px) {
+  .mobile-only-flex { display: flex !important; }
+
+  .topbar {
+    padding: 0 10px;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .logo span { display: none; }
+  .topbar-divider { display: none; }
+  .flow-prefix { display: none; }
+  .flow-name-input { width: 110px; font-size: 0.8rem; }
+  .top-actions { gap: 6px; }
+  .desc-input { display: none; }
+  .top-actions .topbar-btn span,
+  .top-actions .topbar-btn-outline span { display: none; }
+
+  .perms-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+  .perms-options { flex-shrink: 0; }
+
+  /* Los paneles laterales se vuelven cajones deslizables a pantalla
+     completa (o casi) en vez de columnas fijas de 260/310px, que en un
+     celular no dejan espacio para el canvas. */
+  .left-panel,
+  .right-panel {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    width: min(85vw, 320px);
+    min-width: 0;
+    z-index: 80;
+    box-shadow: 0 0 24px rgba(0,0,0,0.5);
+    transition: transform 0.25s ease;
+  }
+
+  .left-panel {
+    left: 0;
+    transform: translateX(-100%);
+  }
+
+  .right-panel {
+    right: 0;
+    transform: translateX(100%);
+  }
+
+  .left-panel.mobile-open,
+  .right-panel.mobile-open {
+    transform: translateX(0);
+  }
+
+  .canvas-wrap { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .flow-name-input { width: 90px; }
+  .top-actions .topbar-btn,
+  .top-actions .topbar-btn-outline { padding: 7px 10px; }
+}
+</style>
+
+<div class="editor-wrap">
+  <!-- Topbar -->
+  <div class="topbar">
+    <button class="topbar-back" onclick="history.back()" title="Volver">
+      <i class="fas fa-arrow-left"></i>
+    </button>
+    <button class="topbar-btn-outline mobile-only-flex" id="mobileLeftToggle" onclick="toggleMobilePanel('left')" title="Bloques">
+      <i class="fas fa-cubes"></i>
+    </button>
+    <div class="logo">
+      ⚡ <span>Bot Automation Builder</span>
+      <% if (typeof standalone !== 'undefined' && standalone) { %>
+        <span style="font-size:0.55rem;background:linear-gradient(135deg,#8b5cf6,#ec4899);color:white;padding:2px 8px;border-radius:4px;margin-left:6px;font-weight:600">TALLER</span>
+      <% } %>
+    </div>
+    <div class="topbar-divider"></div>
+    <span class="flow-prefix"><%= subbot.prefix %></span>
+    <input type="text" id="flow-name-input" value="<%= flow ? flow.name : '' %>" placeholder="nombre_comando" class="flow-name-input" spellcheck="false">
+    <span class="node-count-badge" id="node-count-badge">0 nodos</span>
+    <span class="node-count-badge" id="flow-error-badge" style="display:none;background:rgba(239,68,68,0.15);color:var(--error);cursor:pointer" onclick="showErrorsInLogs()" title="Click para ver detalles"><i class="fas fa-exclamation-triangle"></i> <span id="flow-error-count">0</span></span>
+    <div class="top-actions">
+      <input type="text" id="flow-desc-input" value="<%= flow ? (flow.description || '') : '' %>" placeholder="Descripción del comando..." class="desc-input">
+      <button class="topbar-btn-outline" onclick="exportFlow()" title="Exportar flujo como JSON">
+        <i class="fas fa-file-export"></i>
+      </button>
+      <button class="topbar-btn-outline" onclick="document.getElementById('import-flow-input').click()" title="Importar flujo desde JSON">
+        <i class="fas fa-file-import"></i>
+      </button>
+      <input type="file" id="import-flow-input" accept=".json" style="display:none" onchange="importFlow(event)">
+      <button class="topbar-btn-outline" onclick="testFlow()" title="Probar comando">
+        <i class="fas fa-play"></i> Probar
+      </button>
+      <button class="topbar-btn-outline" id="aiGenerateFlowBtn" onclick="generateAIFromFlow()" title="Generar comando con IA" 
+              style="background:linear-gradient(135deg,#7c3aed,#6d28d9);border:none;color:white">
+        <i class="fas fa-magic"></i> IA
+      </button>
+      <button class="topbar-btn" id="saveFlowBtn" onclick="saveFlow()">
+        <i class="fas fa-check"></i> Guardar
+      </button>
+      <button class="topbar-btn-outline" id="publishFlowBtn" onclick="publishFlow()" title="Convierte este flujo en un comando activo del bot"
+              style="background:linear-gradient(135deg,#059669,#047857);border:none;color:white">
+        <i class="fas fa-rocket"></i> Publicar
+      </button>
+      <button class="topbar-btn-outline mobile-only-flex" id="mobileRightToggle" onclick="toggleMobilePanel('right')" title="Propiedades">
+        <i class="fas fa-sliders-h"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Backdrop para los paneles deslizables en móvil -->
+  <div class="mobile-panel-backdrop" id="mobilePanelBackdrop" onclick="closeMobilePanels()"></div>
+
+  <!-- Permissions Bar -->
+  <div class="perms-bar">
+    <span class="perms-title"><i class="fas fa-shield-alt"></i> Permisos</span>
+    <div class="perms-options">
+      <button class="perm-badge active" data-perm="all" onclick="setPerm(this,'all')"><i class="fas fa-users"></i> Todos</button>
+      <button class="perm-badge" data-perm="premium" onclick="setPerm(this,'premium')"><i class="fas fa-star"></i> Premium</button>
+      <button class="perm-badge owner" data-perm="owner" onclick="setPerm(this,'owner')"><i class="fas fa-crown"></i> Solo Dueño</button>
+    </div>
+  </div>
+
+  <!-- Editor Body -->
+  <div class="editor-body">
+    <!-- Left Panel -->
+    <div class="left-panel">
+      <div class="left-header">
+        <i class="fas fa-cubes"></i> Bloques
+        <div class="left-search">
+          <input type="text" id="palette-search" placeholder="Buscar..." oninput="filterPalette(this.value)">
+        </div>
+      </div>
+      <div class="left-mobile-hint mobile-only-flex">
+        <i class="fas fa-hand-pointer"></i> Toca un bloque para agregarlo
+      </div>
+
+      <div class="left-list" id="palette-list">
+        <!-- Eventos -->
+        <div class="category-title"><i class="fas fa-bolt"></i> EVENTOS</div>
+        <% 
+        const events = [
+          {type:'event_message', icon:'fa-comment-dots', color:'#3b82f6', label:'📩 Mensaje recibido'},
+          {type:'event_command', icon:'fa-terminal', color:'#2563eb', label:'⌨️ Comando usado'},
+          {type:'event_group_join', icon:'fa-user-plus', color:'#6366f1', label:'👤 Usuario entra grupo'},
+          {type:'event_group_leave', icon:'fa-user-minus', color:'#4f46e5', label:'🚪 Usuario sale grupo'},
+          {type:'event_image', icon:'fa-image', color:'#8b5cf6', label:'🖼️ Imagen recibida'},
+          {type:'event_audio', icon:'fa-music', color:'#a855f7', label:'🎵 Audio recibido'},
+          {type:'event_sticker', icon:'fa-sticky-note', color:'#d946ef', label:'🎨 Sticker recibido'}
+        ];
+        events.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+
+        <div class="category-title"><i class="fas fa-comment"></i> ACCIONES</div>
+        <% 
+        const actions = [
+          {type:'send_text', icon:'fa-font', color:'#22c55e', label:'💬 Enviar mensaje'},
+          {type:'send_image', icon:'fa-image', color:'#16a34a', label:'📷 Enviar imagen'},
+          {type:'send_video', icon:'fa-video', color:'#15803d', label:'🎥 Enviar video'},
+          {type:'send_audio', icon:'fa-volume-up', color:'#059669', label:'🔊 Enviar audio'},
+          {type:'send_sticker', icon:'fa-sticky-note', color:'#10b981', label:'🎭 Crear sticker'},
+          {type:'send_document', icon:'fa-file-alt', color:'#34d399', label:'📄 Enviar documento'},
+          {type:'reply_message', icon:'fa-reply', color:'#6ee7b7', label:'↩️ Responder mensaje'},
+          {type:'react_message', icon:'fa-smile', color:'#a7f3d0', label:'😊 Reaccionar'}
+        ];
+        actions.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+
+        <div class="category-title"><i class="fas fa-download"></i> MULTIMEDIA</div>
+        <% 
+        const media = [
+          {type:'download_video', icon:'fa-film', color:'#f59e0b', label:'📥 Descargar video'},
+          {type:'download_audio', icon:'fa-headphones', color:'#d97706', label:'🎵 Descargar música'},
+          {type:'create_sticker', icon:'fa-sticky-note', color:'#f97316', label:'🎨 Crear sticker desde img'}
+        ];
+        media.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+
+        <div class="category-title"><i class="fas fa-globe"></i> APIs</div>
+        <% 
+        const apis = [
+          {type:'api_request', icon:'fa-plug', color:'#8b5cf6', label:'🌐 API Request'},
+          {type:'ai_agent', icon:'fa-robot', color:'#ec4899', label:'🤖 AI Agent'}
+        ];
+        apis.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+
+        <div class="category-title"><i class="fas fa-code-branch"></i> LÓGICA</div>
+        <% 
+        const logic = [
+          {type:'condition', icon:'fa-code-branch', color:'#f97316', label:'🔀 Condición IF'},
+          {type:'filter', icon:'fa-filter', color:'#ea580c', label:'🏷️ Filtro'},
+          {type:'loop', icon:'fa-sync', color:'#dc2626', label:'🔄 Loop'},
+          {type:'delay', icon:'fa-clock', color:'#64748b', label:'⏱️ Delay'},
+          {type:'set_variable', icon:'fa-database', color:'#06b6d4', label:'📌 Variable'},
+          {type:'custom_code', icon:'fa-code', color:'#0891b2', label:'💻 Ejecutar código'},
+          {type:'log', icon:'fa-list', color:'#0e7490', label:'📋 Log / Depuración'}
+        ];
+        logic.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+
+        <div class="category-title"><i class="fas fa-coins"></i> ECONOMÍA</div>
+        <% 
+        const economy = [
+          {type:'economy_balance', icon:'fa-wallet', color:'#f59e0b', label:'💰 Ver saldo'},
+          {type:'economy_add', icon:'fa-plus-circle', color:'#d97706', label:'➕ Agregar dinero'},
+          {type:'economy_remove', icon:'fa-minus-circle', color:'#b45309', label:'➖ Quitar dinero'},
+          {type:'economy_transfer', icon:'fa-exchange-alt', color:'#fbbf24', label:'💸 Transferir'},
+          {type:'economy_shop', icon:'fa-store', color:'#f59e0b', label:'🛒 Tienda / Comprar'},
+          {type:'economy_leaderboard', icon:'fa-trophy', color:'#eab308', label:'🏆 Ranking'}
+        ];
+        economy.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+
+        <div class="category-title"><i class="fas fa-database"></i> BASE DE DATOS</div>
+        <% 
+        const database_blocks = [
+          {type:'db_query', icon:'fa-search', color:'#06b6d4', label:'🔍 Consultar datos'},
+          {type:'db_insert', icon:'fa-plus', color:'#0891b2', label:'📥 Insertar registro'},
+          {type:'db_update', icon:'fa-sync', color:'#0e7490', label:'🔄 Actualizar datos'},
+          {type:'db_delete', icon:'fa-trash', color:'#155e75', label:'🗑️ Eliminar registro'},
+          {type:'db_get_user', icon:'fa-user', color:'#22d3ee', label:'👤 Obtener usuario'},
+          {type:'db_get_group', icon:'fa-users', color:'#06b6d4', label:'👥 Obtener grupo'}
+        ];
+        database_blocks.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+
+        <div class="category-title"><i class="fas fa-shield-alt"></i> ADMINISTRACIÓN DE GRUPOS</div>
+        <% 
+        const groups = [
+          {type:'group_welcome', icon:'fa-hand-paper', color:'#8b5cf6', label:'👋 Bienvenida'},
+          {type:'group_goodbye', icon:'fa-door-open', color:'#7c3aed', label:'🚪 Despedida'},
+          {type:'group_mute', icon:'fa-volume-mute', color:'#a855f7', label:'🔇 Silenciar grupo'},
+          {type:'group_unmute', icon:'fa-volume-up', color:'#9333ea', label:'🔊 Activar grupo'},
+          {type:'group_kick', icon:'fa-user-times', color:'#d946ef', label:'👢 Expulsar usuario'},
+          {type:'group_promote', icon:'fa-user-shield', color:'#ec4899', label:'⭐ Ascender admin'},
+          {type:'group_demote', icon:'fa-user-minus', color:'#db2777', label:'⬇️ Descender admin'},
+          {type:'group_link', icon:'fa-link', color:'#be185d', label:'🔗 Link del grupo'},
+          {type:'group_info', icon:'fa-info-circle', color:'#f472b6', label:'ℹ️ Info del grupo'}
+        ];
+        groups.forEach(function(n) { %>
+          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
+            <span><%= n.label %></span>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+
+    <!-- Canvas -->
+    <div class="canvas-wrap" id="canvas-wrap">
+      <div class="canvas-inner" id="canvas-inner">
+        <div class="canvas-grid"></div>
+        <div class="connections-layer" id="connections-layer">
+          <svg><g id="svg-connections"></g></svg>
+        </div>
+        <div class="canvas-placeholder" id="canvas-placeholder">
+          <i class="fas fa-plus-circle" style="font-size:2.5rem;opacity:0.25"></i>
+          <h3>Arrastra nodos aquí</h3>
+          <p>Elige del panel izquierdo y suelta en el canvas</p>
+        </div>
+      </div>
+      <!-- Mini Map -->
+      <div class="minimap" id="minimap">
+        <canvas id="minimap-canvas"></canvas>
+      </div>
+      <!-- Zoom Controls -->
+      <div class="zoom-controls">
+        <button class="zoom-btn" onclick="zoomIn()" title="Acercar"><i class="fas fa-plus"></i></button>
+        <span class="zoom-label" id="zoom-label">100%</span>
+        <button class="zoom-btn" onclick="zoomOut()" title="Alejar"><i class="fas fa-minus"></i></button>
+        <button class="zoom-btn" onclick="resetZoom()" title="Restablecer"><i class="fas fa-expand"></i></button>
+        <button class="zoom-btn" onclick="fitAll()" title="Ver todo"><i class="fas fa-arrows-alt"></i></button>
+        <button class="zoom-btn" onclick="startTutorial()" title="Ayuda / Tutorial" style="color:#8b5cf6"><i class="fas fa-question-circle"></i></button>
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="right-panel" id="right-panel">
+      <div class="right-tabs" id="right-tabs">
+        <button class="right-tab active" data-tab="config" onclick="switchPropsTab('config')"><i class="fas fa-cog"></i> Config</button>
+        <button class="right-tab" data-tab="vars" onclick="switchPropsTab('vars')"><i class="fas fa-database"></i> Variables</button>
+        <button class="right-tab" data-tab="logs" onclick="switchPropsTab('logs')"><i class="fas fa-history"></i> Historial</button>
+        <button class="right-tab" data-tab="versions" onclick="showVersionsTab()"><i class="fas fa-code-branch"></i> Versiones</button>
+      </div>
+      <div class="right-body" id="right-body">
+        <div class="right-placeholder" id="right-placeholder">
+          <i class="fas fa-mouse-pointer"></i>
+          <p>Selecciona un nodo para configurarlo</p>
+          <p style="font-size:0.7rem;margin-top:6px">O usa las variables globales abajo</p>
+        </div>
+      </div>
+      <div class="right-actions" id="right-actions" style="display:none">
+        <button class="prop-btn prop-btn-danger" onclick="deleteSelectedNode()"><i class="fas fa-trash"></i> Eliminar</button>
+        <button class="prop-btn prop-btn-ghost" onclick="duplicateNode()"><i class="fas fa-copy"></i> Duplicar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Status Toast -->
+<div class="status-toast-container" id="status-toast-container"></div>
+
+<script>
+// ─── STATE ───
+const canvasInner = document.getElementById("canvas-inner");
+const canvasWrap = document.getElementById("canvas-wrap");
+const connectionsLayer = document.getElementById("svg-connections");
+const subbotId = "<%= subbot.id %>";
+let editFlowId = "<%= flow ? flow.id : '' %>";
+
+let nodes = [];
+let edges = [];
+let nodeIdCounter = 0;
+let selectedNodeId = null;
+let isConnecting = false;
+let connectSource = null;
+let currentPerm = "all";
+let customVars = {};
+let isDraggingCanvas = false;
+let dragStart = { x: 0, y: 0 };
+let canvasOffset = { x: 0, y: 0 };
+let zoom = 1;
+let isPanning = false;
+let panStart = { x: 0, y: 0 };
+
+// ─── VERSION HISTORY ───
+let flowSnapshots = [];
+const MAX_SNAPSHOTS = 20;
+
+function takeSnapshot() {
+  const snapshot = {
+    id: Date.now().toString(36),
+    time: new Date().toLocaleString(),
+    nodes: JSON.parse(JSON.stringify(nodes)),
+    edges: JSON.parse(JSON.stringify(edges)),
+    permissions: currentPerm,
+    variables: JSON.parse(JSON.stringify(customVars)),
+    name: document.getElementById("flow-name-input")?.value || "",
+    desc: document.getElementById("flow-desc-input")?.value || ""
+  };
+  flowSnapshots.unshift(snapshot);
+  if (flowSnapshots.length > MAX_SNAPSHOTS) flowSnapshots.pop();
+}
+
+function revertToSnapshot(id) {
+  const snap = flowSnapshots.find(s => s.id === id);
+  if (!snap) return showToast("❌ Versión no encontrada", "error");
+  nodes = JSON.parse(JSON.stringify(snap.nodes));
+  edges = JSON.parse(JSON.stringify(snap.edges));
+  currentPerm = snap.permissions;
+  customVars = JSON.parse(JSON.stringify(snap.variables));
+  if (snap.name) document.getElementById("flow-name-input").value = snap.name;
+  if (snap.desc) document.getElementById("flow-desc-input").value = snap.desc;
+  renderNodes();
+  updateNodeCount();
+  showToast("✅ Restaurado a versión: " + snap.time, "success");
+}
+
+function showVersionsTab() {
+  switchPropsTab("versions");
+  const body = document.getElementById("right-body");
+  if (flowSnapshots.length === 0) {
+    body.innerHTML = `<div class="card"><div class="card-title"><i class="fas fa-code-branch"></i> Versiones</div><p style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:12px">No hay versiones guardadas. Cada vez que guardes se creará una copia de seguridad.</p></div>`;
+    return;
+  }
+  let html = `<div class="card"><div class="card-title"><i class="fas fa-code-branch"></i> Historial de Versiones (${flowSnapshots.length})</div>`;
+  flowSnapshots.forEach((s, i) => {
+    const isCurrent = i === 0;
+    html += `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-color);font-size:0.75rem">`;
+    html += `<span style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.65rem">#${flowSnapshots.length - i}</span>`;
+    html += `<span style="flex:1;color:var(--text-secondary)">${esc(s.time)} ${isCurrent ? '<span style="color:var(--success);font-size:0.65rem">◉ Actual</span>' : ''}</span>`;
+    if (!isCurrent) {
+      html += `<button class="prop-btn prop-btn-ghost" style="padding:2px 8px;font-size:0.65rem" onclick="revertToSnapshot('${s.id}')"><i class="fas fa-undo"></i></button>`;
+    }
+    html += `</div>`;
+  });
+  html += `</div>`;
+  body.innerHTML = html;
+}
+
+// Take a snapshot on first load and on save
+document.addEventListener("DOMContentLoaded", () => {
+  setTimeout(takeSnapshot, 500);
+  // Auto-show tutorial for first-time users
+  if (!localStorage.getItem("flow_tutorial_done")) {
+    setTimeout(startTutorial, 1000);
+  }
+});
+
+// ─── NODE TYPE CONFIG ───
+const NODE_META = {
+  event_message:     { icon: 'fa-comment-dots', color: '#3b82f6', label: '📩 Mensaje recibido', cat: 'evento' },
+  event_command:     { icon: 'fa-terminal', color: '#2563eb', label: '⌨️ Comando usado', cat: 'evento' },
+  event_group_join:  { icon: 'fa-user-plus', color: '#6366f1', label: '👤 Usuario entra', cat: 'evento' },
+  event_group_leave: { icon: 'fa-user-minus', color: '#4f46e5', label: '🚪 Usuario sale', cat: 'evento' },
+  event_image:       { icon: 'fa-image', color: '#8b5cf6', label: '🖼️ Imagen recibida', cat: 'evento' },
+  event_audio:       { icon: 'fa-music', color: '#a855f7', label: '🎵 Audio recibido', cat: 'evento' },
+  event_sticker:     { icon: 'fa-sticky-note', color: '#d946ef', label: '🎨 Sticker recibido', cat: 'evento' },
+  send_text:         { icon: 'fa-font', color: '#22c55e', label: '💬 Enviar texto', cat: 'acción' },
+  send_image:        { icon: 'fa-image', color: '#16a34a', label: '📷 Enviar imagen', cat: 'acción' },
+  send_video:        { icon: 'fa-video', color: '#15803d', label: '🎥 Enviar video', cat: 'acción' },
+  send_audio:        { icon: 'fa-volume-up', color: '#059669', label: '🔊 Enviar audio', cat: 'acción' },
+  send_sticker:      { icon: 'fa-sticky-note', color: '#10b981', label: '🎭 Enviar sticker', cat: 'acción' },
+  send_document:     { icon: 'fa-file-alt', color: '#34d399', label: '📄 Enviar documento', cat: 'acción' },
+  reply_message:     { icon: 'fa-reply', color: '#6ee7b7', label: '↩️ Responder', cat: 'acción' },
+  react_message:     { icon: 'fa-smile', color: '#a7f3d0', label: '😊 Reaccionar', cat: 'acción' },
+  download_video:    { icon: 'fa-film', color: '#f59e0b', label: '📥 Descargar video', cat: 'multimedia' },
+  download_audio:    { icon: 'fa-headphones', color: '#d97706', label: '🎵 Descargar música', cat: 'multimedia' },
+  create_sticker:    { icon: 'fa-sticky-note', color: '#f97316', label: '🎨 Crear sticker', cat: 'multimedia' },
+  api_request:       { icon: 'fa-plug', color: '#8b5cf6', label: '🌐 API Request', cat: 'api' },
+  ai_agent:          { icon: 'fa-robot', color: '#ec4899', label: '🤖 AI Agent', cat: 'api' },
+  condition:         { icon: 'fa-code-branch', color: '#f97316', label: '🔀 Condición', cat: 'lógica' },
+  filter:            { icon: 'fa-filter', color: '#ea580c', label: '🏷️ Filtro', cat: 'lógica' },
+  loop:              { icon: 'fa-sync', color: '#dc2626', label: '🔄 Loop', cat: 'lógica' },
+  delay:             { icon: 'fa-clock', color: '#64748b', label: '⏱️ Delay', cat: 'lógica' },
+  set_variable:      { icon: 'fa-database', color: '#06b6d4', label: '📌 Variable', cat: 'lógica' },
+  custom_code:       { icon: 'fa-code', color: '#0891b2', label: '💻 Código', cat: 'lógica' },
+  log:               { icon: 'fa-list', color: '#0e7490', label: '📋 Log', cat: 'lógica' },
+  // Economía
+  economy_balance:    { icon: 'fa-wallet', color: '#f59e0b', label: '💰 Ver saldo', cat: 'economía' },
+  economy_add:        { icon: 'fa-plus-circle', color: '#d97706', label: '➕ Agregar dinero', cat: 'economía' },
+  economy_remove:     { icon: 'fa-minus-circle', color: '#b45309', label: '➖ Quitar dinero', cat: 'economía' },
+  economy_transfer:   { icon: 'fa-exchange-alt', color: '#fbbf24', label: '💸 Transferir', cat: 'economía' },
+  economy_shop:       { icon: 'fa-store', color: '#f59e0b', label: '🛒 Tienda', cat: 'economía' },
+  economy_leaderboard:{ icon: 'fa-trophy', color: '#eab308', label: '🏆 Ranking', cat: 'economía' },
+  // Base de Datos
+  db_query:           { icon: 'fa-search', color: '#06b6d4', label: '🔍 Consultar DB', cat: 'base-datos' },
+  db_insert:          { icon: 'fa-plus', color: '#0891b2', label: '📥 Insertar', cat: 'base-datos' },
+  db_update:          { icon: 'fa-sync', color: '#0e7490', label: '🔄 Actualizar', cat: 'base-datos' },
+  db_delete:          { icon: 'fa-trash', color: '#155e75', label: '🗑️ Eliminar', cat: 'base-datos' },
+  db_get_user:        { icon: 'fa-user', color: '#22d3ee', label: '👤 Obtener usuario', cat: 'base-datos' },
+  db_get_group:       { icon: 'fa-users', color: '#06b6d4', label: '👥 Obtener grupo', cat: 'base-datos' },
+  // Grupos
+  group_welcome:      { icon: 'fa-hand-paper', color: '#8b5cf6', label: '👋 Bienvenida', cat: 'grupos' },
+  group_goodbye:      { icon: 'fa-door-open', color: '#7c3aed', label: '🚪 Despedida', cat: 'grupos' },
+  group_mute:         { icon: 'fa-volume-mute', color: '#a855f7', label: '🔇 Silenciar', cat: 'grupos' },
+  group_unmute:       { icon: 'fa-volume-up', color: '#9333ea', label: '🔊 Activar', cat: 'grupos' },
+  group_kick:         { icon: 'fa-user-times', color: '#d946ef', label: '👢 Expulsar', cat: 'grupos' },
+  group_promote:      { icon: 'fa-user-shield', color: '#ec4899', label: '⭐ Ascender', cat: 'grupos' },
+  group_demote:       { icon: 'fa-user-minus', color: '#db2777', label: '⬇️ Descender', cat: 'grupos' },
+  group_link:         { icon: 'fa-link', color: '#be185d', label: '🔗 Link grupo', cat: 'grupos' },
+  group_info:         { icon: 'fa-info-circle', color: '#f472b6', label: 'ℹ️ Info grupo', cat: 'grupos' }
+};
+
+function getMeta(type) { return NODE_META[type] || { icon:'fa-cube', color:'#64748b', label:type, cat:'otro' }; }
+
+// ─── LOAD EXISTING FLOW ───
+<% if (flow && flow.response_content) { 
+  try { 
+    const parsed = JSON.parse(flow.response_content); 
+    if (parsed && parsed.nodes) { %>
+      nodes = <%- JSON.stringify(parsed.nodes) %>;
+      edges = <%- JSON.stringify(parsed.edges || []) %>;
+      nodeIdCounter = <%- parsed.nodes.length %>;
+      <% if (parsed.permissions) { %>currentPerm = "<%= parsed.permissions %>";<% } %>
+      <% if (parsed.variables) { %>customVars = <%- JSON.stringify(parsed.variables) %>;<% } %>
+    <% }
+  } catch(e) {}
+} %>
+
+// ─── ESCAPE HTML ───
+function esc(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── DRAG & DROP ───
+function onDragStart(e, el) {
+  const type = el.closest("[data-type]").dataset.type;
+  e.dataTransfer.setData("nodeType", type);
+  e.dataTransfer.effectAllowed = "copy";
+  const preview = document.createElement("div");
+  preview.style.cssText = "padding:6px 14px;background:#1e293b;border:1px solid #3b82f6;border-radius:6px;color:white;font-size:0.8rem;position:absolute;top:-1000px";
+  preview.textContent = getMeta(type).label;
+  document.body.appendChild(preview);
+  e.dataTransfer.setDragImage(preview, 60, 16);
+  setTimeout(() => preview.remove(), 0);
+}
+
+canvasWrap.addEventListener("dragover", function(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
+
+canvasWrap.addEventListener("drop", function(e) {
+  e.preventDefault();
+  const type = e.dataTransfer.getData("nodeType");
+  if (!type) return;
+
+  const wrapRect = canvasWrap.getBoundingClientRect();
+  const x = (e.clientX - wrapRect.left - 100) / zoom - canvasOffset.x / zoom;
+  const y = (e.clientY - wrapRect.top - 20) / zoom - canvasOffset.y / zoom;
+
+  document.getElementById("canvas-placeholder")?.remove();
+  nodes.push({
+    id: `n${++nodeIdCounter}`,
+    type,
+    x: Math.max(10, x),
+    y: Math.max(10, y),
+    config: getDefaultConfig(type)
+  });
+  renderNodes();
+  updateNodeCount();
+  logChange(`➕ Nodo "${getMeta(type).label}" agregado`);
+  showToast(`✅ Nodo "${getMeta(type).label}" agregado`, "success");
+});
+
+// ─── TAP PARA AGREGAR (móvil/touch) ───
+// El drag & drop de HTML5 no funciona bien con touch en celulares, así
+// que en pantallas táctiles un simple tap sobre un bloque de la paleta
+// lo agrega directo al centro del canvas visible y cierra el panel para
+// dejar ver el resultado. En desktop (con mouse) no hace nada — ahí se
+// sigue usando arrastrar y soltar, como siempre.
+function isTouchDevice() {
+  return window.matchMedia("(hover: none)").matches || "ontouchstart" in window;
+}
+
+function addNodeFromPalette(el) {
+  if (!isTouchDevice()) return;
+  const type = el.dataset.type;
+  if (!type) return;
+
+  const wrapRect = canvasWrap.getBoundingClientRect();
+  const x = (wrapRect.width / 2 - 100) / zoom - canvasOffset.x / zoom;
+  const y = (wrapRect.height / 2 - 20) / zoom - canvasOffset.y / zoom;
+
+  document.getElementById("canvas-placeholder")?.remove();
+  nodes.push({
+    id: `n${++nodeIdCounter}`,
+    type,
+    x: Math.max(10, x),
+    y: Math.max(10, y),
+    config: getDefaultConfig(type)
+  });
+  renderNodes();
+  updateNodeCount();
+  logChange(`➕ Nodo "${getMeta(type).label}" agregado`);
+  showToast(`✅ Nodo "${getMeta(type).label}" agregado`, "success");
+  closeMobilePanels();
+}
+
+// ─── CANVAS NAVIGATION ───
+canvasWrap.addEventListener("mousedown", function(e) {
+  if (e.button === 1 || (e.shiftKey && e.button === 0)) {
+    isPanning = true;
+    panStart = { x: e.clientX - canvasOffset.x, y: e.clientY - canvasOffset.y };
+    canvasWrap.style.cursor = "grabbing";
+    e.preventDefault();
+  }
+});
+
+document.addEventListener("mousemove", function(e) {
+  if (isPanning) {
+    canvasOffset.x = e.clientX - panStart.x;
+    canvasOffset.y = e.clientY - panStart.y;
+    updateCanvasTransform();
+  }
+});
+
+document.addEventListener("mouseup", function() {
+  if (isPanning) {
+    isPanning = false;
+    canvasWrap.style.cursor = "";
+  }
+});
+
+canvasWrap.addEventListener("wheel", function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    const newZoom = Math.max(0.2, Math.min(3, zoom + delta));
+    const rect = canvasWrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const scale = newZoom / zoom;
+    canvasOffset.x = mx - (mx - canvasOffset.x) * scale;
+    canvasOffset.y = my - (my - canvasOffset.y) * scale;
+    zoom = newZoom;
+    updateCanvasTransform();
+  }
+}, { passive: true });
+
+function updateCanvasTransform() {
+  canvasInner.style.transform = `translate(${canvasOffset.x}px, ${canvasOffset.y}px) scale(${zoom})`;
+  document.getElementById("zoom-label").textContent = Math.round(zoom * 100) + "%";
+}
+
+function zoomIn() {
+  zoom = Math.min(3, zoom + 0.15);
+  canvasOffset.x -= (canvasWrap.clientWidth / 2) * 0.15 / zoom;
+  canvasOffset.y -= (canvasWrap.clientHeight / 2) * 0.15 / zoom;
+  updateCanvasTransform();
+}
+
+function zoomOut() {
+  zoom = Math.max(0.2, zoom - 0.15);
+  updateCanvasTransform();
+}
+
+function resetZoom() { zoom = 1; canvasOffset = { x: 0, y: 0 }; updateCanvasTransform(); }
+
+function fitAll() {
+  if (nodes.length === 0) return resetZoom();
+  const minX = Math.min(...nodes.map(n => n.x));
+  const minY = Math.min(...nodes.map(n => n.y));
+  const maxX = Math.max(...nodes.map(n => n.x + 200));
+  const maxY = Math.max(...nodes.map(n => n.y + 80));
+  const w = maxX - minX + 100;
+  const h = maxY - minY + 100;
+  const zw = canvasWrap.clientWidth / w;
+  const zh = canvasWrap.clientHeight / h;
+  zoom = Math.min(zw, zh, 2);
+  canvasOffset.x = (canvasWrap.clientWidth - w * zoom) / 2 - minX * zoom;
+  canvasOffset.y = (canvasWrap.clientHeight - h * zoom) / 2 - minY * zoom;
+  updateCanvasTransform();
+}
+
+// ─── NODE MANAGEMENT ───
+function getDefaultConfig(type) {
+  const cfgs = {
+    event_message: {},
+    event_command: { commandName: "" },
+    event_group_join: {},
+    event_group_leave: {},
+    event_image: {},
+    event_audio: {},
+    event_sticker: {},
+    send_text: { message: "Hola {{usuario}}!", mention: false },
+    send_image: { imageUrl: "", caption: "" },
+    send_video: { videoUrl: "", caption: "" },
+    send_audio: { audioUrl: "" },
+    send_sticker: { imageUrl: "" },
+    send_document: { documentUrl: "", fileName: "documento.pdf", caption: "" },
+    reply_message: { message: "Respuesta automática" },
+    react_message: { emoji: "👍" },
+    condition: { variable: "mensaje", operator: "equals", value: "", falseMessage: "" },
+    filter: { chatType: "privado" },
+    loop: { count: 3 },
+    delay: { seconds: 3 },
+    set_variable: { varName: "mi_var", varValue: "valor" },
+    api_request: { url: "https://api.example.com/data", method: "GET", headers: "{}", body: "{}" },
+    ai_agent: { prompt: "Responde: {{mensaje}}", systemPrompt: "Eres un asistente útil.", model: "gpt-3.5-turbo", maxTokens: 500, apiUrl: "https://api.openai.com/v1/chat/completions", apiKeyVar: "AI_API_KEY" },
+    download_video: { url: "", caption: "✅ Video descargado" },
+    download_audio: { url: "" },
+    create_sticker: { imageUrl: "" },
+    custom_code: { code: "// Escribe tu código aquí\nconst resultado = vars.mensaje.toUpperCase();", storeResult: false },
+    log: { message: "Valor: {{mensaje}}" },
+    // Economía
+    economy_balance: { userId: "{{usuario}}" },
+    economy_add: { userId: "{{usuario}}", amount: 100, reason: "Recompensa" },
+    economy_remove: { userId: "{{usuario}}", amount: 50, reason: "Compra" },
+    economy_transfer: { fromUserId: "{{usuario}}", toUserId: "", amount: 10 },
+    economy_shop: { itemName: "", itemPrice: 100, itemDescription: "Descripción del producto" },
+    economy_leaderboard: { limit: 10 },
+    // Base de Datos
+    db_query: { table: "users", where: "id = '{{usuario}}'", limit: 10 },
+    db_insert: { table: "logs", data: "{ action: 'comando_usado', user: '{{usuario}}' }" },
+    db_update: { table: "users", set: "credits = credits + 10", where: "id = '{{usuario}}'" },
+    db_delete: { table: "logs", where: "created_at < datetime('now', '-7 days')" },
+    db_get_user: { userId: "{{usuario}}" },
+    db_get_group: { groupId: "" },
+    // Grupos
+    group_welcome: { message: "¡Bienvenido {{usuario}} al grupo! 🎉" },
+    group_goodbye: { message: "{{usuario}} ha salido del grupo. 👋" },
+    group_mute: { reason: "Mantenimiento" },
+    group_unmute: {},
+    group_kick: { userId: "{{usuario}}", reason: "" },
+    group_promote: { userId: "{{usuario}}" },
+    group_demote: { userId: "{{usuario}}" },
+    group_link: {},
+    group_info: {}
+  };
+  const cfg = cfgs[type] || {};
+  if (!cfg.nodeName) cfg.nodeName = "";
+  return cfg;
+}
+
+function renderNodes() {
+  document.querySelectorAll(".canvas-node").forEach(n => n.remove());
+  
+  nodes.forEach(node => {
+    const meta = getMeta(node.type);
+    const el = document.createElement("div");
+    el.className = "canvas-node" + (node.id === selectedNodeId ? " selected" : "");
+    el.id = node.id;
+    el.style.left = node.x + "px";
+    el.style.top = node.y + "px";
+    
+    const nodeLabel = node.config?.nodeName ? esc(node.config.nodeName) : meta.label;
+    // Apply category-specific color via CSS variables (respects .selected override)
+    const col = meta.color || '#3b82f6';
+    el.style.setProperty('--node-cat-color', col);
+    el.style.setProperty('--node-glow', `${col}30`);
+    
+    el.innerHTML = `
+      <div class="node-header" onmousedown="startNodeDrag(event,'${node.id}')" style="background:${col}18;border-bottom-color:${col}40">
+        <i class="fas ${meta.icon}" style="color:${col}"></i>${nodeLabel}
+        <span class="node-type-label" style="background:${col}20;color:${col}">${meta.cat}</span>
+      </div>
+      <div class="node-body" onclick="selectNode('${node.id}')">
+        <div class="node-body-content">${getNodeSummary(node)}</div>
+      </div>
+      <div class="node-port node-port-input" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','input')"></div>
+      <div class="node-port node-port-output" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','output')"></div>
+      <button class="node-delete-btn" onclick="deleteNode('${node.id}')\"><i class="fas fa-times"></i></button>`;
+    
+    canvasInner.appendChild(el);
+    // Add entrance animation after a tiny delay to allow DOM insertion
+    requestAnimationFrame(() => { el.classList.add('node-enter'); });
+  });
+  
+  renderConnections();
+  updateMiniMap();
+  validateFlow();
+}
+
+function getNodeSummary(node) {
+  const c = node.config || {};
+  const nameStr = c.nodeName ? `[${c.nodeName}] ` : '';
+  switch(node.type) {
+    case "send_text": return `${nameStr}📝 ${(c.message || "").slice(0, 60) || "Mensaje vacío"}`;
+    case "send_image": return nameStr + `🖼️ ${(c.caption || "Sin caption").slice(0, 40)}`;
+    case "send_video": return nameStr + `🎬 ${(c.caption || "").slice(0, 40) || "Video"}`;
+    case "send_audio": return nameStr + `🔊 Audio`;
+    case "send_sticker": return nameStr + `🎨 Sticker`;
+    case "send_document": return nameStr + `📄 ${c.fileName || "documento"}`;
+    case "reply_message": return nameStr + `↩️ ${(c.message || "").slice(0, 50)}`;
+    case "react_message": return nameStr + `😊 ${c.emoji || "👍"}`;
+    case "api_request": return nameStr + `🌐 ${c.method || "GET"} ${(c.url || "").slice(0, 40)}`;
+    case "ai_agent": return nameStr + `🤖 ${c.model || "AI"} → ${(c.prompt || "").slice(0, 50)}`;
+    case "condition": return nameStr + `🔀 ${c.variable || "?"} ${c.operator || "="} ${(c.value || "").slice(0, 20)}`;
+    case "filter": return nameStr + `🏷️ Solo ${c.chatType === "grupo" ? "grupos" : "privados"}`;
+    case "loop": return nameStr + `🔄 ${c.count || 3} veces`;
+    case "delay": return nameStr + `⏱️ ${c.seconds || 3}s`;
+    case "set_variable": return nameStr + `📌 ${c.varName || "var"} = ${(c.varValue || "").slice(0, 30)}`;
+    case "download_video": return nameStr + `📥 Video`;
+    case "download_audio": return nameStr + `🎵 Música`;
+    case "create_sticker": return nameStr + `🎨 Sticker`;
+    case "custom_code": return nameStr + `🔧 Código JS`;
+    case "log": return nameStr + `📋 ${(c.message || "").slice(0, 50)}`;
+    case "event_message": return nameStr + `📩 Esperando mensaje`;
+    case "event_command": return nameStr + `⌨️ ${c.commandName || "comando"}`;
+    case "event_group_join": return nameStr + `➕ Usuario entra`;
+    case "event_group_leave": return nameStr + `➖ Usuario sale`;
+    case "event_image": return nameStr + `🖼️ Imagen recibida`;
+    case "event_audio": return nameStr + `🎵 Audio recibido`;
+    case "event_sticker": return nameStr + `🎨 Sticker recibido`;
+    // Economía
+    case "economy_balance": return nameStr + `💰 Saldo de ${c.userId || "usuario"}`;
+    case "economy_add": return nameStr + `➕ +${c.amount || 0} a ${c.userId || "usuario"}`;
+    case "economy_remove": return nameStr + `➖ -${c.amount || 0} a ${c.userId || "usuario"}`;
+    case "economy_transfer": return nameStr + `💸 ${c.amount || 0} de ${c.fromUserId || "?"} → ${c.toUserId || "?"}`;
+    case "economy_shop": return nameStr + `🛒 ${c.itemName || "producto"} - $${c.itemPrice || 0}`;
+    case "economy_leaderboard": return nameStr + `🏆 Top ${c.limit || 10}`;
+    // Base de Datos
+    case "db_query": return nameStr + `🔍 SELECT FROM ${c.table || "?"}`;
+    case "db_insert": return nameStr + `📥 INSERT INTO ${c.table || "?"}`;
+    case "db_update": return nameStr + `🔄 UPDATE ${c.table || "?"}`;
+    case "db_delete": return nameStr + `🗑️ DELETE FROM ${c.table || "?"}`;
+    case "db_get_user": return nameStr + `👤 Usuario: ${c.userId || "?"}`;
+    case "db_get_group": return nameStr + `👥 Grupo: ${c.groupId || "actual"}`;
+    // Grupos
+    case "group_welcome": return nameStr + `👋 Bienvenida: ${(c.message || "").slice(0, 40)}`;
+    case "group_goodbye": return nameStr + `👋 Despedida: ${(c.message || "").slice(0, 40)}`;
+    case "group_mute": return nameStr + `🔇 Silenciar grupo`;
+    case "group_unmute": return nameStr + `🔊 Activar grupo`;
+    case "group_kick": return nameStr + `👢 Expulsar a ${c.userId || "usuario"}`;
+    case "group_promote": return nameStr + `⭐ Ascender a ${c.userId || "usuario"}`;
+    case "group_demote": return nameStr + `⬇️ Descender a ${c.userId || "usuario"}`;
+    case "group_link": return nameStr + `🔗 Obtener link del grupo`;
+    case "group_info": return nameStr + `ℹ️ Info del grupo`;
+    default: return nameStr + "⚙️ Configurar";
+  }
+}
+
+function selectNode(id) {
+  selectedNodeId = id;
+  renderNodes();
+  showProps(id);
+  document.getElementById("right-actions").style.display = "flex";
+}
+
+function showProps(id) {
+  const n = nodes.find(x => x.id === id);
+  if (!n) return;
+  const body = document.getElementById("right-body");
+  const ph = document.getElementById("right-placeholder");
+  if (ph) ph.style.display = "none";
+  body.innerHTML = buildPropsForm(n);
+  switchPropsTab("config");
+}
+
+function buildPropsForm(n) {
+  const meta = getMeta(n.type);
+  const c = n.config || {};
+  let html = "";
+
+  html += `<div class="card"><div class="card-title">📌 ${meta.label}</div>`;
+  html += `<label>Nombre del nodo</label><input value="${esc(c.nodeName||'')}" placeholder="${meta.label}" onchange="upd('${n.id}','nodeName',this.value)">`;
+  html += `<label>ID</label><input value="${n.id}" disabled>`;
+  html += `</div>`;
+
+  // Build form based on type
+  switch(n.type) {
+    // Eventos
+    case "event_message":
+      html += `<div class="card"><p style="font-size:0.78rem;color:var(--text-muted)">Este nodo se activa cuando el bot recibe cualquier mensaje. No requiere configuración adicional.</p></div>`;
+      break;
+    case "event_command":
+      html += `<div class="card"><label>Nombre del Comando</label><input value="${esc(c.commandName||"")}" onchange="upd('${n.id}','commandName',this.value)" placeholder="Ej: youtube"></div>`;
+      html += `<div class="card"><p style="font-size:0.78rem;color:var(--text-muted)">Se activa cuando un usuario ejecuta este comando específico.</p></div>`;
+      break;
+    case "event_group_join":
+    case "event_group_leave":
+      html += `<div class="card"><p style="font-size:0.78rem;color:var(--text-muted)">Se activa cuando un usuario ${n.type==='event_group_join'?'entra':'sale'} del grupo. No requiere configuración.</p></div>`;
+      break;
+    case "event_image":
+    case "event_audio":
+    case "event_sticker":
+      html += `<div class="card"><p style="font-size:0.78rem;color:var(--text-muted)">Se activa cuando se recibe un ${n.type.replace('event_','')} con el comando.</p></div>`;
+      break;
+    
+    // Acciones
+    case "send_text":
+      html += `<div class="card"><label>Mensaje</label><textarea rows="4" data-var-input="${n.id}-message" onchange="upd('${n.id}','message',this.value)">${esc(c.message||"")}</textarea>`;
+      html += `<div class="var-picker">
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{usuario}}')">{{usuario}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{nombre}}')">{{nombre}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{mensaje}}')">{{mensaje}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{fecha}}')">{{fecha}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{hora}}')">{{hora}}</span>
+      </div>`;
+      html += `<label class="checkbox-label"><input type="checkbox" ${c.mention?'checked':''} onchange="upd('${n.id}','mention',this.checked)"><span>Mencionar al usuario</span></label>`;
+      html += `<div class="form-help">Variables: {{usuario}} {{nombre}} {{mensaje}} {{fecha}} {{hora}} {{respuesta_api}} {{ai_response}}</div>`;
+      // Preview
+      const previewMsg = esc(c.message||"Sin mensaje")
+        .replace(/\{\{usuario\}\}/g,'<span style="color:#60a5fa">Fernando</span>')
+        .replace(/\{\{nombre\}\}/g,'<span style="color:#60a5fa">Fernando</span>')
+        .replace(/\{\{mensaje\}\}/g,'<span style="color:#60a5fa">mensaje</span>')
+        .replace(/\{\{fecha\}\}/g,'<span style="color:#60a5fa">25/07/2026</span>')
+        .replace(/\{\{hora\}\}/g,'<span style="color:#60a5fa">14:30</span>');
+      html += `<label>Vista Previa</label><div style="padding:8px;background:#0f172a;border-radius:6px;font-size:0.78rem;color:var(--text-primary);border:1px solid var(--border-light)">${previewMsg}</div></div>`;
+      break;
+      
+    case "send_image":
+      html += `<div class="card"><label>URL de la Imagen</label><input value="${esc(c.imageUrl||"")}" onchange="upd('${n.id}','imageUrl',this.value)" placeholder="https://ejemplo.com/imagen.jpg">`;
+      html += `<label>Caption</label><textarea rows="2" onchange="upd('${n.id}','caption',this.value)">${esc(c.caption||"")}</textarea></div>`;
+      break;
+      
+    case "send_video":
+      html += `<div class="card"><label>URL del Video</label><input value="${esc(c.videoUrl||"")}" onchange="upd('${n.id}','videoUrl',this.value)" placeholder="https://ejemplo.com/video.mp4">`;
+      html += `<label>Caption</label><textarea rows="2" onchange="upd('${n.id}','caption',this.value)">${esc(c.caption||"")}</textarea></div>`;
+      break;
+      
+    case "send_audio":
+      html += `<div class="card"><label>URL del Audio</label><input value="${esc(c.audioUrl||"")}" onchange="upd('${n.id}','audioUrl',this.value)" placeholder="https://ejemplo.com/audio.mp3"></div>`;
+      break;
+      
+    case "send_sticker":
+      html += `<div class="card"><label>URL de la Imagen para Sticker</label><input value="${esc(c.imageUrl||"")}" onchange="upd('${n.id}','imageUrl',this.value)" placeholder="https://ejemplo.com/imagen.png"></div>`;
+      break;
+      
+    case "send_document":
+      html += `<div class="card"><label>URL del Documento</label><input value="${esc(c.documentUrl||"")}" onchange="upd('${n.id}','documentUrl',this.value)" placeholder="https://ejemplo.com/doc.pdf">`;
+      html += `<label>Nombre del Archivo</label><input value="${esc(c.fileName||"documento.pdf")}" onchange="upd('${n.id}','fileName',this.value)">`;
+      html += `<label>Caption</label><textarea rows="2" onchange="upd('${n.id}','caption',this.value)">${esc(c.caption||"")}</textarea></div>`;
+      break;
+      
+    case "reply_message":
+      html += `<div class="card"><label>Mensaje de Respuesta</label><textarea rows="3" onchange="upd('${n.id}','message',this.value)">${esc(c.message||"")}</textarea>`;
+      html += `<div class="form-help">Responde citando el mensaje original del usuario</div></div>`;
+      break;
+      
+    case "react_message":
+      html += `<div class="card"><label>Emoji</label><input value="${esc(c.emoji||"👍")}" onchange="upd('${n.id}','emoji',this.value)" placeholder="👍 ❤️ 😂 🔥"></div>`;
+      break;
+      
+    case "condition":
+      html += `<div class="card"><label>Variable a evaluar</label><input value="${esc(c.variable||"")}" onchange="upd('${n.id}','variable',this.value)" placeholder="mensaje, usuario, etc">`;
+      html += `<label>Operador</label><select onchange="upd('${n.id}','operator',this.value)">
+        <option value="equals" ${c.operator==='equals'?'selected':''}>Igual a (=)</option>
+        <option value="contains" ${c.operator==='contains'?'selected':''}>Contiene</option>
+        <option value="startsWith" ${c.operator==='startsWith'?'selected':''}>Empieza con</option>
+        <option value="gt" ${c.operator==='gt'?'selected':''}>Mayor que</option>
+        <option value="lt" ${c.operator==='lt'?'selected':''}>Menor que</option>
+        <option value="empty" ${c.operator==='empty'?'selected':''}>Está vacío</option>
+      </select>`;
+      html += `<label>Valor a comparar</label><input value="${esc(c.value||"")}" onchange="upd('${n.id}','value',this.value)" placeholder="Valor de comparación">`;
+      html += `<label>Mensaje si es Falso</label><textarea rows="2" onchange="upd('${n.id}','falseMessage',this.value)" placeholder="Mensaje opcional si no se cumple">${esc(c.falseMessage||"")}</textarea></div>`;
+      break;
+      
+    case "filter":
+      html += `<div class="card"><label>Tipo de Chat</label><select onchange="upd('${n.id}','chatType',this.value)">
+        <option value="privado" ${c.chatType==='privado'?'selected':''}>Chat Privado</option>
+        <option value="grupo" ${c.chatType==='grupo'?'selected':''}>Grupo</option>
+      </select></div>`;
+      break;
+      
+    case "loop":
+      html += `<div class="card"><label>Número de repeticiones</label><input type="number" value="${c.count||3}" min="1" max="100" onchange="upd('${n.id}','count',parseInt(this.value)||3)"></div>`;
+      break;
+      
+    case "delay":
+      html += `<div class="card"><label>Segundos de espera</label><input type="number" value="${c.seconds||3}" min="1" max="300" onchange="upd('${n.id}','seconds',parseInt(this.value)||3)"></div>`;
+      break;
+      
+    case "set_variable":
+      html += `<div class="card"><label>Nombre de la Variable</label><input value="${esc(c.varName||"")}" onchange="upd('${n.id}','varName',this.value)" placeholder="mi_variable">`;
+      html += `<label>Valor</label><textarea rows="2" data-var-input="${n.id}-varValue" onchange="upd('${n.id}','varValue',this.value)">${esc(c.varValue||"")}</textarea>`;
+      html += `<div class="var-picker">
+        <span class="var-chip" onclick="insertVarById('${n.id}','varValue','{{mensaje}}')">{{mensaje}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','varValue','{{usuario}}')">{{usuario}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','varValue','{{respuesta_api}}')">{{respuesta_api}}</span>
+      </div></div>`;
+      break;
+      
+    case "api_request":
+      html += `<div class="card"><label>URL</label><input value="${esc(c.url||"")}" onchange="upd('${n.id}','url',this.value)" placeholder="https://api.ejemplo.com/data">`;
+      html += `<label>Método</label><select onchange="upd('${n.id}','method',this.value)">
+        <option value="GET" ${c.method==='GET'?'selected':''}>GET</option>
+        <option value="POST" ${c.method==='POST'?'selected':''}>POST</option>
+        <option value="PUT" ${c.method==='PUT'?'selected':''}>PUT</option>
+        <option value="DELETE" ${c.method==='DELETE'?'selected':''}>DELETE</option>
+      </select>`;
+      html += `<label>Headers (JSON)</label><textarea rows="2" onchange="upd('${n.id}','headers',this.value)">${esc(c.headers||"{}")}</textarea>`;
+      html += `<label>Body (JSON)</label><textarea rows="3" onchange="upd('${n.id}','body',this.value)">${esc(c.body||"{}")}</textarea></div>`;
+      break;
+      
+    case "ai_agent":
+      html += `<div class="card"><label>Modelo</label><input value="${esc(c.model||"gpt-3.5-turbo")}" onchange="upd('${n.id}','model',this.value)" placeholder="gpt-3.5-turbo">`;
+      html += `<label>API URL</label><input value="${esc(c.apiUrl||"")}" onchange="upd('${n.id}','apiUrl',this.value)" placeholder="https://api.openai.com/v1/chat/completions">`;
+      html += `<label>API Key (variable de entorno)</label><input value="${esc(c.apiKeyVar||"")}" onchange="upd('${n.id}','apiKeyVar',this.value)" placeholder="AI_API_KEY">`;
+      html += `<label>System Prompt</label><textarea rows="2" onchange="upd('${n.id}','systemPrompt',this.value)">${esc(c.systemPrompt||"")}</textarea>`;
+      html += `<label>Prompt</label><textarea rows="3" data-var-input="${n.id}-prompt" onchange="upd('${n.id}','prompt',this.value)">${esc(c.prompt||"")}</textarea>`;
+      html += `<div class="var-picker">
+        <span class="var-chip" onclick="insertVarById('${n.id}','prompt','{{mensaje}}')">{{mensaje}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','prompt','{{usuario}}')">{{usuario}}</span>
+      </div>`;
+      html += `<label>Max Tokens</label><input type="number" value="${c.maxTokens||500}" min="50" max="4000" onchange="upd('${n.id}','maxTokens',parseInt(this.value)||500)"></div>`;
+      break;
+      
+    case "download_video":
+      html += `<div class="card"><label>URL del Video</label><input value="${esc(c.url||"")}" onchange="upd('${n.id}','url',this.value)" placeholder="URL de YouTube, TikTok, etc">`;
+      html += `<label>Mensaje de confirmación</label><input value="${esc(c.caption||"✅ Video descargado")}" onchange="upd('${n.id}','caption',this.value)"></div>`;
+      break;
+      
+    case "download_audio":
+      html += `<div class="card"><label>URL</label><input value="${esc(c.url||"")}" onchange="upd('${n.id}','url',this.value)" placeholder="URL para descargar audio"></div>`;
+      break;
+      
+    case "create_sticker":
+      html += `<div class="card"><label>URL de la Imagen</label><input value="${esc(c.imageUrl||"")}" onchange="upd('${n.id}','imageUrl',this.value)" placeholder="https://ejemplo.com/imagen.png"></div>`;
+      break;
+      
+    case "custom_code":
+      html += `<div class="card"><label>Código JavaScript</label><textarea rows="6" style="font-family:var(--font-mono);font-size:0.74rem" onchange="upd('${n.id}','code',this.value)">${esc(c.code||"")}</textarea>`;
+      html += `<label class="checkbox-label"><input type="checkbox" ${c.storeResult?'checked':''} onchange="upd('${n.id}','storeResult',this.checked)"><span>Guardar resultado en {{resultado}}</span></label>`;
+      html += `<div class="form-help">Variables disponibles: vars.mensaje, vars.usuario, vars.nombre, vars.respuesta_api</div></div>`;
+      break;
+      
+    case "log":
+      html += `<div class="card"><label>Mensaje a registrar</label><textarea rows="3" onchange="upd('${n.id}','message',this.value)">${esc(c.message||"")}</textarea>`;
+      html += `<div class="var-picker">
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{mensaje}}')">{{mensaje}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{usuario}}')">{{usuario}}</span>
+      </div></div>`;
+      break;
+      
+    // ─── ECONOMÍA ───
+    case "economy_balance":
+      html += `<div class="card"><label>Usuario</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}"></div>`;
+      break;
+    case "economy_add":
+      html += `<div class="card"><label>Usuario</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
+      html += `<label>Cantidad</label><input type="number" value="${c.amount||100}" onchange="upd('${n.id}','amount',parseInt(this.value)||0)">`;
+      html += `<label>Razón</label><input value="${esc(c.reason||"")}" onchange="upd('${n.id}','reason',this.value)" placeholder="Recompensa, premio, etc"></div>`;
+      break;
+    case "economy_remove":
+      html += `<div class="card"><label>Usuario</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
+      html += `<label>Cantidad</label><input type="number" value="${c.amount||50}" onchange="upd('${n.id}','amount',parseInt(this.value)||0)">`;
+      html += `<label>Razón</label><input value="${esc(c.reason||"")}" onchange="upd('${n.id}','reason',this.value)" placeholder="Compra, multa, etc"></div>`;
+      break;
+    case "economy_transfer":
+      html += `<div class="card"><label>De (usuario origen)</label><input value="${esc(c.fromUserId||"{{usuario}}")}" onchange="upd('${n.id}','fromUserId',this.value)" placeholder="{{usuario}}">`;
+      html += `<label>Para (usuario destino)</label><input value="${esc(c.toUserId||"")}" onchange="upd('${n.id}','toUserId',this.value)" placeholder="ID del destinatario">`;
+      html += `<label>Cantidad</label><input type="number" value="${c.amount||10}" onchange="upd('${n.id}','amount',parseInt(this.value)||0)"></div>`;
+      break;
+    case "economy_shop":
+      html += `<div class="card"><label>Nombre del producto</label><input value="${esc(c.itemName||"")}" onchange="upd('${n.id}','itemName',this.value)" placeholder="VIP, rol, etc">`;
+      html += `<label>Precio</label><input type="number" value="${c.itemPrice||100}" onchange="upd('${n.id}','itemPrice',parseInt(this.value)||0)">`;
+      html += `<label>Descripción</label><textarea rows="2" onchange="upd('${n.id}','itemDescription',this.value)">${esc(c.itemDescription||"")}</textarea></div>`;
+      break;
+    case "economy_leaderboard":
+      html += `<div class="card"><label>Límite de usuarios en el ranking</label><input type="number" value="${c.limit||10}" min="1" max="50" onchange="upd('${n.id}','limit',parseInt(this.value)||10)"></div>`;
+      break;
+      
+    // ─── BASE DE DATOS ───
+    case "db_query":
+      html += `<div class="card"><label>Tabla</label><input value="${esc(c.table||"users")}" onchange="upd('${n.id}','table',this.value)" placeholder="users">`;
+      html += `<label>Condición WHERE</label><textarea rows="2" onchange="upd('${n.id}','where',this.value)">${esc(c.where||"")}</textarea>`;
+      html += `<label>Límite</label><input type="number" value="${c.limit||10}" min="1" max="100" onchange="upd('${n.id}','limit',parseInt(this.value)||10)">`;
+      html += `<div class="form-help">Usa variables como {{usuario}} en la condición</div></div>`;
+      break;
+    case "db_insert":
+      html += `<div class="card"><label>Tabla</label><input value="${esc(c.table||"logs")}" onchange="upd('${n.id}','table',this.value)" placeholder="logs">`;
+      html += `<label>Datos (JSON)</label><textarea rows="4" onchange="upd('${n.id}','data',this.value)">${esc(c.data||"{}")}</textarea>`;
+      html += `<div class="form-help">Ej: {"action": "comando_usado", "user": "{{usuario}}"}</div></div>`;
+      break;
+    case "db_update":
+      html += `<div class="card"><label>Tabla</label><input value="${esc(c.table||"users")}" onchange="upd('${n.id}','table',this.value)" placeholder="users">`;
+      html += `<label>SET (asignación)</label><textarea rows="2" onchange="upd('${n.id}','set',this.value)">${esc(c.set||"")}</textarea>`;
+      html += `<label>Condición WHERE</label><textarea rows="2" onchange="upd('${n.id}','where',this.value)">${esc(c.where||"")}</textarea></div>`;
+      break;
+    case "db_delete":
+      html += `<div class="card"><label>Tabla</label><input value="${esc(c.table||"logs")}" onchange="upd('${n.id}','table',this.value)" placeholder="logs">`;
+      html += `<label>Condición WHERE</label><textarea rows="2" onchange="upd('${n.id}','where',this.value)">${esc(c.where||"")}</textarea></div>`;
+      break;
+    case "db_get_user":
+      html += `<div class="card"><label>ID de Usuario</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
+      html += `<div class="form-help">Obtiene datos del usuario: nombre, saldo, rango, etc.</div></div>`;
+      break;
+    case "db_get_group":
+      html += `<div class="card"><label>ID del Grupo (dejar vacío para el grupo actual)</label><input value="${esc(c.groupId||"")}" onchange="upd('${n.id}','groupId',this.value)" placeholder="group-xxx">`;
+      html += `<div class="form-help">Obtiene datos del grupo: nombre, miembros, config, etc.</div></div>`;
+      break;
+      
+    // ─── GRUPOS ───
+    case "group_welcome":
+      html += `<div class="card"><label>Mensaje de Bienvenida</label><textarea rows="3" data-var-input="${n.id}-message" onchange="upd('${n.id}','message',this.value)">${esc(c.message||"")}</textarea>`;
+      html += `<div class="var-picker">
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{usuario}}')">{{usuario}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{nombre}}')">{{nombre}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{grupo}}')">{{grupo}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{miembros}}')">{{miembros}}</span>
+      </div></div>`;
+      break;
+    case "group_goodbye":
+      html += `<div class="card"><label>Mensaje de Despedida</label><textarea rows="3" data-var-input="${n.id}-message" onchange="upd('${n.id}','message',this.value)">${esc(c.message||"")}</textarea>`;
+      html += `<div class="var-picker">
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{usuario}}')">{{usuario}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{nombre}}')">{{nombre}}</span>
+        <span class="var-chip" onclick="insertVarById('${n.id}','message','{{grupo}}')">{{grupo}}</span>
+      </div></div>`;
+      break;
+    case "group_mute":
+      html += `<div class="card"><label>Razón (opcional)</label><input value="${esc(c.reason||"")}" onchange="upd('${n.id}','reason',this.value)" placeholder="Mantenimiento, reglas, etc"></div>`;
+      break;
+    case "group_unmute":
+      html += `<div class="card"><p style="font-size:0.78rem;color:var(--text-muted)">Activa el grupo para que los miembros puedan enviar mensajes. No requiere configuración adicional.</p></div>`;
+      break;
+    case "group_kick":
+      html += `<div class="card"><label>Usuario a expulsar</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
+      html += `<label>Razón (opcional)</label><input value="${esc(c.reason||"")}" onchange="upd('${n.id}','reason',this.value)" placeholder="Spam, reglas, etc"></div>`;
+      break;
+    case "group_promote":
+      html += `<div class="card"><label>Usuario a ascender</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
+      html += `<div class="form-help">Convierte al usuario en administrador del grupo.</div></div>`;
+      break;
+    case "group_demote":
+      html += `<div class="card"><label>Usuario a descender</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
+      html += `<div class="form-help">Quita los permisos de administrador al usuario.</div></div>`;
+      break;
+    case "group_link":
+      html += `<div class="card"><p style="font-size:0.78rem;color:var(--text-muted)">Obtiene el enlace de invitación del grupo. No requiere configuración adicional.</p></div>`;
+      break;
+    case "group_info":
+      html += `<div class="card"><p style="font-size:0.78rem;color:var(--text-muted)">Obtiene información del grupo: nombre, miembros, administradores, etc. No requiere configuración.</p></div>`;
+      break;
+  }
+  
+  return html;
+}
+
+function upd(id, key, value) {
+  const n = nodes.find(x => x.id === id);
+  if (n) {
+    n.config[key] = value;
+    // Update just the node summary without full redraw
+    const el = document.getElementById(id);
+    if (el) {
+      const summaryEl = el.querySelector('.node-body-content');
+      if (summaryEl) summaryEl.textContent = getNodeSummary(n);
+    }
+    logChange(`⚙️ ${getMeta(n.type).label}: ${key} = ${String(value).slice(0,30)}`);
+  }
+}
+
+function insertVarById(id, key, varName) {
+  const el = document.querySelector(`[data-var-input="${id}-${key}"]`);
+  if (el) {
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    el.value = el.value.substring(0, start) + varName + el.value.substring(end);
+    el.selectionStart = el.selectionEnd = start + varName.length;
+    el.focus();
+    upd(id, key, el.value);
+  }
+}
+
+function deleteNode(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.classList.add('node-leave');
+    setTimeout(() => {
+      doDeleteNode(id);
+    }, 200);
+  } else {
+    doDeleteNode(id);
+  }
+  logChange(`🗑️ Nodo eliminado`);
+  showToast("🗑️ Nodo eliminado", "info");
+}
+
+function doDeleteNode(id) {
+  nodes = nodes.filter(n => n.id !== id);
+  edges = edges.filter(e => e.from !== id && e.to !== id);
+  if (selectedNodeId === id) {
+    selectedNodeId = null;
+    document.getElementById("right-placeholder").style.display = "flex";
+    document.getElementById("right-body").innerHTML = `<div class="right-placeholder" id="right-placeholder">
+      <i class="fas fa-mouse-pointer"></i>
+      <p>Selecciona un nodo para configurarlo</p>
+      <p style="font-size:0.7rem;margin-top:6px">O usa las variables globales abajo</p>
+    </div>`;
+    document.getElementById("right-actions").style.display = "none";
+  }
+  renderNodes();
+  updateNodeCount();
+}
+
+function deleteSelectedNode() {
+  if (selectedNodeId) deleteNode(selectedNodeId);
+}
+
+function duplicateNode() {
+  if (!selectedNodeId) return;
+  const original = nodes.find(n => n.id === selectedNodeId);
+  if (!original) return;
+  const newNode = {
+    id: `n${++nodeIdCounter}`,
+    type: original.type,
+    x: original.x + 30,
+    y: original.y + 30,
+    config: JSON.parse(JSON.stringify(original.config))
+  };
+  nodes.push(newNode);
+  selectedNodeId = newNode.id;
+  renderNodes();
+  selectNode(newNode.id);
+  updateNodeCount();
+  logChange(`📋 Nodo "${getMeta(original.type).label}" duplicado`);
+  showToast(`📋 Nodo duplicado`, "success");
+}
+
+function updateNodeCount() {
+  document.getElementById("node-count-badge").textContent = nodes.length + " nodo" + (nodes.length !== 1 ? "s" : "");
+}
+
+// ─── FLOW VALIDATION ───
+function validateFlow() {
+  const errors = [];
+  
+  if (nodes.length === 0) {
+    errors.push({ node: null, msg: "Arrastra al menos un nodo al canvas" });
+  } else {
+    // Check for unconnected nodes
+    const connectedIds = new Set();
+    edges.forEach(e => { connectedIds.add(e.from); connectedIds.add(e.to); });
+    
+    nodes.forEach(n => {
+      // Event-type nodes don't need incoming connections
+      const isEvent = n.type.startsWith('event_');
+      const hasIncoming = edges.some(e => e.to === n.id);
+      const hasOutgoing = edges.some(e => e.from === n.id);
+      
+      if (nodes.length > 1 && !hasIncoming && !hasOutgoing && !isEvent) {
+        errors.push({ node: n.id, msg: `"${getMeta(n.type).label}" no está conectado` });
+      } else if (nodes.length > 1 && !hasIncoming && !isEvent) {
+        errors.push({ node: n.id, msg: `"${getMeta(n.type).label}" no tiene entrada` });
+      }
+      
+      // Check for missing required configs
+      const c = n.config || {};
+      if (n.type === 'send_text' && !c.message) {
+        errors.push({ node: n.id, msg: `"${getMeta(n.type).label}" no tiene mensaje` });
+      }
+      if (n.type === 'api_request' && !c.url) {
+        errors.push({ node: n.id, msg: `"${getMeta(n.type).label}" no tiene URL` });
+      }
+      if (n.type === 'event_command' && !c.commandName) {
+        errors.push({ node: n.id, msg: `"${getMeta(n.type).label}" no tiene nombre de comando` });
+      }
+      if (n.type === 'economy_transfer' && !c.toUserId) {
+        errors.push({ node: n.id, msg: `"${getMeta(n.type).label}" no tiene usuario destino` });
+      }
+      if ((n.type === 'group_kick' || n.type === 'group_promote' || n.type === 'group_demote') && !c.userId) {
+        errors.push({ node: n.id, msg: `"${getMeta(n.type).label}" no tiene usuario destino` });
+      }
+    });
+  }
+  
+  // Update error badge
+  const badge = document.getElementById("flow-error-badge");
+  const countEl = document.getElementById("flow-error-count");
+  if (badge && countEl) {
+    if (errors.length > 0) {
+      badge.style.display = "inline-flex";
+      badge.style.alignItems = "center";
+      badge.style.gap = "4px";
+      countEl.textContent = errors.length;
+      badge.title = errors.map(e => e.msg).join("\n");
+    } else {
+      badge.style.display = "none";
+    }
+  }
+  
+  // Store errors for log tab
+  window._flowErrors = errors;
+  return errors;
+}
+
+function startNodeDrag(event, id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const offsetX = event.clientX - rect.left;
+  const offsetY = event.clientY - rect.top;
+  
+  const onMove = (e) => {
+    const wrapRect = canvasWrap.getBoundingClientRect();
+    const newX = (e.clientX - wrapRect.left - offsetX) / zoom - canvasOffset.x / zoom;
+    const newY = (e.clientY - wrapRect.top - offsetY) / zoom - canvasOffset.y / zoom;
+    const n = nodes.find(x => x.id === id);
+    if (n) {
+      n.x = Math.max(0, newX);
+      n.y = Math.max(0, newY);
+      el.style.left = n.x + "px";
+      el.style.top = n.y + "px";
+    }
+  };
+  
+  const onUp = () => {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+    renderConnections();
+    updateMiniMap();
+  };
+  
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("mouseup", onUp);
+}
+
+// ─── CONNECTIONS ───
+function startConnect(event, nodeId, type) {
+  event.stopPropagation();
+  
+  // If already connecting from an output port, and this is an input port, complete the connection
+  if (isConnecting && connectSource && type === "input" && connectSource.type === "output" && connectSource.nodeId !== nodeId) {
+    // Check if connection already exists
+    const exists = edges.some(e => e.from === connectSource.nodeId && e.to === nodeId);
+    if (!exists) {
+      edges.push({ from: connectSource.nodeId, to: nodeId });
+      renderConnections();
+      showToast(`🔗 Conectado`, "success");
+    }
+    isConnecting = false;
+    connectSource = null;
+    document.getElementById("connect-preview")?.remove();
+    document.querySelectorAll(".node-port").forEach(p => p.style.cursor = "crosshair");
+    return;
+  }
+  
+  isConnecting = true;
+  connectSource = { nodeId, type };
+  
+  // Highlight input ports when starting from an output
+  if (type === "output") {
+    document.querySelectorAll(".node-port-input").forEach(p => {
+      p.style.cursor = "pointer";
+      p.style.boxShadow = "0 0 12px rgba(37,99,235,0.8)";
+    });
+  }
+}
+
+// Complete connection by clicking on a target node
+canvasWrap.addEventListener("click", function(e) {
+  if (!isConnecting || !connectSource || connectSource.type !== "output") return;
+  const nodeEl = e.target.closest(".canvas-node");
+  if (nodeEl) {
+    const targetId = nodeEl.id;
+    if (targetId !== connectSource.nodeId) {
+      const exists = edges.some(edge => edge.from === connectSource.nodeId && edge.to === targetId);
+      if (!exists) {
+        edges.push({ from: connectSource.nodeId, to: targetId });
+        renderConnections();
+        showToast(`🔗 Conectado a "${getMeta(nodes.find(n => n.id === targetId)?.type)?.label || targetId}"`, "success");
+      }
+    }
+    cancelConnection();
+  }
+  // Clicking empty space does nothing — use Escape or right-click to cancel
+});
+
+// Cancel connection on right-click or Escape
+canvasWrap.addEventListener("contextmenu", function(e) {
+  if (isConnecting) {
+    e.preventDefault();
+    cancelConnection();
+  }
+});
+
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape" && isConnecting) {
+    cancelConnection();
+  }
+});
+
+function cancelConnection() {
+  isConnecting = false;
+  connectSource = null;
+  document.getElementById("connect-preview")?.remove();
+  document.querySelectorAll(".node-port").forEach(p => {
+    p.style.cursor = "crosshair";
+    p.style.boxShadow = "";
+  });
+}
+
+canvasWrap.addEventListener("mousemove", function(e) {
+  if (!isConnecting || !connectSource) return;
+  // Preview line
+  let preview = document.getElementById("connect-preview");    if (!preview) {
+    preview = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    preview.id = "connect-preview";
+    // Use source node color for preview
+    const srcNode = connectSource ? nodes.find(n => n.id === connectSource.nodeId) : null;
+    const previewColor = srcNode ? (getMeta(srcNode.type).color || '#3b82f6') : '#3b82f6';
+    preview.setAttribute("stroke", previewColor);
+    preview.setAttribute("stroke-width", "3");
+    preview.setAttribute("stroke-dasharray", "6,3");
+    preview.style.pointerEvents = "none";
+    document.querySelector("#svg-connections").appendChild(preview);
+  }
+  
+  const sourceEl = document.getElementById(connectSource.nodeId);
+  if (!sourceEl) return;
+  const wrapRect = canvasWrap.getBoundingClientRect();
+  const srcRect = sourceEl.getBoundingClientRect();
+  
+  const x1 = (srcRect.left + srcRect.width/2 - wrapRect.left) / zoom - canvasOffset.x / zoom;
+  const y1 = connectSource.type === 'output' 
+    ? (srcRect.bottom - wrapRect.top) / zoom - canvasOffset.y / zoom
+    : (srcRect.top - wrapRect.top) / zoom - canvasOffset.y / zoom;
+  
+  const x2 = (e.clientX - wrapRect.left) / zoom - canvasOffset.x / zoom;
+  const y2 = (e.clientY - wrapRect.top) / zoom - canvasOffset.y / zoom;
+  
+  preview.setAttribute("x1", x1);
+  preview.setAttribute("y1", y1);
+  preview.setAttribute("x2", x2);
+  preview.setAttribute("y2", y2);
+});
+
+canvasWrap.addEventListener("mouseup", function(e) {
+  if (!isConnecting) return;
+  isConnecting = false;
+  
+  const preview = document.getElementById("connect-preview");
+  if (preview) preview.remove();
+  
+  // Find target node
+  const target = document.elementFromPoint(e.clientX, e.clientY);
+  if (target) {
+    const nodeEl = target.closest(".canvas-node");
+    if (nodeEl) {
+      const targetId = nodeEl.id;
+      if (targetId && targetId !== connectSource.nodeId) {
+        // Check if it's a valid connection (output -> input)
+        if (connectSource.type === 'output') {
+          // Add edge
+          const exists = edges.some(e => e.from === connectSource.nodeId && e.to === targetId);
+          if (!exists) {
+            edges.push({ from: connectSource.nodeId, to: targetId });
+            renderConnections();
+            showToast(`🔗 Conexión creada`, "success");
+          }
+        }
+      }
+    }
+  }
+  
+  connectSource = null;
+});
+
+function renderConnections() {
+  document.querySelectorAll("#svg-connections line:not(#connect-preview)").forEach(l => l.remove());
+  
+  edges.forEach(edge => {
+    const fromEl = document.getElementById(edge.from);
+    const toEl = document.getElementById(edge.to);
+    if (!fromEl || !toEl) return;
+    
+    const wrapRect = canvasWrap.getBoundingClientRect();
+    const fromRect = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+    
+    const x1 = (fromRect.left + fromRect.width/2 - wrapRect.left) / zoom - canvasOffset.x / zoom;
+    const y1 = (fromRect.bottom - wrapRect.top) / zoom - canvasOffset.y / zoom;
+    const x2 = (toRect.left + toRect.width/2 - wrapRect.left) / zoom - canvasOffset.x / zoom;
+    const y2 = (toRect.top - wrapRect.top) / zoom - canvasOffset.y / zoom;
+    
+    // Get source node color for the line
+    const srcNode = nodes.find(n => n.id === edge.from);
+    const lineColor = srcNode ? (getMeta(srcNode.type).color || '#3b82f6') : '#3b82f6';
+    
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1);
+    line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2);
+    line.setAttribute("y2", y2);
+    line.setAttribute("stroke", lineColor);
+    line.setAttribute("stroke-width", "3");
+    line.setAttribute("stroke-linecap", "round");
+    line.style.filter = `drop-shadow(0 0 3px ${lineColor}60)`;
+    
+    document.querySelector("#svg-connections").appendChild(line);
+  });
+}
+
+// ─── SETTINGS ───
+function setPerm(el, perm) {
+  currentPerm = perm;
+  document.querySelectorAll(".perm-badge").forEach(b => b.classList.remove("active"));
+  el.classList.add("active");
+}
+
+function filterPalette(value) {
+  const items = document.querySelectorAll(".palette-item");
+  const categories = document.querySelectorAll(".category-title");
+  const v = value.toLowerCase();
+  items.forEach(item => {
+    item.style.display = item.textContent.toLowerCase().includes(v) ? "flex" : "none";
+  });
+  categories.forEach(cat => {
+    let next = cat.nextElementSibling;
+    let hasVisible = false;
+    while (next && next.classList.contains("palette-item")) {
+      if (next.style.display !== "none") { hasVisible = true; break; }
+      next = next.nextElementSibling;
+    }
+    cat.style.display = hasVisible ? "block" : "none";
+  });
+}
+
+function showErrorsInLogs() {
+  switchPropsTab("logs");
+  // Build error panel if there are errors
+  const errs = window._flowErrors || [];
+  if (errs.length > 0) {
+    const body = document.getElementById("right-body");
+    let html = `<div class="card" style="border-color:rgba(239,68,68,0.3)"><div class="card-title" style="color:var(--error)"><i class="fas fa-exclamation-triangle"></i> Errores del Flujo</div>`;
+    errs.forEach(e => {
+      html += `<div style="display:flex;align-items:start;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-color);font-size:0.75rem">`;
+      html += `<span style="color:var(--error);flex-shrink:0">⚠️</span>`;
+      html += `<span style="color:var(--text-secondary)">${esc(e.msg)}</span>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+    html += `<div style="text-align:center;padding:8px"><button class="prop-btn prop-btn-ghost" onclick="switchPropsTab('config')"><i class="fas fa-arrow-left"></i> Volver</button></div>`;
+    body.innerHTML = html;
+  }
+}
+
+function switchPropsTab(tab) {
+  document.querySelectorAll(".right-tab").forEach(t => t.classList.remove("active"));
+  document.querySelector(`.right-tab[data-tab="${tab}"]`)?.classList.add("active");
+  
+  const body = document.getElementById("right-body");
+  const ph = document.getElementById("right-placeholder");
+  
+  if (tab === "vars") {
+    ph.style.display = "none";
+    body.innerHTML = buildVarsPanel();
+  } else if (tab === "logs") {
+    ph.style.display = "none";
+    body.innerHTML = buildLogsPanel();
+  } else if (tab === "config") {
+    if (selectedNodeId) {
+      showProps(selectedNodeId);
+    } else {
+      body.innerHTML = `<div class="right-placeholder" id="right-placeholder">
+        <i class="fas fa-mouse-pointer"></i>
+        <p>Selecciona un nodo para configurarlo</p>
+      </div>`;
+    }
+  }
+}
+
+// ─── VARIABLES PANEL ───
+function buildVarsPanel() {
+  let html = `<div class="card"><div class="card-title"><i class="fas fa-database"></i> Variables Personalizadas</div>
+  <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">Define variables que se usarán dentro del flujo.</p>`;
+  
+  // Show existing variables
+  const keys = Object.keys(customVars);
+  if (keys.length > 0) {
+    html += `<div style="margin-bottom:12px">`;
+    keys.forEach(k => {
+      const v = customVars[k];
+      html += `<div style="display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--bg-input);border-radius:6px;margin-bottom:4px">
+        <code style="font-size:0.75rem;color:#60a5fa">{{${k}}}</code>
+        <span style="flex:1;font-size:0.75rem;color:var(--text-secondary)">= ${esc(String(v))}</span>
+        <button onclick="removeVar('${k}')" style="background:none;border:none;color:var(--error);cursor:pointer;font-size:0.7rem"><i class="fas fa-times"></i></button>
+      </div>`;
+    });
+    html += `</div>`;
+  } else {
+    html += `<p style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:12px">No hay variables personalizadas aún.</p>`;
+  }
+  
+  // Add new variable form
+  html += `<hr class="form-separator">
+  <label>Nueva Variable</label>
+  <div style="display:flex;gap:6px">
+    <input id="new-var-name" placeholder="nombre_var" style="flex:1;margin-bottom:0">
+    <input id="new-var-value" placeholder="valor" style="flex:1;margin-bottom:0">
+    <button onclick="addVar()" class="prop-btn prop-btn-primary" style="white-space:nowrap;padding:6px 12px;border:none;cursor:pointer;border-radius:6px;background:var(--accent);color:white;font-size:0.74rem"><i class="fas fa-plus"></i></button>
+  </div>
+  <div class="form-help" style="margin-top:6px">Disponible como <code>{{nombre_var}}</code> en los nodos</div>
+  </div>`;
+  
+  // Available system variables reference
+  html += `<div class="card">
+    <div class="card-title"><i class="fas fa-book"></i> Variables del Sistema</div>
+    <div style="display:flex;flex-direction:column;gap:4px;font-size:0.75rem">
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{usuario}}</code><span style="color:var(--text-secondary)">Nombre del usuario</span></div>
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{mensaje}}</code><span style="color:var(--text-secondary)">Texto del mensaje</span></div>
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{nombre}}</code><span style="color:var(--text-secondary)">Nombre de contacto</span></div>
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{fecha}}</code><span style="color:var(--text-secondary)">Fecha actual</span></div>
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{hora}}</code><span style="color:var(--text-secondary)">Hora actual</span></div>
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{respuesta_api}}</code><span style="color:var(--text-secondary)">Respuesta de API</span></div>
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{ai_response}}</code><span style="color:var(--text-secondary)">Respuesta de AI</span></div>
+      <div style="display:flex;gap:8px;padding:4px 0"><code style="color:#60a5fa;min-width:90px">{{mi_var}}</code><span style="color:var(--text-secondary)">Variables personalizadas</span></div>
+    </div>
+  </div>`;
+  
+  return html;
+}
+
+function addVar() {
+  const name = document.getElementById("new-var-name").value.trim();
+  const value = document.getElementById("new-var-value").value.trim();
+  if (!name) { showToast("⚠️ Ingresa un nombre para la variable", "error"); return; }
+  customVars[name] = value || "";
+  document.getElementById("new-var-name").value = "";
+  document.getElementById("new-var-value").value = "";
+  switchPropsTab("vars");
+  showToast(`✅ Variable {{${name}}} creada`, "success");
+}
+
+function removeVar(name) {
+  delete customVars[name];
+  switchPropsTab("vars");
+  showToast(`🗑️ Variable {{${name}}} eliminada`, "info");
+}
+
+// ─── LOGS / HISTORY PANEL ───
+let flowLogs = [];
+
+function buildLogsPanel() {
+  let html = `<div class="card"><div class="card-title"><i class="fas fa-history"></i> Historial de Cambios</div>`;
+  
+  if (flowLogs.length === 0) {
+    html += `<p style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:12px">No hay cambios registrados aún. Los cambios aparecerán aquí mientras editas el flujo.</p>`;
+  } else {
+    html += `<div style="display:flex;flex-direction:column;gap:4px">`;
+    // Show last 20 logs in reverse chronological order
+    const logs = [...flowLogs].reverse().slice(0, 20);
+    logs.forEach(log => {
+      const time = new Date(log.time).toLocaleTimeString();
+      html += `<div style="display:flex;gap:8px;padding:5px 8px;background:var(--bg-input);border-radius:6px;font-size:0.72rem;align-items:flex-start">
+        <span style="color:var(--text-muted);white-space:nowrap;font-family:var(--font-mono);font-size:0.65rem">${time}</span>
+        <span style="color:var(--text-secondary)">${esc(log.message)}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  
+  html += `</div>
+  <div class="card">
+    <div class="card-title"><i class="fas fa-info-circle"></i> Resumen del Flujo</div>
+    <div style="display:flex;flex-direction:column;gap:6px;font-size:0.78rem">
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Total Nodos</span><span style="color:var(--text-primary);font-weight:600">${nodes.length}</span></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Conexiones</span><span style="color:var(--text-primary);font-weight:600">${edges.length}</span></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Variables Personalizadas</span><span style="color:var(--text-primary);font-weight:600">${Object.keys(customVars).length}</span></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Permisos</span><span style="color:var(--text-primary);font-weight:600">${currentPerm === 'all' ? 'Todos' : currentPerm === 'owner' ? 'Solo Dueño' : 'Premium'}</span></div>
+    </div>
+  </div>`;
+  
+  return html;
+}
+
+// Log a change
+function logChange(msg) {
+  flowLogs.push({ message: msg, time: Date.now() });
+}
+
+// ─── SAVE ───
+function saveFlow() {
+  const name = document.getElementById("flow-name-input").value.trim() || "unnamed";
+  const description = document.getElementById("flow-desc-input").value.trim();
+  
+  if (nodes.length === 0) {
+    showToast("⚠️ Debes agregar al menos un nodo", "error");
+    return;
+  }
+  
+  const flowData = {
+    name,
+    description,
+    nodes,
+    edges,
+    permissions: currentPerm,
+    variables: customVars
+  };
+  
+  const btn = document.getElementById("saveFlowBtn");
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+  btn.disabled = true;
+  
+  fetch(`/flows/save`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      subbotId,
+      flowId: editFlowId,
+      name,
+      description,
+      response_content: JSON.stringify(flowData)
+    })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      takeSnapshot();
+      showToast("✅ Flujo guardado correctamente", "success");
+      if (!editFlowId && res.flowId) {
+        editFlowId = res.flowId;
+        window.history.replaceState(null, "", `/flows/editor/${subbotId}/${res.flowId}`);
+      }
+    } else {
+      showToast("❌ Error: " + (res.error || "Desconocido"), "error");
+    }
+  })
+  .catch(err => {
+    showToast("❌ Error de conexión: " + err.message, "error");
+  })
+  .finally(() => {
+    btn.innerHTML = '<i class="fas fa-check"></i> Guardar';
+    btn.disabled = false;
+  });
+}
+
+// ─── EXPORT / IMPORT ───
+function exportFlow() {
+  if (nodes.length === 0) return showToast("⚠️ No hay nodos para exportar", "error");
+  const name = document.getElementById("flow-name-input").value.trim() || "flujo";
+  const desc = document.getElementById("flow-desc-input").value.trim();
+  const exportData = {
+    version: "2.0", exportedAt: new Date().toISOString(),
+    name, description: desc,
+    nodes, edges, permissions: currentPerm, variables: customVars
+  };
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = (name || "flujo").replace(/[^a-z0-9_]/gi, "_") + "_flow.json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("📦 Flujo exportado", "success");
+}
+
+function importFlow(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const text = e.target?.result || '';
+      const data = JSON.parse(text);
+      if (!data.nodes || !Array.isArray(data.nodes)) {
+        return showToast("❌ El archivo no contiene un flujo válido", "error");
+      }
+      nodes = data.nodes.map((n, i) => ({ ...n, id: n.id || 'n' + (i+1) }));
+      edges = data.edges || [];
+      currentPerm = data.permissions || "all";
+      customVars = data.variables || {};
+      if (data.name) document.getElementById("flow-name-input").value = data.name;
+      if (data.description) document.getElementById("flow-desc-input").value = data.description;
+      nodeIdCounter = nodes.length;
+      renderNodes();
+      updateNodeCount();
+      takeSnapshot();
+      showToast("📦 Flujo importado: " + (data.name || "Sin nombre"), "success");
+    } catch (err) {
+      showToast("❌ Error al leer el archivo: " + (err.message || ""), "error");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+// ─── TUTORIAL WALKTHROUGH ───
+function startTutorial() {
+  const steps = [
+    { el: ".left-panel", msg: "📦 Arrastra bloques desde el panel izquierdo al canvas", side: "right" },
+    { el: ".canvas-wrap", msg: "🗒️ Conecta los nodos arrastrando desde el puerto de salida (inferior) al de entrada (superior)", side: "top" },
+    { el: "#flow-name-input", msg: "📝 Dale un nombre a tu comando", side: "bottom" },
+    { el: ".right-panel", msg: "⚙️ Configura cada nodo seleccionándolo en el canvas", side: "left" },
+    { el: ".topbar-btn", msg: "💾 Guarda tu flujo cuando termines", side: "bottom" }
+  ];
+  
+  let step = 0;
+  const overlay = document.createElement("div");
+  overlay.id = "tutorial-overlay";
+  overlay.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(overlay);
+  
+  function showStep(i) {
+    if (i >= steps.length) {
+      overlay.remove();
+      localStorage.setItem("flow_tutorial_done", "true");
+      return;
+    }
+    const s = steps[i];
+    const target = document.querySelector(s.el);
+    if (!target) { showStep(i + 1); return; }
+    overlay.innerHTML = `<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:24px;max-width:400px;margin:20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
+      <div style="font-size:1rem;color:var(--text-primary);margin-bottom:12px;line-height:1.5">${s.msg}</div>
+      <div style="display:flex;gap:8px;justify-content:center">
+        ${i > 0 ? `<button class="prop-btn prop-btn-ghost" onclick="document.getElementById('tutorial-overlay').remove();startStep(${i-1})">◀ Anterior</button>` : ''}
+        <button class="prop-btn prop-btn-primary" onclick="document.getElementById('tutorial-overlay').remove();startStep(${i+1})">${i < steps.length - 1 ? 'Siguiente ▶' : '✅ Finalizar'}</button>
+        <button class="prop-btn prop-btn-ghost" onclick="document.getElementById('tutorial-overlay').remove();localStorage.setItem('flow_tutorial_done','true')">Saltar</button>
+      </div>
+      <div style="margin-top:12px;font-size:0.7rem;color:var(--text-muted)">Paso ${i+1} de ${steps.length}</div>
+    </div>`;
+  }
+  
+  window.startStep = showStep;
+  showStep(0);
+}
+
+async function generateAIFromFlow() {
+  const name = document.getElementById("flow-name-input").value.trim() || "unnamed";
+  const description = document.getElementById("flow-desc-input").value.trim();
+  
+  if (nodes.length === 0) {
+    showToast("❌ Agrega al menos un nodo al flujo", "error");
+    return;
+  }
+  
+  const btn = document.querySelector(".topbar-btn-outline[onclick*='generateAIFromFlow']");
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+  btn.disabled = true;
+  
+  showToast("🤖 IA generando comando desde el flujo...", "info");
+  
+  const flowData = { nodes, edges, permissions: currentPerm, variables: customVars };
+  
+  try {
+    const resp = await fetch('/flows/ai-generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        prompt: description || name, 
+        flowData, 
+        subbotId 
+      })
+    });
+    const data = await resp.json();
+    
+    btn.innerHTML = '<i class="fas fa-magic"></i> IA';
+    btn.disabled = false;
+    
+    if (data.success) {
+      showToast(`✅ Comando "${data.command.name}" generado! Archivo: ${data.command.filePath}`, "success");
+      // Pre-fill the flow name with the generated command name
+      document.getElementById("flow-name-input").value = data.command.name;
+    } else {
+      showToast(`❌ ${data.error || "Error al generar comando"}`, "error");
+    }
+  } catch (err) {
+    btn.innerHTML = '<i class="fas fa-magic"></i> IA';
+    btn.disabled = false;
+    showToast(`❌ Error: ${err.message}`, "error");
+  }
+}
+
+// ─── PUBLISH (turn a saved flow into a live WhatsApp command) ───
+async function publishFlow() {
+  if (nodes.length === 0) {
+    showToast("❌ Agrega al menos un nodo al flujo", "error");
+    return;
+  }
+
+  const btn = document.getElementById("publishFlowBtn");
+  const originalHtml = btn.innerHTML;
+
+  // The publish endpoint reads the flow from the database, so it must be
+  // saved first (with the current changes) before we can publish it.
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+  btn.disabled = true;
+
+  const name = document.getElementById("flow-name-input").value.trim() || "unnamed";
+  const description = document.getElementById("flow-desc-input").value.trim();
+  const flowData = { name, description, nodes, edges, permissions: currentPerm, variables: customVars };
+
+  try {
+    const saveResp = await fetch(`/flows/save`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subbotId,
+        flowId: editFlowId,
+        name,
+        description,
+        response_content: JSON.stringify(flowData)
+      })
+    });
+    const saveRes = await saveResp.json();
+    if (!saveRes.success) {
+      showToast("❌ Error al guardar: " + (saveRes.error || "Desconocido"), "error");
+      btn.innerHTML = originalHtml;
+      btn.disabled = false;
+      return;
+    }
+    if (!editFlowId && saveRes.flowId) {
+      editFlowId = saveRes.flowId;
+      window.history.replaceState(null, "", `/flows/editor/${subbotId}/${saveRes.flowId}`);
+    }
+    takeSnapshot();
+
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Publicando...';
+    const pubResp = await fetch(`/api/flows/${editFlowId}/plugin`, { method: "POST" });
+    const pubRes = await pubResp.json();
+
+    if (pubRes.success) {
+      showToast(`✅ ${pubRes.data?.message || "Comando publicado"}`, "success");
+    } else {
+      showToast(`❌ ${pubRes.error || pubRes.data?.message || "No se pudo publicar el comando"}`, "error");
+    }
+  } catch (err) {
+    showToast(`❌ Error: ${err.message}`, "error");
+  } finally {
+    btn.innerHTML = originalHtml;
+    btn.disabled = false;
+  }
+}
+
+function testFlow() {
+  const flowData = { nodes, edges, permissions: currentPerm, variables: customVars };
+  showToast("🧪 Analizando flujo...", "info");
+  
+  const url = editFlowId ? `/flows/${editFlowId}/test` : `/flows/test`;
+  const body = editFlowId 
+    ? {} 
+    : { subbotId, nodes, edges, permissions: currentPerm, variables: customVars };
+  
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  })
+  .then(async r => {
+    const text = await r.text();
+    try { return JSON.parse(text); }
+    catch { throw new Error(text.slice(0, 100)); }
+  })
+  .then(res => {
+    if (res.success) {
+      const data = res.data || {};
+      const info = [
+        `📊 Nodos: ${data.totals?.nodes || flowData.nodes.length}`,
+        `🔗 Conexiones: ${data.totals?.connections || flowData.edges.length}`,
+        `✅ Primer nodo: ${data.firstNode?.type || "—"}`
+      ].join(" | ");
+      showToast(info, "success");
+    } else {
+      showToast("❌ " + (res.error || "Error desconocido"), "error");
+    }
+  })
+  .catch(err => {
+    console.error("Test error:", err);
+    showToast("❌ Error: " + err.message, "error");
+  });
+}
+
+// ─── TOAST ───
+function showToast(message, type = "info") {
+  const container = document.getElementById("status-toast-container");
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.innerHTML = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(10px)";
+    toast.style.transition = "all 0.3s";
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+// ─── MINIMAP ───
+function updateMiniMap() {
+  const canvas = document.getElementById("minimap-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const rect = canvasWrap.getBoundingClientRect();
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  const scaleX = canvas.width / 4000;
+  const scaleY = canvas.height / 2000;
+  
+  nodes.forEach(n => {
+    ctx.fillStyle = "#3b82f6";
+    ctx.fillRect(n.x * scaleX, n.y * scaleY, 200 * scaleX, 60 * scaleY);
+  });
+}
+
+// ─── INIT ───
+function init() {
+  if (nodes.length > 0) {
+    document.getElementById("canvas-placeholder")?.remove();
+    renderNodes();
+    updateNodeCount();
+    fitAll();
+  }
+  
+  // Set permissions
+  if (currentPerm !== "all") {
+    document.querySelectorAll(".perm-badge").forEach(b => {
+      b.classList.toggle("active", b.dataset.perm === currentPerm);
+    });
+  }
+}
+
+// Handle window resize
+window.addEventListener("resize", () => {
+  renderConnections();
+  updateMiniMap();
+});
+
+// ─── Paneles deslizables en móvil (Bloques / Propiedades) ───
+function toggleMobilePanel(side) {
+  const panel = document.querySelector(side === "left" ? ".left-panel" : ".right-panel");
+  const backdrop = document.getElementById("mobilePanelBackdrop");
+  if (!panel) return;
+  const willOpen = !panel.classList.contains("mobile-open");
+  closeMobilePanels();
+  if (willOpen) {
+    panel.classList.add("mobile-open");
+    backdrop?.classList.add("open");
+  }
+}
+
+function closeMobilePanels() {
+  document.querySelector(".left-panel")?.classList.remove("mobile-open");
+  document.querySelector(".right-panel")?.classList.remove("mobile-open");
+  document.getElementById("mobilePanelBackdrop")?.classList.remove("open");
+}
+
+init();
+</script>
+
+<%- include('../partials/footer') %>
