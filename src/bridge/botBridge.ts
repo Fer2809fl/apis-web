@@ -20,6 +20,7 @@ import { setMainBotInfo } from "./mainBot.js";
 const DB_ALLOWED = new Set([
   "getAllSubBots", "getSubBot", "updateSubBot", "incrementSubBotStat",
   "getCommandByName", "getCommandsBySubBot", "updateCommand", "logCommandAction",
+  "saveBotBackup", "getBotBackup",
 ]);
 
 let botSocket: Socket | null = null;
