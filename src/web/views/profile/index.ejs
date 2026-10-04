@@ -1,0 +1,688 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-user-cog"></i> <%= typeof viewingOwn !== 'undefined' && viewingOwn ? 'Mi Perfil' : 'Perfil de @' + user.username %></h1>
+      <p><%= typeof viewingOwn !== 'undefined' && viewingOwn ? 'Gestiona tu cuenta, vinculaciones y estadísticas' : 'Perfil público de ' + user.username %></p>
+    </div>
+  </div>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success">
+      <i class="fas fa-check-circle"></i> <%= success %>
+    </div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-error">
+      <i class="fas fa-exclamation-circle"></i> <%= error %>
+    </div>
+  <% } %>
+
+  <!-- Stats Row -->
+  <div class="profile-stats">
+    <div class="stat-card" style="background:linear-gradient(135deg,rgba(59,130,246,0.12),rgba(59,130,246,0.04))">
+      <div class="stat-card-icon" style="color:#3b82f6"><i class="fas fa-robot"></i></div>
+      <div class="stat-card-info">
+        <span class="stat-card-value"><%= stats?.total_subbots || 0 %></span>
+        <span class="stat-card-label">Sub-Bots</span>
+      </div>
+    </div>
+    <div class="stat-card" style="background:linear-gradient(135deg,rgba(34,197,94,0.12),rgba(34,197,94,0.04))">
+      <div class="stat-card-icon" style="color:#22c55e"><i class="fas fa-link"></i></div>
+      <div class="stat-card-info">
+        <span class="stat-card-value"><%= stats?.linked_subbots || 0 %></span>
+        <span class="stat-card-label">Vinculados</span>
+      </div>
+    </div>
+    <div class="stat-card" style="background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(245,158,11,0.04))">
+      <div class="stat-card-icon" style="color:#f59e0b"><i class="fas fa-terminal"></i></div>
+      <div class="stat-card-info">
+        <span class="stat-card-value"><%= stats?.total_commands || 0 %></span>
+        <span class="stat-card-label">Comandos</span>
+      </div>
+    </div>
+    <div class="stat-card" style="background:linear-gradient(135deg,rgba(139,92,246,0.12),rgba(139,92,246,0.04))">
+      <div class="stat-card-icon" style="color:#8b5cf6"><i class="fas fa-store"></i></div>
+      <div class="stat-card-info">
+        <span class="stat-card-value"><%= stats?.published_commands || 0 %></span>
+        <span class="stat-card-label">Publicados</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="profile-grid">
+    <!-- Avatar & Info -->
+    <div class="card card-avatar">
+      <div class="card-header">
+        <h2><i class="fas fa-user"></i> Foto de Perfil</h2>
+      </div>
+      <div class="card-body" style="text-align:center">
+        <div class="profile-avatar" id="avatar-preview">
+          <img src="<%= user.avatar_url || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' %>" 
+               alt="Avatar" id="avatar-img" onerror="this.src='https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'">
+          <div class="avatar-badge" title="Cambiar foto">
+            <i class="fas fa-camera"></i>
+          </div>
+        </div>
+        <h3 style="margin:12px 0 4px;font-size:1.2rem"><%= user.username %></h3>
+        <p style="color:var(--text-secondary);font-size:0.85rem"><%= user.email || 'Sin email' %></p>
+        <p style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.75rem;margin-top:2px">ID: <span style="color:var(--primary)"><%= user.id %></span></p>
+        
+        <div class="profile-badges" style="margin-top:8px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap">
+          <% if (user.is_admin) { %>
+            <span class="badge badge-danger"><i class="fas fa-crown"></i> Administrador</span>
+          <% } %>
+          <% if (user.is_verified) { %>
+            <span class="badge badge-success"><i class="fas fa-check-circle"></i> Verificado</span>
+          <% } %>
+          <% if (user.google_id) { %>
+            <span class="badge" style="background:rgba(66,133,244,0.15);color:#4285f4"><i class="fab fa-google"></i> Google</span>
+          <% } %>
+          <% if (user.github_id) { %>
+            <span class="badge" style="background:rgba(110,84,148,0.15);color:#6e5494"><i class="fab fa-github"></i> GitHub</span>
+          <% } %>
+        </div>
+        <% if (typeof viewingOwn === 'undefined' || viewingOwn) { %>
+        <div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <form action="/profile/avatar" method="POST" enctype="multipart/form-data" id="avatar-form" style="display:inline">
+            <label class="btn btn-ghost btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;border-radius:8px">
+              <i class="fas fa-camera"></i> Cambiar
+              <input type="file" name="avatar" accept="image/*" style="display:none" onchange="document.getElementById('avatar-form').submit()">
+            </label>
+          </form>
+          <% if (user.avatar_url) { %>
+            <form action="/profile/avatar/delete" method="POST" style="display:inline">
+              <button type="submit" class="btn btn-ghost btn-sm" 
+                      style="color:var(--error);border-color:rgba(239,68,68,0.3)" 
+                      onclick="return confirm('¿Eliminar foto de perfil?')">
+                <i class="fas fa-trash"></i>
+              </button>
+            </form>
+          <% } %>
+        </div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Linked Accounts -->
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-link"></i> Cuentas Vinculadas</h2>
+      </div>
+      <div class="card-body">
+        <div class="linked-accounts">
+          <!-- Google -->
+          <div class="linked-account <%= user.google_id ? 'linked' : 'unlinked' %>">
+            <div class="linked-icon"><i class="fab fa-google"></i></div>
+            <div class="linked-info">
+              <strong>Google</strong>
+              <span><%= user.google_id ? 'Vinculado' : 'No vinculado' %></span>
+            </div>
+            <% if (user.google_id) { %>
+              <span class="linked-status linked-check"><i class="fas fa-check-circle"></i></span>
+            <% } else if (typeof viewingOwn === 'undefined' || viewingOwn) { %>
+              <a href="/auth/google" class="btn btn-sm btn-ghost" style="font-size:0.7rem;padding:3px 10px">
+                <i class="fab fa-google"></i> Vincular
+              </a>
+            <% } %>
+          </div>
+
+          <!-- GitHub -->
+          <div class="linked-account <%= user.github_id ? 'linked' : 'unlinked' %>">
+            <div class="linked-icon"><i class="fab fa-github"></i></div>
+            <div class="linked-info">
+              <strong>GitHub</strong>
+              <span><%= user.github_id ? 'Vinculado' : 'No vinculado' %></span>
+            </div>
+            <% if (user.github_id) { %>
+              <span class="linked-status linked-check"><i class="fas fa-check-circle"></i></span>
+            <% } else if (typeof viewingOwn === 'undefined' || viewingOwn) { %>
+              <a href="/auth/github" class="btn btn-sm btn-ghost" style="font-size:0.7rem;padding:3px 10px">
+                <i class="fab fa-github"></i> Vincular
+              </a>
+            <% } %>
+          </div>
+
+          <!-- Email with verification -->
+          <div class="linked-account <%= user.email ? 'linked' : 'unlinked' %>" id="email-account-card">
+            <div class="linked-icon" style="color:var(--primary)"><i class="fas fa-envelope"></i></div>
+            <div class="linked-info">
+              <strong>Email</strong>
+              <span id="email-status"><%= user.email || 'No vinculado' %></span>
+              <% if (user.is_verified && user.email) { %>
+                <span class="badge badge-success" style="font-size:0.6rem;margin-left:4px">Verificado</span>
+              <% } else if (user.email) { %>
+                <span class="badge badge-warning" style="font-size:0.6rem;margin-left:4px">Sin verificar</span>
+              <% } %>
+            </div>
+            <% if (user.email && user.is_verified) { %>
+              <span class="linked-status linked-check"><i class="fas fa-check-circle"></i></span>
+            <% } %>
+          </div>
+
+          <!-- Phone with verification -->
+          <div class="linked-account <%= user.phone ? 'linked' : 'unlinked' %>" id="phone-account-card">
+            <div class="linked-icon"><i class="fas fa-phone"></i></div>
+            <div class="linked-info">
+              <strong>Teléfono</strong>
+              <span id="phone-status"><%= user.phone ? '+' + user.phone : 'No vinculado' %></span>
+              <% if (user.is_verified && user.phone) { %>
+                <span class="badge badge-success" style="font-size:0.6rem;margin-left:4px">Verificado</span>
+              <% } else if (user.phone) { %>
+                <span class="badge badge-warning" style="font-size:0.6rem;margin-left:4px">Sin verificar</span>
+              <% } %>
+            </div>
+            <% if (user.phone) { %>
+              <span class="linked-status linked-check"><i class="fas fa-check-circle"></i></span>
+            <% } %>
+          </div>
+        </div>
+        
+        <% if (typeof viewingOwn === 'undefined' || viewingOwn) { %>
+        <!-- Email Verification UI -->
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-color)">
+          <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px"><i class="fas fa-envelope" style="color:var(--primary)"></i> Verificar Email</p>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input type="email" id="verify-email-input" placeholder="tu@email.com" 
+                   value="<%= user.email || '' %>" class="input-sm" style="flex:1;min-width:160px">
+            <button class="btn btn-sm btn-ghost" id="sendEmailCodeBtn" onclick="sendEmailVerificationCode()">
+              <i class="fas fa-paper-plane"></i> Enviar Código
+            </button>
+          </div>
+          <div id="verify-email-code-section" style="display:none;margin-top:8px">
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="text" id="verify-email-code-input" placeholder="Código de 6 dígitos" 
+                     maxlength="6" class="input-sm" style="flex:1;min-width:140px;font-family:var(--font-mono);text-align:center;letter-spacing:4px;font-size:1.1rem">
+              <button class="btn btn-sm btn-primary" onclick="verifyEmailCode()">
+                <i class="fas fa-check"></i> Verificar
+              </button>
+            </div>
+            <p id="verify-email-status" style="font-size:0.75rem;color:var(--text-muted);margin-top:6px"></p>
+          </div>
+        </div>
+
+        <!-- Phone Verification UI -->
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color)">
+          <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px"><i class="fas fa-phone" style="color:var(--text-muted)"></i> Verificar Teléfono</p>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="phone-input-wrapper" style="flex:1;min-width:160px">
+              <span class="phone-prefix">+</span>
+              <input type="text" id="verify-phone-input" placeholder="5214181234567" 
+                     value="<%= user.phone || '' %>" class="phone-input">
+            </div>
+            <button class="btn btn-sm btn-ghost" id="sendCodeBtn" onclick="sendVerificationCode()">
+              <i class="fas fa-paper-plane"></i> Enviar Código
+            </button>
+          </div>
+          <div id="verify-code-section" style="display:none;margin-top:8px">
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="text" id="verify-code-input" placeholder="Ingresa el código de 6 dígitos" 
+                     maxlength="6" class="input-sm" style="flex:1;min-width:140px;font-family:var(--font-mono);text-align:center;letter-spacing:4px;font-size:1.1rem">
+              <button class="btn btn-sm btn-primary" onclick="verifyPhoneCode()">
+                <i class="fas fa-check"></i> Verificar
+              </button>
+            </div>
+            <p id="verify-status" style="font-size:0.75rem;color:var(--text-muted);margin-top:6px"></p>
+          </div>
+        </div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Username -->
+    <% if (typeof viewingOwn === 'undefined' || viewingOwn) { %>
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-tag"></i> Nombre de Usuario</h2>
+      </div>
+      <div class="card-body">
+        <form action="/profile/username" method="POST" class="profile-form">
+          <div class="form-group">
+            <label for="username"><i class="fas fa-user"></i> Nombre</label>
+            <input type="text" id="username" name="username" value="<%= user.username %>" 
+                   required minlength="3" maxlength="30" pattern="[a-zA-Z0-9_-]+">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fas fa-save"></i> Actualizar
+          </button>
+        </form>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- Phone Number -->
+    <% if (typeof viewingOwn === 'undefined' || viewingOwn) { %>
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-phone"></i> Teléfono</h2>
+      </div>
+      <div class="card-body">
+        <form action="/profile/phone" method="POST" class="profile-form">
+          <div class="form-group">
+            <label for="phone"><i class="fas fa-mobile-alt"></i> Número</label>
+            <div class="phone-input-wrapper">
+              <span class="phone-prefix">+</span>
+              <input type="text" id="phone" name="phone" value="<%= user.phone || '' %>" 
+                     placeholder="5214181234567" class="phone-input">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fas fa-save"></i> Guardar
+          </button>
+        </form>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- Change Password -->
+    <% if (typeof viewingOwn === 'undefined' || viewingOwn) { %>
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-key"></i> Contraseña</h2>
+      </div>
+      <div class="card-body">
+        <% if (!user.password) { %>
+          <div class="alert alert-info" style="margin-bottom:12px">
+            <i class="fas fa-info-circle"></i>
+            Usa "Olvidé mi contraseña" en el login para establecer una.
+          </div>
+        <% } %>
+        <form action="/profile/password" method="POST" class="profile-form">
+          <div class="form-group">
+            <label for="currentPassword">Contraseña Actual</label>
+            <input type="password" id="currentPassword" name="currentPassword" <%= user.password ? 'required' : '' %>>
+          </div>
+          <div class="form-group">
+            <label for="newPassword">Nueva Contraseña</label>
+            <input type="password" id="newPassword" name="newPassword" required minlength="6">
+          </div>
+          <div class="form-group">
+            <label for="confirmNewPassword">Confirmar</label>
+            <input type="password" id="confirmNewPassword" name="confirmNewPassword" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fas fa-save"></i> Cambiar
+          </button>
+        </form>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- Account Info -->
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-info-circle"></i> Cuenta</h2>
+      </div>
+      <div class="card-body">
+        <div class="info-list">
+          <div class="info-item"><span class="info-label">ID</span><span class="info-value mono"><%= user.id %></span></div>
+          <div class="info-item"><span class="info-label">Usuario</span><span class="info-value"><%= user.username %></span></div>
+          <div class="info-item"><span class="info-label">Email</span><span class="info-value"><%= user.email || '—' %></span></div>
+          <div class="info-item"><span class="info-label">Teléfono</span><span class="info-value"><%= user.phone ? '+' + user.phone : '—' %></span></div>
+          <div class="info-item"><span class="info-label">2FA</span><span class="info-value"><%= user.is_verified ? '✅ Activado' : '❌ Desactivado' %></span></div>
+          <div class="info-item"><span class="info-label">Registro</span><span class="info-value"><%= user.created_at ? new Date(user.created_at + 'Z').toLocaleDateString() : '—' %></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- My Sub-Bots -->
+    <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-robot"></i> Mis Sub-Bots</h2>
+        <a href="/subbots" class="btn btn-ghost btn-sm">Ver todos</a>
+      </div>
+      <div class="card-body">
+        <% if (typeof subbots !== 'undefined' && subbots.length > 0) { %>
+          <div class="mini-subbots-list">
+            <% subbots.slice(0, 5).forEach(function(sb) { %>
+              <a href="/subbots/<%= sb.id %>" class="mini-subbot-item">
+                <div class="mini-subbot-icon">
+                  <% if (sb.logo_url) { %>
+                    <img src="<%= sb.logo_url %>" alt="">
+                  <% } else { %>
+                    <i class="fas fa-robot"></i>
+                  <% } %>
+                </div>
+                <div class="mini-subbot-info">
+                  <span class="mini-subbot-name"><%= sb.name %></span>
+                  <span class="mini-subbot-status <%= sb.is_linked ? 'linked' : 'unlinked' %>">
+                    <%= sb.is_linked ? '✅ Vinculado' : '❌ Sin vincular' %>
+                  </span>
+                </div>
+                <span class="btn-icon"><i class="fas fa-chevron-right"></i></span>
+              </a>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <div class="empty-state small" style="padding:16px">
+            <i class="fas fa-robot"></i>
+            <p style="margin-top:6px;font-size:0.85rem">Crea tu primer Sub-Bot</p>
+            <a href="/subbots/create" class="btn btn-primary btn-sm" style="margin-top:8px">Crear</a>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 22px;
+}
+@media (max-width:768px) { .profile-stats { grid-template-columns: repeat(2, 1fr); } }
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+}
+.stat-card-icon { font-size: 1.4rem; width: 40px; text-align: center; }
+.stat-card-info { display: flex; flex-direction: column; }
+.stat-card-value { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.stat-card-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; margin-top: 1px; }
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+@media (max-width:768px) { .profile-grid { grid-template-columns: 1fr; } }
+
+.card-avatar { grid-column: 1 / -1; max-width: 400px; margin: 0 auto; width: 100%; }
+
+.profile-avatar { 
+  width: 96px; height: 96px; border-radius: 50%; overflow: hidden; margin: 0 auto; 
+  border: 3px solid var(--primary); position: relative; cursor: pointer;
+  transition: transform 0.2s;
+}
+.profile-avatar:hover { transform: scale(1.05); }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-badge {
+  position: absolute; bottom: 0; right: 0;
+  background: var(--primary); color: white;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.7rem; border: 2px solid var(--bg-card);
+  opacity: 0; transition: opacity 0.2s;
+}
+.profile-avatar:hover .avatar-badge { opacity: 1; }
+
+/* Linked Accounts */
+.linked-accounts { display: flex; flex-direction: column; gap: 8px; }
+.linked-account {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 10px;
+  background: var(--bg-input); border: 1px solid var(--border-color);
+}
+.linked-icon { font-size: 1.3rem; width: 36px; text-align: center; }
+.linked-icon .fa-google { color: #4285f4; }
+.linked-icon .fa-github { color: #6e5494; }
+.linked-icon .fa-phone { color: var(--text-muted); }
+.linked-info { flex: 1; }
+.linked-info strong { display: block; font-size: 0.85rem; }
+.linked-info span { font-size: 0.75rem; color: var(--text-muted); }
+.linked-check { color: var(--success); font-size: 1.1rem; }
+.linked-account.unlinked { opacity: 0.6; }
+
+.mini-subbots-list { display: flex; flex-direction: column; gap: 6px; }
+.mini-subbot-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px;
+  background: var(--bg-input); text-decoration: none; color: inherit;
+  transition: background 0.15s;
+}
+.mini-subbot-item:hover { background: var(--bg-card-hover); }
+.mini-subbot-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--bg-card); font-size: 0.9rem; overflow: hidden; }
+.mini-subbot-icon img { width: 100%; height: 100%; object-fit: cover; }
+.mini-subbot-info { flex: 1; min-width: 0; }
+.mini-subbot-name { display: block; font-size: 0.85rem; font-weight: 500; }
+.mini-subbot-status { display: block; font-size: 0.7rem; }
+.mini-subbot-status.linked { color: var(--success); }
+.mini-subbot-status.unlinked { color: var(--text-muted); }
+.btn-icon { color: var(--text-muted); font-size: 0.75rem; }
+
+.profile-form .form-group { margin-bottom: 10px; }
+.profile-form label { display: block; font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 4px; }
+.profile-form input {
+  width: 100%; padding: 8px 10px;
+  background: var(--bg-input); border: 1px solid var(--border-color);
+  border-radius: 6px; color: var(--text-primary); font-size: 0.82rem; outline: none;
+}
+.profile-form input:focus { border-color: var(--primary); }
+
+.phone-input-wrapper { display: flex; align-items: center; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; }
+.phone-input-wrapper:focus-within { border-color: var(--primary); }
+.phone-prefix { padding: 8px 5px 8px 10px; color: var(--text-muted); font-weight: 600; background: var(--bg-card); border-right: 1px solid var(--border-color); font-size: 0.82rem; }
+.phone-input { flex: 1; padding: 8px 10px; background: transparent; border: none; color: var(--text-primary); outline: none; font-family: var(--font-mono); font-size: 0.82rem; }
+
+.info-list { display: flex; flex-direction: column; gap: 6px; }
+.info-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--bg-input); border-radius: 6px; }
+.info-label { font-size: 0.78rem; color: var(--text-muted); }
+.info-value { font-size: 0.82rem; font-weight: 500; }
+.info-value.mono { font-family: var(--font-mono); font-size: 0.8rem; color: var(--primary); }
+
+.alert { padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.alert-error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: var(--error); }
+.alert-success { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); color: var(--success); }
+.alert-info { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.2); color: #60a5fa; }
+
+.card-header { padding: 14px 18px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; }
+.card-header h2 { font-size: 0.87rem; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.card-body { padding: 18px; }
+.linked-account { transition: opacity 0.3s, transform 0.2s; }
+.linked-account.unlinked { opacity: 0.65; }
+.linked-account.unlinked:hover { opacity: 1; transform: translateX(2px); }
+
+.phone-input-wrapper {
+  display: flex; align-items: center;
+  background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden;
+}
+.phone-input-wrapper:focus-within { border-color: var(--primary); }
+.phone-prefix {
+  padding: 8px 5px 8px 10px; color: var(--text-muted); font-weight: 600;
+  background: var(--bg-card); border-right: 1px solid var(--border-color); font-size: 0.82rem;
+}
+.phone-input {
+  flex: 1; padding: 8px 10px; background: transparent; border: none;
+  color: var(--text-primary); outline: none; font-family: var(--font-mono); font-size: 0.82rem;
+}
+
+.input-sm {
+  padding: 8px 12px; background: var(--bg-input); border: 1px solid var(--border-color);
+  border-radius: 6px; color: var(--text-primary); font-size: 0.85rem; outline: none;
+}
+.input-sm:focus { border-color: var(--primary); }
+</style>
+
+<script>
+// ─── Email Verification ───
+let verificationEmail = '';
+
+function sendEmailVerificationCode() {
+  const input = document.getElementById('verify-email-input');
+  const email = input.value.trim();
+  const btn = document.getElementById('sendEmailCodeBtn');
+  
+  if (!email || !email.includes('@') || !email.includes('.')) {
+    showToast('⚠️ Ingresa un email válido', 'error');
+    return;
+  }
+  
+  verificationEmail = email;
+  const original = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+  btn.disabled = true;
+  
+  fetch('/profile/email/send-code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      document.getElementById('verify-email-code-section').style.display = 'block';
+      document.getElementById('verify-email-code-input').focus();
+      showToast(res.message, 'success');
+    } else {
+      showToast('❌ ' + (res.error || 'Error'), 'error');
+    }
+  })
+  .catch(() => showToast('❌ Error de conexión', 'error'))
+  .finally(() => {
+    btn.innerHTML = original;
+    btn.disabled = false;
+  });
+}
+
+function verifyEmailCode() {
+  const codeInput = document.getElementById('verify-email-code-input');
+  const code = codeInput.value.trim();
+  const statusEl = document.getElementById('verify-email-status');
+  
+  if (!code || code.length < 4) {
+    showToast('⚠️ Ingresa el código de verificación', 'error');
+    return;
+  }
+  
+  codeInput.disabled = true;
+  statusEl.textContent = 'Verificando...';
+  
+  fetch('/profile/email/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: verificationEmail, code }),
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      showToast(res.message, 'success');
+      document.getElementById('verify-email-code-section').style.display = 'none';
+      document.getElementById('email-status').textContent = verificationEmail;
+      statusEl.textContent = '✅ Verificado';
+      statusEl.style.color = 'var(--success)';
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      statusEl.textContent = '❌ ' + (res.error || 'Error');
+      statusEl.style.color = 'var(--error)';
+      codeInput.disabled = false;
+      codeInput.focus();
+    }
+  })
+  .catch(() => {
+    statusEl.textContent = '❌ Error de conexión';
+    statusEl.style.color = 'var(--error)';
+    codeInput.disabled = false;
+  });
+}
+
+// ─── Phone Verification ───
+let verificationPhone = '';
+
+function sendVerificationCode() {
+  const input = document.getElementById('verify-phone-input');
+  const phone = input.value.trim().replace(/\D/g, '');
+  const btn = document.getElementById('sendCodeBtn');
+  
+  if (!phone || phone.length < 8) {
+    showToast('⚠️ Ingresa un número válido con código de país', 'error');
+    return;
+  }
+  
+  verificationPhone = phone;
+  const original = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+  btn.disabled = true;
+  
+  fetch('/profile/phone/send-code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone }),
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      document.getElementById('verify-code-section').style.display = 'block';
+      document.getElementById('verify-code-input').focus();
+      showToast(res.message, 'success');
+    } else {
+      showToast('❌ ' + (res.error || 'Error'), 'error');
+    }
+  })
+  .catch(() => showToast('❌ Error de conexión', 'error'))
+  .finally(() => {
+    btn.innerHTML = original;
+    btn.disabled = false;
+  });
+}
+
+function verifyPhoneCode() {
+  const codeInput = document.getElementById('verify-code-input');
+  const code = codeInput.value.trim();
+  const statusEl = document.getElementById('verify-status');
+  
+  if (!code || code.length < 4) {
+    showToast('⚠️ Ingresa el código de verificación', 'error');
+    return;
+  }
+  
+  const original = codeInput.value;
+  codeInput.disabled = true;
+  statusEl.textContent = 'Verificando...';
+  
+  fetch('/profile/phone/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone: verificationPhone, code }),
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      showToast(res.message, 'success');
+      document.getElementById('verify-code-section').style.display = 'none';
+      document.getElementById('phone-status').textContent = '+' + verificationPhone;
+      statusEl.textContent = '✅ Verificado';
+      statusEl.style.color = 'var(--success)';
+      // Reload after short delay to update badges
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      statusEl.textContent = '❌ ' + (res.error || 'Error');
+      statusEl.style.color = 'var(--error)';
+      codeInput.disabled = false;
+      codeInput.focus();
+    }
+  })
+  .catch(() => {
+    statusEl.textContent = '❌ Error de conexión';
+    statusEl.style.color = 'var(--error)';
+    codeInput.disabled = false;
+  });
+}
+
+// ─── Toast ───
+function showToast(text, type) {
+  let container = document.getElementById('status-toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'status-toast-container';
+    container.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999';
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement('div');
+  toast.style.cssText = 'background:var(--bg-elevated);color:var(--text-primary);padding:10px 16px;border-radius:8px;margin-top:8px;font-size:0.85rem;box-shadow:0 4px 20px rgba(0,0,0,0.4);border:1px solid var(--border-color);transition:opacity 0.3s';
+  if (type === 'success') toast.style.borderColor = '#22c55e';
+  if (type === 'error') toast.style.borderColor = '#ef4444';
+  toast.textContent = text;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
+}
+</script>
+
+<%- include('../partials/footer') %>
