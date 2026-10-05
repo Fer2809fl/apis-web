@@ -4,7 +4,7 @@ import multer from "multer";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getSubBotsByUser,getUserById,getUserByUsername,getUserStats,updateUser } from "../db/database.js";
+import { deleteVerificationCode,getSubBotsByUser,getUserById,getUserByUsername,getUserStats,getVerificationCode,setVerificationCode,updateUser } from "../db/database.js";
 import { isAuthenticated } from "../middleware/auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -73,7 +73,11 @@ router.get("/", isAuthenticated, async (req: any, res: any) => {
   delete req.session.success;
 });
 
-const verificationCodes = new Map<string, { code: string; expires: number; type: 'phone' | 'email' }>();
+const verificationCodes = {
+  set: (k: string, v: { code: string; expires: number; type: "phone" | "email" }) => setVerificationCode(k, v.code, v.expires, v.type),
+  get: (k: string) => getVerificationCode(k),
+  delete: (k: string) => deleteVerificationCode(k),
+};
 
 router.post("/phone/send-code", isAuthenticated, async (req: any, res: any) => {
   try {
@@ -85,7 +89,7 @@ router.post("/phone/send-code", isAuthenticated, async (req: any, res: any) => {
     }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    verificationCodes.set(`phone:${cleanedPhone}`, { code, expires: Date.now() + 5 * 60 * 1000, type: 'phone' });
+    await verificationCodes.set(`phone:${cleanedPhone}`, { code, expires: Date.now() + 5 * 60 * 1000, type: 'phone' });
 
     let sent = false;
     try {
@@ -124,13 +128,13 @@ router.post("/phone/verify", isAuthenticated, async (req: any, res: any) => {
       return res.json({ success: false, error: "Datos incompletos." });
     }
 
-    const stored = verificationCodes.get(`phone:${cleanedPhone}`);
+    const stored = await verificationCodes.get(`phone:${cleanedPhone}`);
     if (!stored) {
       return res.json({ success: false, error: "No hay código pendiente. Solicita uno nuevo." });
     }
 
     if (Date.now() > stored.expires) {
-      verificationCodes.delete(`phone:${cleanedPhone}`);
+      await verificationCodes.delete(`phone:${cleanedPhone}`);
       return res.json({ success: false, error: "Código expirado. Solicita uno nuevo." });
     }
 
@@ -138,7 +142,7 @@ router.post("/phone/verify", isAuthenticated, async (req: any, res: any) => {
       return res.json({ success: false, error: "Código incorrecto." });
     }
 
-    verificationCodes.delete(`phone:${cleanedPhone}`);
+    await verificationCodes.delete(`phone:${cleanedPhone}`);
     await updateUser((req.user as any).id, { phone: cleanedPhone, is_verified: 1 });
     
     res.json({ success: true, message: "✅ Número verificado exitosamente." });
@@ -248,7 +252,7 @@ router.post("/email/send-code", isAuthenticated, async (req: any, res: any) => {
     }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    verificationCodes.set(`email:${email}`, { code, expires: Date.now() + 5 * 60 * 1000, type: 'email' });
+    await verificationCodes.set(`email:${email}`, { code, expires: Date.now() + 5 * 60 * 1000, type: 'email' });
     console.log(`[Profile] Email verification code generated for ${email}: ${code}`);
 
     let sent = false;
@@ -345,13 +349,13 @@ router.post("/email/verify", isAuthenticated, async (req: any, res: any) => {
       return res.json({ success: false, error: "Datos incompletos." });
     }
 
-    const stored = verificationCodes.get(`email:${email}`);
+    const stored = await verificationCodes.get(`email:${email}`);
     if (!stored) {
       return res.json({ success: false, error: "No hay código pendiente. Solicita uno nuevo." });
     }
 
     if (Date.now() > stored.expires) {
-      verificationCodes.delete(`email:${email}`);
+      await verificationCodes.delete(`email:${email}`);
       return res.json({ success: false, error: "Código expirado. Solicita uno nuevo." });
     }
 
@@ -359,7 +363,7 @@ router.post("/email/verify", isAuthenticated, async (req: any, res: any) => {
       return res.json({ success: false, error: "Código incorrecto." });
     }
 
-    verificationCodes.delete(`email:${email}`);
+    await verificationCodes.delete(`email:${email}`);
     await updateUser((req.user as any).id, { email, is_verified: 1 });
 
     res.json({ success: true, message: "✅ Email verificado exitosamente." });
