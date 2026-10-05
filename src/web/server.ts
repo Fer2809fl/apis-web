@@ -116,8 +116,7 @@ app.use(fileUpload({
   limits: { fileSize: 300 * 1024 * 1024 },
   abortOnLimit: true,
 }));
-const publicDir = path.join(process.cwd(), "src", "web", "public");
-app.use(express.static(publicDir, { maxAge: "1h" }));
+app.use(express.static(path.join(__dirname, "public")));
 // Archivos subidos que ya no están en el disco (deploy nuevo): se sirven desde PostgreSQL
 app.use("/uploads", uploadsFallback);
 
