@@ -12,7 +12,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import passport from "passport";
 import { config } from "../config.js";
+import { dbStatus,initDatabase } from "./db/database.js";
 import { SqlJsSessionStore,purgeExpiredSessions } from "./db/sessionStore.js";
+import { initUploadsStore,uploadsFallback } from "./db/uploadsStore.js";
 import { setUser } from "./middleware/auth.js";
 import adminRoutes from "./routes/admin.js";
 import apiRoutes from "./routes/apiRoutes.js";
@@ -45,7 +47,13 @@ app.use((req: any, res: any, next: any) => {
   }
   next();
 });
-app.get("/health", (_req: any, res: any) => res.json({ ok: true }));
+app.get("/health", (_req: any, res: any) => res.json({
+  ok: true,
+  db: dbStatus.mode,
+  dbReady: dbStatus.ready,
+  lastSave: dbStatus.lastSaveAt ? new Date(dbStatus.lastSaveAt).toISOString() : null,
+  dbError: dbStatus.lastError || undefined,
+}));
 
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 
@@ -109,6 +117,8 @@ app.use(fileUpload({
   abortOnLimit: true,
 }));
 app.use(express.static(path.join(__dirname, "public")));
+// Archivos subidos que ya no están en el disco (deploy nuevo): se sirven desde PostgreSQL
+app.use("/uploads", uploadsFallback);
 
 import("./db/database.js").then(({ purgeOldStories }) => {
   setInterval(() => purgeOldStories().catch(() => {}), 6 * 60 * 60 * 1000).unref();
@@ -160,6 +170,11 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 export function startWebServer(): void {
   try {
     const httpServer = createServer(app);
+    // Abre la base YA (restaura desde PostgreSQL) para ver cualquier error de conexión en el log al arrancar
+    initDatabase().then(() => initUploadsStore()).catch(() => {
+      console.error("❌ [Web] La base de datos no está disponible. Revisa DATABASE_URL; se reintentará en cada petición.");
+      initUploadsStore();
+    });
     initSocketIO(httpServer);
     httpServer.listen(PORT, "0.0.0.0", () => {
       console.log(`✅ [Web] Escuchando en ${PORT} — ${config.webUrl}`);
