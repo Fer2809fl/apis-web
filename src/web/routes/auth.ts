@@ -197,7 +197,7 @@ passport.use("local", new LocalStrategy({
   passwordField: "password",
 }, async (email, password, done) => {
   try {
-    const user = await getUserByEmail(email);
+    const user = await getUserByEmail(String(email || "").trim());
     if (!user) {
       return done(null, false, { message: "Email o contraseña incorrectos." });
     }
@@ -308,7 +308,13 @@ router.post("/register", authBruteForceLimiter, async (req: Request, res: Respon
       return res.redirect("/auth/register");
     }
 
-    const existingEmail = await getUserByEmail(email);
+    const emailNorm = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
+      req.session.error = "El email no es válido.";
+      return res.redirect("/auth/register");
+    }
+
+    const existingEmail = await getUserByEmail(emailNorm);
     if (existingEmail) {
       req.session.error = "Este email ya está registrado.";
       return res.redirect("/auth/register");
@@ -322,12 +328,21 @@ router.post("/register", authBruteForceLimiter, async (req: Request, res: Respon
 
     const id = shortId("u");
     const hashedPassword = await bcrypt.hash(password, 12);
-    await createUser({
+    const cleanUsername = String(username).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+    if (cleanUsername !== String(username).trim() && await getUserByUsername(cleanUsername)) {
+      req.session.error = "Este nombre de usuario ya está en uso.";
+      return res.redirect("/auth/register");
+    }
+    const created = await createUser({
       id,
-      username: username.replace(/[^a-zA-Z0-9_-]/g, "_"),
-      email,
+      username: cleanUsername,
+      email: emailNorm,
       password: hashedPassword,
     });
+    if (!created) {
+      req.session.error = "No se pudo crear la cuenta (usuario o email ya existen). Prueba con otros datos.";
+      return res.redirect("/auth/register");
+    }
 
     req.session.success = "Cuenta creada exitosamente. Ahora inicia sesión.";
     res.redirect("/auth/login");
