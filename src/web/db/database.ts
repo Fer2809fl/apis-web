@@ -5,31 +5,91 @@ import initSqlJs,{ Database as SqlJsDatabase } from "sql.js";
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), "database");
 const DB_PATH = path.join(DATA_DIR, "web.db");
 const PG_URL = (process.env.DATABASE_URL || "").trim();
+const IS_PROD = process.env.NODE_ENV === "production" || !!process.env.RENDER;
 
-/* ── Persistencia en PostgreSQL (snapshot completo de la DB) ──────────────────
-   La web sigue usando SQLite en memoria (sql.js) con TODAS sus consultas
-   actuales. Si defines DATABASE_URL, cada cambio se guarda además como
-   snapshot en Postgres y al arrancar se restaura desde ahí: los datos
-   sobreviven a reinicios/deploys en Render sin tocar el resto del código. */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const SQLITE_MAGIC = "SQLite format 3\u0000";
+const isSqliteFile = (b: Buffer | null | undefined): b is Buffer =>
+  !!b && b.length > 100 && b.subarray(0, 16).toString("latin1") === SQLITE_MAGIC;
+
+/* ── Persistencia PERMANENTE en PostgreSQL ────────────────────────────────────
+   La web trabaja con SQLite en memoria (sql.js) y toda la base se guarda como
+   copia completa en PostgreSQL (tabla asta_snapshot). Garantías:
+     · Las escrituras se vuelcan a Postgres en ~1,5 s (antes: 10 s).
+     · Las operaciones críticas (registro, sub-bots, API keys, contraseñas…)
+       esperan a que Postgres confirme antes de responder.
+     · Si Postgres no responde al arrancar, la web NO arranca con una base
+       vacía (antes lo hacía y luego sobrescribía tus datos con esa base vacía).
+     · Copias de seguridad automáticas (asta_snapshot_history, 1 por hora, 12 últimas).
+     · Al apagar (SIGTERM/SIGINT) se guarda todo antes de salir.
+   ──────────────────────────────────────────────────────────────────────────── */
+const PG_LOOKS_PLACEHOLDER = /\/\/usuario:|@host(:|\/|$)|TU_?CADENA|tu_?contrase/i.test(PG_URL);
+
 let pgPool: any = null;
-async function getPg(): Promise<any> {
+let pgPoolPromise: Promise<any> | null = null;
+
+/** Pool de Postgres (con tablas creadas). null si no hay DATABASE_URL. */
+export async function getPgPool(): Promise<any> {
   if (!PG_URL) return null;
   if (pgPool) return pgPool;
-  const pgMod: any = await import("pg");
-  const Pool = (pgMod.default || pgMod).Pool;
-  const needsSsl = !/localhost|127\.0\.0\.1/.test(PG_URL) && process.env.DATABASE_SSL !== "false";
-  pgPool = new Pool({ connectionString: PG_URL, ssl: needsSsl ? { rejectUnauthorized: false } : undefined, max: 3 });
-  await pgPool.query("CREATE TABLE IF NOT EXISTS asta_snapshot (id TEXT PRIMARY KEY, data BYTEA NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())");
-  return pgPool;
+  if (!pgPoolPromise) {
+    pgPoolPromise = (async () => {
+      const pgMod: any = await import("pg");
+      const Pool = (pgMod.default || pgMod).Pool;
+      const needsSsl = !/localhost|127\.0\.0\.1/.test(PG_URL) && process.env.DATABASE_SSL !== "false";
+      const pool = new Pool({
+        connectionString: PG_URL,
+        ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+        max: 4,
+        connectionTimeoutMillis: 15_000,
+        idleTimeoutMillis: 30_000,
+        keepAlive: true,
+      });
+      // Sin este handler, una conexión inactiva cortada por el proveedor tumbaba todo el proceso.
+      pool.on("error", (e: any) => console.error("[Web DB] Error en conexión inactiva de Postgres:", e?.message || e));
+      try {
+        await pool.query("CREATE TABLE IF NOT EXISTS asta_snapshot (id TEXT PRIMARY KEY, data BYTEA NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())");
+        await pool.query("CREATE TABLE IF NOT EXISTS asta_snapshot_history (id SERIAL PRIMARY KEY, data BYTEA NOT NULL, created_at TIMESTAMPTZ DEFAULT now())");
+        await pool.query("CREATE TABLE IF NOT EXISTS asta_uploads (path TEXT PRIMARY KEY, mime TEXT, size INTEGER, data BYTEA NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())");
+      } catch (e) { try { await pool.end(); } catch {} throw e; }
+      pgPool = pool;
+      return pool;
+    })().catch((e) => { pgPoolPromise = null; throw e; });
+  }
+  return pgPoolPromise;
 }
+
 async function loadPgSnapshot(): Promise<Buffer | null> {
   const pool = await getPg();
   if (!pool) return null;
   const r = await pool.query("SELECT data FROM asta_snapshot WHERE id = 'web'");
-  return r.rows[0]?.data ? Buffer.from(r.rows[0].data) : null;
+  const buf = r.rows[0]?.data ? Buffer.from(r.rows[0].data) : null;
+  if (buf && !isSqliteFile(buf)) {
+    console.error("[Web DB] ⚠️ El snapshot principal está dañado. Probando copias de seguridad…");
+    const h = await pool.query("SELECT data FROM asta_snapshot_history ORDER BY id DESC LIMIT 12");
+    for (const row of h.rows) { const b = Buffer.from(row.data); if (isSqliteFile(b)) { console.warn("[Web DB] Restaurada desde copia de seguridad."); return b; } }
+    throw new Error("Snapshot dañado y sin copias válidas");
+  }
+  return buf;
 }
-let pgPushing = false;
-let pgAgain = false;
+const getPg = getPgPool;
+
+async function loadPgSnapshotWithRetry(): Promise<Buffer | null> {
+  if (PG_LOOKS_PLACEHOLDER) {
+    throw new Error("DATABASE_URL todavía tiene el valor de ejemplo (usuario@host/db). Pon tu cadena real de Neon/Supabase/Render Postgres.");
+  }
+  let last: any;
+  for (let i = 1; i <= 6; i++) {
+    try { return await loadPgSnapshot(); }
+    catch (e: any) {
+      last = e;
+      console.error(`[Web DB] No se pudo leer PostgreSQL (intento ${i}/6): ${e?.message || e}`);
+      if (i < 6) await sleep(i * 2000);
+    }
+  }
+  throw new Error(`No se pudo conectar a PostgreSQL: ${last?.message || last}. Revisa DATABASE_URL (y DATABASE_SSL=false si tu Postgres no usa SSL).`);
+}
+
 async function pushPgSnapshot(buf: Buffer): Promise<void> {
   const pool = await getPg();
   if (!pool) return;
@@ -39,30 +99,62 @@ async function pushPgSnapshot(buf: Buffer): Promise<void> {
   );
 }
 
+let lastBackupAt = 0;
+async function backupIfDue(buf: Buffer): Promise<void> {
+  if (!PG_URL || Date.now() - lastBackupAt < 60 * 60 * 1000) return;
+  try {
+    const pool = await getPg();
+    await pool.query("INSERT INTO asta_snapshot_history (data) VALUES ($1)", [buf]);
+    await pool.query("DELETE FROM asta_snapshot_history WHERE id NOT IN (SELECT id FROM asta_snapshot_history ORDER BY id DESC LIMIT 12)");
+    lastBackupAt = Date.now();
+  } catch (e: any) { console.error("[Web DB] No se pudo crear la copia de seguridad:", e?.message || e); }
+}
+
 let db: SqlJsDatabase | null = null;
+let dbInit: Promise<SqlJsDatabase> | null = null;
+/** Estado de la persistencia (lo muestra /health). */
+export const dbStatus = { mode: PG_URL ? "postgres" : "local-only", ready: false, lastSaveAt: 0, lastError: "" };
 
-async function getDb(): Promise<SqlJsDatabase> {
-  if (db) return db;
+/** Una sola inicialización aunque lleguen 20 peticiones a la vez (antes cada una creaba su propia base y se perdían escrituras). */
+function getDb(): Promise<SqlJsDatabase> {
+  if (db) return Promise.resolve(db);
+  if (!dbInit) {
+    dbInit = openDb().catch((e) => { dbInit = null; dbStatus.lastError = String(e?.message || e); console.error("❌ [Web DB]", e?.message || e); throw e; });
+  }
+  return dbInit;
+}
+export const initDatabase = getDb;
 
+async function openDb(): Promise<SqlJsDatabase> {
   const SQL = await initSqlJs();
-  const dir = DATA_DIR;
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
   let initial: Buffer | null = null;
   if (PG_URL) {
-    try { initial = await loadPgSnapshot(); console.log(initial ? "🗄️  [Web DB] Restaurada desde PostgreSQL" : "🗄️  [Web DB] PostgreSQL vacío: base nueva"); }
-    catch (e) { console.error("[Web DB] No se pudo leer PostgreSQL:", e); }
+    initial = await loadPgSnapshotWithRetry(); // si falla lanza error: NUNCA seguimos con una base vacía
+    console.log(initial ? `🗄️  [Web DB] Restaurada desde PostgreSQL (${(initial.length / 1024).toFixed(0)} KB)` : "🗄️  [Web DB] PostgreSQL sin datos todavía: se creará la base nueva");
+    if (initial) { lastBackupAt = 0; await backupIfDue(initial); }
+  } else {
+    console.warn(`⚠️  [Web DB] DATABASE_URL no está definida: los datos se guardan SOLO en disco local (${DB_PATH}) y ${IS_PROD ? "SE PERDERÁN en cada reinicio/deploy de Render" : "esto vale para desarrollo"}.`);
   }
-  if (!initial && fs.existsSync(DB_PATH)) initial = fs.readFileSync(DB_PATH);
-  db = initial ? new SQL.Database(initial) : new SQL.Database();
+  if (!initial && fs.existsSync(DB_PATH)) {
+    const local = fs.readFileSync(DB_PATH);
+    if (isSqliteFile(local)) { initial = local; console.log("🗄️  [Web DB] Cargada desde archivo local" + (PG_URL ? " (se migrará a PostgreSQL)" : "")); }
+  }
+  const d = new SQL.Database(initial || undefined);
+  db = d;
+  applyPragmas(d);
+  initSchema(d);
+  dbStatus.ready = true;
+  if (PG_URL) { dbDirty = true; void flushNow(); } // deja la copia de Postgres al día (migración / esquema nuevo)
+  return d;
+}
 
-  const d = db as SqlJsDatabase;
+function applyPragmas(d: SqlJsDatabase): void {
   d.run("PRAGMA journal_mode=WAL");
   d.run("PRAGMA synchronous=NORMAL");
   d.run("PRAGMA foreign_keys=ON");
   d.run("PRAGMA cache_size=-8000");
-  initSchema(d);
-  return d;
 }
 
 function rowToObj(cols: string[], vals: any[]): any {
@@ -388,6 +480,15 @@ function initSchema(database: SqlJsDatabase): void {
     )
   `);
 
+  database.run(`
+    CREATE TABLE IF NOT EXISTS verification_codes (
+      k TEXT PRIMARY KEY,
+      code TEXT NOT NULL,
+      type TEXT,
+      expires INTEGER NOT NULL
+    )
+  `);
+
   const migrations = [
     "ALTER TABLE users ADD COLUMN is_vip INTEGER DEFAULT 0",
     "ALTER TABLE users ADD COLUMN vip_until DATETIME",
@@ -409,88 +510,115 @@ function initSchema(database: SqlJsDatabase): void {
 }
 
 // ---------------------------------------------------------------------------
-// Persistencia diferida (dirty-flag):
-// Antes CADA escritura exportaba la base completa (db.export()) y la escribía a
-// disco de forma síncrona. Con decenas de bots esto generaba cientos de
-// serializaciones completas por segundo (CPU + picos de RAM por GC).
-// Ahora las escrituras marcan la DB como "sucia" y un único timer vuelca todo
-// al disco cada DB_FLUSH_INTERVAL_MS. save() se mantiene como API pública
-// (alias de markDirty) para no romper a los que ya la importan.
+// Guardado: las escrituras marcan la base como "sucia" y se vuelcan a disco y a
+// PostgreSQL en ~1,5 s (un solo vuelco a la vez, siempre con el estado más nuevo).
+// Las rutas críticas usan `await saveNow()` y esperan a que Postgres confirme.
 // ---------------------------------------------------------------------------
-const DB_FLUSH_INTERVAL_MS = 10_000;
+const DB_FLUSH_DELAY_MS = 1_500;
+const DB_RETRY_DELAY_MS = 5_000;
 let dbDirty = false;
 let dbFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushPromise: Promise<boolean> | null = null;
+let flushAgain = false;
 
-function flushDatabaseSync(): void {
-  if (!db) return;
-  dbFlushTimer = null;
-  if (!dbDirty) return;
-  dbDirty = false;
+/** sql.js cierra y reabre la base en export(): los PRAGMA vuelven a su valor por defecto
+ *  (foreign_keys=OFF → se rompían los ON DELETE CASCADE tras el primer guardado). */
+function exportBuffer(): Buffer {
+  const d = db as SqlJsDatabase;
+  const data = d.export();
+  try { d.run("PRAGMA foreign_keys=ON"); } catch {}
+  return Buffer.from(data);
+}
+
+function writeLocalCopy(buffer: Buffer): void {
   try {
-    const d = db as SqlJsDatabase;
-    const data = d.export();
-    const buffer = Buffer.from(data);
-    try {
-      const tmp = `${DB_PATH}.tmp`;
-      fs.writeFileSync(tmp, buffer);
-      fs.renameSync(tmp, DB_PATH);
-    } catch (err) {
-      if (!PG_URL) console.error("[Web DB] Error saving:", err);
-    }
-    if (PG_URL) void pushSnapshotSafe(buffer);
+    const tmp = `${DB_PATH}.tmp`;
+    fs.writeFileSync(tmp, buffer);
+    fs.renameSync(tmp, DB_PATH);
   } catch (err) {
-    console.error("[Web DB] Error saving:", err);
+    if (!PG_URL) console.error("[Web DB] Error guardando en disco:", err);
   }
 }
 
-async function pushSnapshotSafe(buffer: Buffer): Promise<void> {
-  if (pgPushing) { pgAgain = true; return; }
-  pgPushing = true;
-  try { await pushPgSnapshot(buffer); }
-  catch (e) { console.error("[Web DB] Error guardando en PostgreSQL:", e); pgAgain = true; }
-  finally {
-    pgPushing = false;
-    if (pgAgain) { pgAgain = false; dbDirty = true; markDatabaseDirty(); }
-  }
+function scheduleFlush(delay: number): void {
+  if (dbFlushTimer) return;
+  dbFlushTimer = setTimeout(() => { dbFlushTimer = null; void flushNow(); }, delay);
+  dbFlushTimer.unref?.();
 }
 
-/** Espera a que el último snapshot esté en Postgres (apagado limpio). */
+/** Vuelca la base a disco + PostgreSQL. Resuelve true si quedó guardado. */
+function flushNow(): Promise<boolean> {
+  if (flushPromise) { flushAgain = true; return flushPromise.then(() => flushNow()); }
+  flushPromise = (async () => {
+    let ok = true;
+    do {
+      flushAgain = false;
+      if (!db || !dbDirty) break;
+      dbDirty = false;
+      let buffer: Buffer;
+      try { buffer = exportBuffer(); } catch (err) { dbDirty = true; console.error("[Web DB] Error exportando la base:", err); ok = false; break; }
+      writeLocalCopy(buffer);
+      if (PG_URL) {
+        try {
+          await pushPgSnapshot(buffer);
+          dbStatus.lastSaveAt = Date.now();
+          dbStatus.lastError = "";
+          void backupIfDue(buffer);
+        } catch (e: any) {
+          dbDirty = true; // se reintenta, no se descarta
+          ok = false;
+          dbStatus.lastError = String(e?.message || e);
+          console.error("[Web DB] ❌ Error guardando en PostgreSQL (reintentando en 5 s):", e?.message || e);
+          break;
+        }
+      } else {
+        dbStatus.lastSaveAt = Date.now();
+      }
+    } while (flushAgain);
+    if (dbDirty) scheduleFlush(DB_RETRY_DELAY_MS);
+    return ok && !dbDirty;
+  })().finally(() => { flushPromise = null; });
+  return flushPromise;
+}
+
+/** Espera a que lo último esté en PostgreSQL (apagado limpio). */
 export async function flushDatabaseAsync(): Promise<void> {
   if (!db) return;
-  try {
-    const buffer = Buffer.from((db as SqlJsDatabase).export());
-    try { fs.writeFileSync(DB_PATH, buffer); } catch {}
-    if (PG_URL) await pushPgSnapshot(buffer);
-    dbDirty = false;
-  } catch (e) { console.error("[Web DB] Error en flush final:", e); }
+  dbDirty = true;
+  for (let i = 0; i < 3; i++) { if (await flushNow()) return; await sleep(500); }
 }
 
 export function markDatabaseDirty(): void {
   if (!db) return;
   dbDirty = true;
-  if (!dbFlushTimer) {
-    dbFlushTimer = setTimeout(flushDatabaseSync, DB_FLUSH_INTERVAL_MS);
-    dbFlushTimer.unref?.();
-  }
+  scheduleFlush(DB_FLUSH_DELAY_MS);
 }
 
-/** Persiste inmediatamente (apagado, backups, rutas críticas). */
-export function saveNow(): void {
-  if (!db) return;
+/** Guarda YA y espera confirmación de PostgreSQL (registro, sub-bots, API keys, contraseñas…). */
+export async function saveNow(): Promise<boolean> {
+  if (!db) return false;
   dbDirty = true;
-  flushDatabaseSync();
+  if (dbFlushTimer) { clearTimeout(dbFlushTimer); dbFlushTimer = null; }
+  return flushNow();
 }
 
-/** Alias compatible: marca dirty y programa el vuelco diferido. */
+/** Alias compatible: marca sucio y programa el guardado. */
 export function save(): void {
   markDatabaseDirty();
 }
+
+/** Tareas extra a ejecutar al apagar (p. ej. subir los archivos de uploads). */
+export const shutdownHooks: Array<() => Promise<void>> = [];
 
 let shuttingDown = false;
 const onShutdown = async () => {
   if (shuttingDown) return;
   shuttingDown = true;
+  const force = setTimeout(() => process.exit(0), 20_000); // Render da 30 s
+  force.unref?.();
+  try { for (const h of shutdownHooks) { try { await h(); } catch {} } } catch {}
   await flushDatabaseAsync();
+  try { await pgPool?.end(); } catch {}
   process.exit(0);
 };
 process.on("SIGTERM", onShutdown);
@@ -514,7 +642,7 @@ export async function createUser(data: {
       [data.id, data.username, data.email || null, data.phone || null, data.password || null,
        data.google_id || null, data.github_id || null, data.avatar_url || null]
     );
-    save();
+    await saveNow();
     return true;
   } catch (err) {
     console.error("[Web DB] Error creating user:", err);
@@ -524,7 +652,7 @@ export async function createUser(data: {
 
 export async function getUserByEmail(email: string): Promise<any> {
   const database = await getDb();
-  const result = database.exec("SELECT * FROM users WHERE email = ?", [email]);
+  const result = database.exec("SELECT * FROM users WHERE lower(email) = lower(?) LIMIT 1", [String(email || "").trim()]);
   if (result.length > 0 && result[0].values.length > 0) {
     return rowToObj(result[0].columns, result[0].values[0]);
   }
@@ -573,7 +701,7 @@ export async function updateUser(id: string, data: Record<string, any>): Promise
     const setClauses = Object.keys(data).map(k => `${k} = ?`).join(", ");
     const values = Object.values(data);
     database.run(`UPDATE users SET ${setClauses} WHERE id = ?`, [...values, id]);
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -592,7 +720,7 @@ export async function createSubBot(data: {
       `INSERT INTO subbots (id, user_id, name, prefix) VALUES (?, ?, ?, ?)`,
       [data.id, data.user_id, data.name || "Mi Sub-Bot", data.prefix || "."]
     );
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -636,7 +764,7 @@ export async function deleteSubBot(id: string): Promise<boolean> {
     database.run("DELETE FROM custom_commands WHERE subbot_id = ?", [id]);
     database.run("DELETE FROM command_installations WHERE subbot_id = ?", [id]);
     database.run("DELETE FROM subbots WHERE id = ?", [id]);
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -671,7 +799,7 @@ export async function createCommand(data: {
        data.aliases || "", data.description || "",
        data.response_type || "text", data.response_content]
     );
-    save();
+    await saveNow();
     return true;
   } catch (err) {
     console.error("[Web DB] Error creating command:", err);
@@ -704,7 +832,7 @@ export async function updateCommand(id: string, data: Record<string, any>): Prom
     const setClauses = Object.keys(data).map(k => `${k} = ?`).join(", ");
     const values = Object.values(data);
     database.run(`UPDATE custom_commands SET ${setClauses} WHERE id = ?`, [...values, id]);
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -715,7 +843,7 @@ export async function deleteCommand(id: string): Promise<boolean> {
   const database = await getDb();
   try {
     database.run("DELETE FROM custom_commands WHERE id = ?", [id]);
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -755,7 +883,7 @@ export async function publishToMarketplace(data: {
        data.name, data.aliases || "", data.description || "",
        data.category || "general", data.response_type || "text", data.response_content]
     );
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -820,7 +948,7 @@ export async function installMarketplaceCommand(
         response_content: marketCmd.response_content,
       });
     }
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -1034,7 +1162,7 @@ export async function createPasswordResetToken(userId: string, token: string): P
       `INSERT INTO password_reset_tokens (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)`,
       [crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`, userId, token, expiresAt]
     );
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -1056,7 +1184,7 @@ export async function markResetTokenUsed(token: string): Promise<boolean> {
   const database = await getDb();
   try {
     database.run("UPDATE password_reset_tokens SET used = 1 WHERE token = ?", [token]);
-    save();
+    await saveNow();
     return true;
   } catch {
     return false;
@@ -1077,7 +1205,7 @@ export async function createSocialPost(data: {
       `INSERT INTO social_posts (id, author_id, content, image_url, is_pinned, is_official) VALUES (?, ?, ?, ?, ?, ?)`,
       [data.id, data.author_id, data.content, data.image_url || null, data.is_pinned || 0, data.is_official || 0]
     );
-    save();
+    await saveNow();
     return true;
   } catch { return false; }
 }
@@ -1128,7 +1256,7 @@ export async function deleteSocialPost(postId: string, userId: string, isAdmin: 
     database.run("DELETE FROM post_comments WHERE post_id = ?", [postId]);
     database.run("DELETE FROM post_views WHERE post_id = ?", [postId]);
     database.run("DELETE FROM social_posts WHERE id = ?", [postId]);
-    save();
+    await saveNow();
     return true;
   } catch { return false; }
 }
@@ -1256,7 +1384,7 @@ export async function sendDirectMessage(data: {
         [data.content, data.messageType || "text", receiverId, receiverId, data.conversationId]
       );
     }
-    save();
+    await saveNow();
     return { id, ...data, created_at: new Date().toISOString() };
   } catch {
     return null;
@@ -1322,7 +1450,7 @@ export async function createStory(data: {
       "INSERT INTO user_stories (id, user_id, image_url, content) VALUES (?, ?, ?, ?)",
       [data.id, data.user_id, data.image_url || null, data.content || null]
     );
-    save();
+    await saveNow();
     return true;
   } catch { return false; }
 }
@@ -1541,10 +1669,10 @@ export async function createApiKey(
   try {
     database.run(
       `INSERT INTO api_keys (id, user_id, name, key_hash, key_value, tier, daily_limit, endpoint_limits, uses_today, usage_date, regenerated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, date('now'), datetime('now'))`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, date('now'), NULL)`,
       [id, userId, name, keyValue, keyValue, tier, dailyLimit, JSON.stringify(limits)]
     );
-    save();
+    await saveNow();
     return { id, key: keyValue, tier, dailyLimit, endpointLimits: limits };
   } catch (err) {
     console.error("[DB] createApiKey error:", err);
@@ -1563,7 +1691,7 @@ export async function getOrCreateApiKey(userId: string): Promise<any> {
       const limit = API_TIER_LIMITS[effectiveTier] ?? 35;
       try {
         database.run("UPDATE api_keys SET tier = ?, daily_limit = ? WHERE id = ?", [effectiveTier, limit, row.id]);
-        save();
+        await saveNow();
         row.tier = effectiveTier;
         row.daily_limit = limit;
       } catch {  }
@@ -1601,7 +1729,7 @@ export async function regenerateApiKey(
       "UPDATE api_keys SET key_value = ?, key_hash = ?, regenerated_at = datetime('now') WHERE id = ?",
       [newKeyValue, newKeyValue, current.id]
     );
-    save();
+    await saveNow();
     return { ok: true, key: { ...current, key_value: newKeyValue, regenerated_at: new Date().toISOString() } };
   } catch (err) {
     console.error("[DB] regenerateApiKey error:", err);
@@ -1711,7 +1839,7 @@ export async function revokeApiKey(id: string, userId: string, isAdmin = false):
   if (row[0].values[0][0] !== userId && !isAdmin) return false;
   try {
     database.run("DELETE FROM api_keys WHERE id = ?", [id]);
-    save();
+    await saveNow();
     return true;
   } catch { return false; }
 }
@@ -1731,7 +1859,7 @@ export async function adminSetKeyTier(id: string, tier: "free" | "vip" | "admin"
       "UPDATE api_keys SET tier = ?, daily_limit = ?, is_beta = ? WHERE id = ?",
       [tier, limit, tier === "free" ? 0 : 1, id]
     );
-    save();
+    await saveNow();
     return true;
   } catch { return false; }
 }
@@ -1793,7 +1921,7 @@ export async function updateUserApiKey(
       "UPDATE api_keys SET name = ?, tier = ?, daily_limit = ?, endpoint_limits = ?, is_beta = ? WHERE id = ?",
       [newName, tier, dailyLimit, JSON.stringify(limits), tier === "free" ? 0 : 1, key.id]
     );
-    save();
+    await saveNow();
     return { ok: true, key: { ...key, name: newName, tier, daily_limit: dailyLimit, endpointLimits: limits } };
   } catch (err) {
     console.error("[DB] updateUserApiKey error:", err);
@@ -1918,7 +2046,7 @@ export async function setUserVip(userId: string, isVip: boolean): Promise<boolea
   const database = await getDb();
   try {
     database.run("UPDATE users SET is_vip = ? WHERE id = ?", [isVip ? 1 : 0, userId]);
-    save();
+    await saveNow();
     return true;
   } catch { return false; }
 }
@@ -2038,3 +2166,26 @@ export async function getAllRecentActivity(limit = 100): Promise<any[]> {
 }
 
 export { getDb };
+
+
+// ── Códigos de verificación (teléfono / email): ahora en la base, sobreviven a reinicios ──
+export async function setVerificationCode(key: string, code: string, expires: number, type: string): Promise<void> {
+  const database = await getDb();
+  database.run("DELETE FROM verification_codes WHERE expires < ?", [Date.now()]);
+  database.run("INSERT OR REPLACE INTO verification_codes (k, code, type, expires) VALUES (?, ?, ?, ?)", [key, code, type, expires]);
+  await saveNow();
+}
+
+export async function getVerificationCode(key: string): Promise<{ code: string; expires: number; type: string } | null> {
+  const database = await getDb();
+  const r = database.exec("SELECT code, expires, type FROM verification_codes WHERE k = ?", [key]);
+  if (!r.length || !r[0].values.length) return null;
+  const o = rowToObj(r[0].columns, r[0].values[0]);
+  return { code: String(o.code), expires: Number(o.expires), type: o.type };
+}
+
+export async function deleteVerificationCode(key: string): Promise<void> {
+  const database = await getDb();
+  database.run("DELETE FROM verification_codes WHERE k = ?", [key]);
+  save();
+}
