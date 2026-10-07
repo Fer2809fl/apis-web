@@ -5,7 +5,41 @@ import initSqlJs,{ Database as SqlJsDatabase } from "sql.js";
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), "database");
 const DB_PATH = path.join(DATA_DIR, "web.db");
 const RAW_PG_URL = (process.env.DATABASE_URL || "").trim();
-const PG_URL = /(^|\/\/)(usuario:|[^/]+@host(?::|\/|$))|TU_?CADENA|tu_?contrase/i.test(RAW_PG_URL) ? "" : RAW_PG_URL;
+
+/** Arregla errores típicos al pegar la cadena de Supabase:
+ *  · deja los corchetes de "[YOUR-PASSWORD]" → los quita
+ *  · contraseña con caracteres raros (@ # / ? : espacio…) → la codifica sola */
+export function normalizePgUrl(raw: string): string {
+  const u = (raw || "").trim().replace(/^["']|["']$/g, "");
+  const m = u.match(/^(postgres(?:ql)?):\/\/([^:/?#@]+):(.*)@([^@/?#]+)(\/[^?#]*)?(\?.*)?$/s);
+  if (!m) return u;
+  const [, proto, user, passRaw, host, dbPath = "", query = ""] = m;
+  let pass = passRaw.replace(/^\[(.*)\]$/s, "$1");
+  if (!/%[0-9A-Fa-f]{2}/.test(pass)) pass = encodeURIComponent(pass);
+  // El SSL lo configura el Pool (rejectUnauthorized:false); un ?sslmode=require en la URL lo pisaría y fallaría con el certificado de Supabase.
+  const q = query.replace(/([?&])sslmode=[^&]*&?/i, "$1").replace(/[?&]$/, "");
+  return `${proto}://${user}:${pass}@${host}${dbPath}${q}`;
+}
+const PG_NORMALIZED = normalizePgUrl(RAW_PG_URL);
+const PG_URL = /(^|\/\/)(usuario:|[^/]+@host(?::|\/|$))|TU_?CADENA|tu_?contrase|YOUR-?PASSWORD|PROJECT-?REF|\[REGION\]|TU_(REF|PASSWORD|REGION)/i.test(PG_NORMALIZED) ? "" : PG_NORMALIZED;
+const PG_HOST = (() => { try { return new URL(PG_URL).hostname; } catch { return ""; } })();
+const IS_SUPABASE = /supabase\.(co|com)$/i.test(PG_HOST);
+const IS_SUPABASE_DIRECT = /^db\.[a-z0-9]+\.supabase\.co$/i.test(PG_HOST);
+
+/** Traduce los errores de conexión más comunes de Supabase a un consejo claro. */
+function pgHint(e: any): string {
+  const msg = String(e?.message || e || "");
+  const code = String(e?.code || "");
+  if (IS_SUPABASE_DIRECT && /ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ETIMEDOUT|ENOTFOUND|ECONNREFUSED/i.test(code + msg))
+    return " → Estás usando la conexión DIRECTA de Supabase (solo IPv6) y tu hosting no la alcanza. Usa la cadena «Session pooler» (host aws-…pooler.supabase.com, puerto 5432, usuario postgres.TU_REF).";
+  if (/Tenant or user not found/i.test(msg))
+    return " → Con el pooler de Supabase el usuario debe ser postgres.TU_REF (no solo «postgres») y el host/región deben ser los de tu panel (Connect → Session pooler).";
+  if (/password authentication failed/i.test(msg))
+    return " → Contraseña incorrecta. En Supabase: Project Settings → Database → Reset database password, y pégala en DATABASE_URL.";
+  if (/no pg_hba|SSL|certificate/i.test(msg))
+    return " → Problema de SSL. Supabase usa SSL (ya activado). Si usas otro Postgres sin SSL pon DATABASE_SSL=false.";
+  return "";
+}
 const IS_PROD = process.env.NODE_ENV === "production" || !!process.env.RENDER;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -52,7 +86,24 @@ export async function getPgPool(): Promise<any> {
         await pool.query("CREATE TABLE IF NOT EXISTS asta_snapshot (id TEXT PRIMARY KEY, data BYTEA NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())");
         await pool.query("CREATE TABLE IF NOT EXISTS asta_snapshot_history (id SERIAL PRIMARY KEY, data BYTEA NOT NULL, created_at TIMESTAMPTZ DEFAULT now())");
         await pool.query("CREATE TABLE IF NOT EXISTS asta_uploads (path TEXT PRIMARY KEY, mime TEXT, size INTEGER, data BYTEA NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())");
-      } catch (e) { try { await pool.end(); } catch {} throw e; }
+        // SEGURIDAD (Supabase): las tablas del esquema public se exponen por la API REST con la clave anon.
+        // Estas tablas guardan TODA la web (correos, hashes de contraseñas, API keys), así que se cierran con RLS
+        // (sin políticas = nadie por la API). Esta conexión (rol postgres) sigue funcionando porque ignora RLS.
+        for (const t of ["asta_snapshot", "asta_snapshot_history", "asta_uploads"]) {
+          try { await pool.query(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`); } catch {}
+        }
+        try {
+          await pool.query(`DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              REVOKE ALL ON TABLE asta_snapshot, asta_snapshot_history, asta_uploads FROM anon;
+            END IF;
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              REVOKE ALL ON TABLE asta_snapshot, asta_snapshot_history, asta_uploads FROM authenticated;
+            END IF;
+          END $$;`);
+        } catch {}
+        if (IS_SUPABASE) console.log(`🟢 [Web DB] Conectado a Supabase (${PG_HOST})${IS_SUPABASE_DIRECT ? " — conexión directa; si falla en tu hosting usa el Session pooler" : ""}`);
+      } catch (e: any) { try { await pool.end(); } catch {} if (e && typeof e.message === "string") e.message += pgHint(e); throw e; }
       pgPool = pool;
       return pool;
     })().catch((e) => { pgPoolPromise = null; throw e; });
@@ -77,7 +128,7 @@ const getPg = getPgPool;
 
 async function loadPgSnapshotWithRetry(): Promise<Buffer | null> {
   if (PG_LOOKS_PLACEHOLDER) {
-    throw new Error("DATABASE_URL todavía tiene el valor de ejemplo (usuario@host/db). Pon tu cadena real de Neon/Supabase/Render Postgres.");
+    throw new Error("DATABASE_URL todavía tiene el valor de ejemplo (usuario@host/db). Pon tu cadena real de Supabase (Session pooler).");
   }
   let last: any;
   for (let i = 1; i <= 6; i++) {
@@ -88,7 +139,7 @@ async function loadPgSnapshotWithRetry(): Promise<Buffer | null> {
       if (i < 6) await sleep(i * 2000);
     }
   }
-  throw new Error(`No se pudo conectar a PostgreSQL: ${last?.message || last}. Revisa DATABASE_URL (y DATABASE_SSL=false si tu Postgres no usa SSL).`);
+  throw new Error(`No se pudo conectar a PostgreSQL: ${last?.message || last}. Revisa DATABASE_URL (y DATABASE_SSL=false si tu Postgres no usa SSL).${String(last?.message || "").includes("→") ? "" : pgHint(last)}`);
 }
 
 async function pushPgSnapshot(buf: Buffer): Promise<void> {
@@ -136,7 +187,7 @@ async function openDb(): Promise<SqlJsDatabase> {
     console.log(initial ? `🗄️  [Web DB] Restaurada desde PostgreSQL (${(initial.length / 1024).toFixed(0)} KB)` : "🗄️  [Web DB] PostgreSQL sin datos todavía: se creará la base nueva");
     if (initial) { lastBackupAt = 0; await backupIfDue(initial); }
   } else {
-    console.warn(`⚠️  [Web DB] DATABASE_URL no está definida: los datos se guardan SOLO en disco local (${DB_PATH}) y ${IS_PROD ? "SE PERDERÁN en cada reinicio/deploy de Render" : "esto vale para desarrollo"}.`);
+    console.warn(`⚠️  [Web DB] DATABASE_URL ${RAW_PG_URL ? "tiene el valor de ejemplo" : "no está definida"}: los datos se guardan SOLO en disco local (${DB_PATH}) y ${IS_PROD ? "SE PERDERÁN en cada reinicio/deploy de Render" : "esto vale para desarrollo"}.`);
   }
   if (!initial && fs.existsSync(DB_PATH)) {
     const local = fs.readFileSync(DB_PATH);
