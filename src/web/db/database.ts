@@ -4,7 +4,8 @@ import initSqlJs,{ Database as SqlJsDatabase } from "sql.js";
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), "database");
 const DB_PATH = path.join(DATA_DIR, "web.db");
-const PG_URL = (process.env.DATABASE_URL || "").trim();
+const RAW_PG_URL = (process.env.DATABASE_URL || "").trim();
+const PG_URL = /(^|\/\/)(usuario:|[^/]+@host(?::|\/|$))|TU_?CADENA|tu_?contrase/i.test(RAW_PG_URL) ? "" : RAW_PG_URL;
 const IS_PROD = process.env.NODE_ENV === "production" || !!process.env.RENDER;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +24,7 @@ const isSqliteFile = (b: Buffer | null | undefined): b is Buffer =>
      · Copias de seguridad automáticas (asta_snapshot_history, 1 por hora, 12 últimas).
      · Al apagar (SIGTERM/SIGINT) se guarda todo antes de salir.
    ──────────────────────────────────────────────────────────────────────────── */
-const PG_LOOKS_PLACEHOLDER = /\/\/usuario:|@host(:|\/|$)|TU_?CADENA|tu_?contrase/i.test(PG_URL);
+const PG_LOOKS_PLACEHOLDER = false;
 
 let pgPool: any = null;
 let pgPoolPromise: Promise<any> | null = null;
