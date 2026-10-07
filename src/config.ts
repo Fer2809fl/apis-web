@@ -4,7 +4,7 @@ import "dotenv/config";
  * Config de la WEB (Render). Todo lo que antes salía de src/config.ts del bot
  * y que la web necesitaba está aquí. Los valores se pueden sobreescribir con env.
  */
-const rawBase = (process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
+const rawBase = (process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || "https://apis-web-06we.onrender.com").trim().replace(/\/+$/, "");
 const port = parseInt(process.env.PORT || process.env.WEB_PORT || "3000", 10);
 
 const ownerNumbers = ["5214183357841", "5214181450063", "5356795360"];
