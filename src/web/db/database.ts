@@ -27,6 +27,15 @@ export function normalizePgUrl(raw: string): string {
 }
 const PG_NORMALIZED = normalizePgUrl(RAW_PG_URL);
 const PG_URL = /(^|\/\/)(usuario:|[^/]+@host(?::|\/|$))|TU_?CADENA|tu_?contrase|YOUR-?PASSWORD|PROJECT-?REF|\[REGION\]|TU_(REF|PASSWORD|REGION)/i.test(PG_NORMALIZED) ? "" : PG_NORMALIZED;
+/** Dice EXACTAMENTE qué parte de DATABASE_URL sigue siendo un texto de ejemplo. */
+const PG_PLACEHOLDER_WHY = (() => {
+  if (!RAW_PG_URL) return "DATABASE_URL no está definida o está vacía en las variables del hosting.";
+  if (PG_URL) return "";
+  if (/YOUR-?PASSWORD|tu_?contrase|TU_PASSWORD/i.test(PG_NORMALIZED)) return "La CONTRASEÑA de DATABASE_URL sigue siendo el texto de ejemplo [YOUR-PASSWORD]. Cámbiala por la contraseña real de tu base de datos (Supabase → Project Settings → Database → Reset database password).";
+  if (/PROJECT-?REF|TU_REF/i.test(PG_NORMALIZED)) return "El usuario/proyecto de DATABASE_URL sigue siendo el texto de ejemplo (PROJECT-REF). Copia la cadena completa de Supabase → Connect → Session pooler.";
+  if (/\[REGION\]|TU_REGION/i.test(PG_NORMALIZED)) return "La REGIÓN de DATABASE_URL sigue siendo el texto de ejemplo. Copia la cadena completa de Supabase → Connect → Session pooler.";
+  return "DATABASE_URL contiene un valor de ejemplo. Copia la cadena real de Supabase → Connect → Session pooler.";
+})();
 const PG_HOST = (() => { try { return new URL(PG_URL).hostname; } catch { return ""; } })();
 const IS_SUPABASE = /supabase\.(co|com)$/i.test(PG_HOST);
 const IS_SUPABASE_DIRECT = /^db\.[a-z0-9]+\.supabase\.co$/i.test(PG_HOST);
@@ -186,9 +195,7 @@ async function openDb(): Promise<SqlJsDatabase> {
   // En producción nunca arrancar en modo local silencioso: Render elimina el disco
   // en los deploys y eso podría hacer parecer que se perdió toda la base.
   if (IS_PROD && !PG_URL) {
-    const reason = RAW_PG_URL
-      ? "DATABASE_URL está vacía o contiene una cadena de ejemplo/incorrecta."
-      : "DATABASE_URL no está configurada.";
+    const reason = PG_PLACEHOLDER_WHY || "DATABASE_URL no está configurada.";
     throw new Error(`[Web DB] ${reason} Configura la cadena PostgreSQL de Supabase (preferiblemente Connect → Session pooler) en las variables del hosting.`);
   }
   const SQL = await initSqlJs();
