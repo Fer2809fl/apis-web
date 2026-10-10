@@ -15,7 +15,12 @@ export function normalizePgUrl(raw: string): string {
   if (!m) return u;
   const [, proto, user, passRaw, host, dbPath = "", query = ""] = m;
   let pass = passRaw.replace(/^\[(.*)\]$/s, "$1");
-  if (!/%[0-9A-Fa-f]{2}/.test(pass)) pass = encodeURIComponent(pass);
+  // Normaliza contraseñas con caracteres reservados sin duplicar escapes ya existentes.
+  try {
+    pass = encodeURIComponent(decodeURIComponent(pass));
+  } catch {
+    pass = encodeURIComponent(pass.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"));
+  }
   // El SSL lo configura el Pool (rejectUnauthorized:false); un ?sslmode=require en la URL lo pisaría y fallaría con el certificado de Supabase.
   const q = query.replace(/([?&])sslmode=[^&]*&?/i, "$1").replace(/[?&]$/, "");
   return `${proto}://${user}:${pass}@${host}${dbPath}${q}`;
@@ -178,6 +183,14 @@ function getDb(): Promise<SqlJsDatabase> {
 export const initDatabase = getDb;
 
 async function openDb(): Promise<SqlJsDatabase> {
+  // En producción nunca arrancar en modo local silencioso: Render elimina el disco
+  // en los deploys y eso podría hacer parecer que se perdió toda la base.
+  if (IS_PROD && !PG_URL) {
+    const reason = RAW_PG_URL
+      ? "DATABASE_URL está vacía o contiene una cadena de ejemplo/incorrecta."
+      : "DATABASE_URL no está configurada.";
+    throw new Error(`[Web DB] ${reason} Configura la cadena PostgreSQL de Supabase (preferiblemente Connect → Session pooler) en las variables del hosting.`);
+  }
   const SQL = await initSqlJs();
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
