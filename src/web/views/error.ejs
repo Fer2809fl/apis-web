@@ -1,26 +1,33 @@
-<%- include('partials/header') %>
-
-<div class="error-page">
-  <div class="error-card">
-    <div class="error-icon">
-      <i class="fas fa-exclamation-triangle"></i>
-    </div>
-    <h1 class="error-title"><%= typeof title !== 'undefined' ? title : 'Error' %></h1>
-    <p class="error-message"><%= typeof error !== 'undefined' ? error : 'Ha ocurrido un error inesperado.' %></p>
-    <div class="error-actions">
-      <a href="/" class="btn btn-primary">
-        <i class="fas fa-home"></i> Ir al Inicio
-      </a>
-      <% if (typeof user !== 'undefined' && user) { %>
-        <a href="/dashboard" class="btn btn-secondary">
-          <i class="fas fa-chart-bar"></i> Dashboard
-        </a>
-      <% } %>
-      <button onclick="history.back()" class="btn btn-ghost">
-        <i class="fas fa-arrow-left"></i> Volver
-      </button>
-    </div>
-  </div>
-</div>
-
-<%- include('partials/footer') %>
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0f">
+  <title><%= typeof title !== 'undefined' && title ? title : 'Error' %> | Asta Bot</title>
+  <link rel="icon" href="/icons/asta2.jpg">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;box-sizing:border-box}
+    .error-page{width:100%;max-width:560px;margin:auto}
+    .error-card{padding:clamp(24px,5vw,40px);text-align:center;border-radius:20px}
+    .error-icon{font-size:2.5rem;margin-bottom:18px}
+    .error-title{overflow-wrap:anywhere}
+    .error-message{overflow-wrap:anywhere}
+  </style>
+</head>
+<body>
+  <main class="error-page">
+    <section class="error-card">
+      <div class="error-icon"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i></div>
+      <h1 class="error-title"><%= typeof title !== 'undefined' && title ? title : 'Error' %></h1>
+      <p class="error-message"><%= typeof error !== 'undefined' && error ? error : 'Ha ocurrido un error inesperado.' %></p>
+      <div class="error-actions">
+        <a href="/" class="btn btn-primary"><i class="fas fa-home" aria-hidden="true"></i> Ir al Inicio</a>
+        <button type="button" onclick="history.back()" class="btn btn-ghost"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
