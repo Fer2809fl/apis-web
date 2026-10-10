@@ -9,8 +9,10 @@ El bot corre aparte y se conecta aquí por Socket.IO (`/bot`).
 3. Variables (ver `.env.example`). Imprescindibles: `BASE_URL`, `SESSION_SECRET`, `BOT_API_KEY`, `DATABASE_URL`, `OLD_HOSTS`.
 4. Cambia en Google/GitHub los callbacks a `BASE_URL/auth/.../callback` y agrega el dominio nuevo a reCAPTCHA.
 
-## Base de datos (importante)
-La web trabaja con SQLite en memoria y guarda una copia completa en PostgreSQL (`DATABASE_URL`: Neon, Supabase o Render Postgres).
+## Base de datos y Supabase (importante)
+La web trabaja con SQLite en memoria y guarda una copia completa en PostgreSQL (`DATABASE_URL`: Supabase, Neon o Render Postgres). Para Supabase, en **Project → Connect → Session pooler**, copia la cadena PostgreSQL completa y colócala como variable `DATABASE_URL` en Render. La cadena del pooler normalmente usa un host `*.pooler.supabase.com`, puerto `5432` y un usuario con formato `postgres.<project-ref>`; usa exactamente los datos que muestra tu panel. No uses la clave `anon` ni la `service_role` como contraseña de PostgreSQL: aquí se necesita la contraseña de la base de datos.
+
+La contraseña debe ser la contraseña actual de Database Settings. Si contiene caracteres especiales, la aplicación los normaliza. En producción, si `DATABASE_URL` falta o contiene un valor de ejemplo, el servidor ahora falla al iniciar en vez de arrancar en modo local y arriesgar los datos.
 - **`DATABASE_URL` debe ser tu cadena real.** Si queda el valor de ejemplo o Postgres no responde, la web NO arranca con una base vacía: avisa en el log y no toca tus datos.
 - Los cambios se guardan en ~1,5 s; registro, sub-bots, comandos y API keys esperan la confirmación de Postgres.
 - Copia de seguridad automática cada hora (12 últimas) en `asta_snapshot_history`.
