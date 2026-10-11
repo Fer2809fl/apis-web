@@ -39,6 +39,23 @@ const app: any = express();
 app.set("trust proxy", 1);
 const PORT = config.port;
 
+// ── IP real del visitante cuando el tráfico llega por el proxy del bot (astabot.hidenplay.net) ──
+// El bot manda x-asta-client-ip junto con x-asta-proxy-key (= BOT_API_KEY). Solo si la clave coincide
+// se usa esa IP; así nadie puede falsificarla desde fuera y los límites de peticiones son por visitante.
+const PROXY_KEY = (process.env.BOT_API_KEY || "").trim();
+function sameKey(a: string, b: string): boolean {
+  const ba = Buffer.from(a), bb = Buffer.from(b);
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+app.use((req: any, _res: any, next: any) => {
+  const key = req.headers["x-asta-proxy-key"];
+  const ip = req.headers["x-asta-client-ip"];
+  if (PROXY_KEY && typeof key === "string" && typeof ip === "string" && ip && sameKey(key, PROXY_KEY)) {
+    Object.defineProperty(req, "ip", { value: ip.slice(0, 64), configurable: true });
+  }
+  next();
+});
+
 // ── Dominios viejos → nuevo (por si apuntas el dominio antiguo a Render) ──
 app.use((req: any, res: any, next: any) => {
   const host = String(req.headers.host || "").split(":")[0].toLowerCase();
