@@ -56,11 +56,23 @@ app.use((req: any, _res: any, next: any) => {
   next();
 });
 
-// ── Dominios viejos → nuevo (por si apuntas el dominio antiguo a Render) ──
+// ── Dominios viejos → nuevo ──
+// 1) Si el dominio viejo apunta directo a Render (Host = astabot.hidenplay.net).
+// 2) Si el bot (proxy) manda la visita con x-forwarded-host del dominio viejo y la clave correcta:
+//    las páginas de navegador se redirigen a la URL real de la web (así el login/cookies viven en un solo dominio).
 app.use((req: any, res: any, next: any) => {
+  if (req.path.startsWith("/socket.io")) return next();
   const host = String(req.headers.host || "").split(":")[0].toLowerCase();
-  if (config.oldHosts.includes(host) && !req.path.startsWith("/socket.io")) {
-    return res.redirect(301, config.webUrl + req.originalUrl);
+  let fromOld = config.oldHosts.includes(host);
+  if (!fromOld) {
+    const fwd = String(req.headers["x-forwarded-host"] || "").split(",")[0].split(":")[0].trim().toLowerCase();
+    const key = req.headers["x-asta-proxy-key"];
+    const isBrowser = (req.method === "GET" || req.method === "HEAD") && String(req.headers.accept || "").includes("text/html");
+    fromOld = !!(PROXY_KEY && isBrowser && typeof key === "string" && sameKey(key, PROXY_KEY) && config.oldHosts.includes(fwd));
+  }
+  if (fromOld) {
+    const code = req.method === "GET" || req.method === "HEAD" ? 302 : 307;
+    return res.redirect(code, config.webUrl + req.originalUrl);
   }
   next();
 });
@@ -74,9 +86,13 @@ app.get("/health", (_req: any, res: any) => res.json({
 
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 
+// Los archivos estáticos (css, js, imágenes…) NO cuentan: antes cada página gastaba ~15 de las 200 peticiones
+// y a los pocos minutos el login devolvía "Demasiadas solicitudes".
+const STATIC_RE = /\.(css|js|map|png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|otf|json|xml|txt|mp3|mp4|webm)$/i;
 app.use(/^\/(?!socket\.io|api\/v1).*/, rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  max: 600,
+  skip: (req: any) => STATIC_RE.test(req.path) || req.path.startsWith("/uploads/") || req.path.startsWith("/icons/") || req.path === "/health",
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Demasiadas solicitudes. Intenta de nuevo más tarde." },
@@ -112,14 +128,15 @@ const sessionSecret = process.env.SESSION_SECRET!;
 app.use(cookieParser(sessionSecret));
 app.use(session({
   name: "asta.sid",
-  store: new SqlJsSessionStore(),
+  store: new SqlJsSessionStore(7 * 24 * 60 * 60 * 1000),
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
+  proxy: true,
   cookie: {
     secure: config.isProduction,
     httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
     sameSite: "lax",
   },
 }));
