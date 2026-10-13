@@ -45,7 +45,7 @@ router.get("/", (_req: any, res: any) => {
       { method: "GET", path: "/api/v1/spotify/album?url=&key=", notes: "Lista de tracks de un álbum (URL o ID)" },
       { method: "GET", path: "/api/v1/dl/pinterest?url=&key=", notes: "URL de pin o nombre. Devuelve imagen o video" },
       { method: "GET", path: "/api/v1/pinterest/search?q=&key=", notes: "Búsqueda de pins por nombre" },
-      { method: "GET", path: "/api/v1/pelis182/search?q=&key=", notes: "Búsqueda de películas en pelis182.net" },
+      { method: "GET", path: "/api/v1/pelis182/search?q=&key=", notes: "Búsqueda de películas (URL de origen oculta)" },
       { method: "GET", path: "/api/v1/pelis182/movie?slug=&key=", notes: "Metadatos de una película por slug o URL" },
       { method: "GET", path: "/api/v1/rule34?tags=&key=", notes: "3 resultados aleatorios por tags" },
       { method: "GET", path: "/api/v1/me?key=" },
