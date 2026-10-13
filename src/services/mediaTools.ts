@@ -2437,6 +2437,30 @@ async function pelisPostToMovie(p: any): Promise<Pelis182Movie> {
   };
 }
 
+// Sanitiza una película para NO revelar la URL de origen (pelis182.net).
+// - Reemplaza el campo `url` por una URL pública genérica basada en el slug.
+// - Oculta `playerUrl` si contiene "pelis182.net".
+// - Oculta cualquier otro campo que contenga la cadena "pelis182".
+function sanitizePelis182Movie(m: Pelis182Movie): Pelis182Movie {
+  const PELIS_HOST_RE = /https?:\/\/(?:[a-z0-9-]+\.)*pelis182\.net[^\s"'<>)]*/gi;
+  const stripHost = (s: string | null | undefined): string | null => {
+    if (!s) return s;
+    return s.replace(PELIS_HOST_RE, "[enlace oculto]");
+  };
+  return {
+    ...m,
+    // url la reconstruimos solo con el slug, sin revelar el dominio
+    url: m.slug ? `/pelicula/${m.slug}` : "",
+    // playerUrl: solo se conserva si NO viene de pelis182
+    playerUrl: m.playerUrl && /pelis182\.net/i.test(m.playerUrl) ? null : stripHost(m.playerUrl),
+    streamUrl: stripHost(m.streamUrl ?? null),
+    image: stripHost(m.image ?? null),
+    // Categorías y tags no suelen llevar URL pero por si acaso
+    categories: (m.categories || []).map((c) => String(c).replace(PELIS_HOST_RE, "[enlace oculto]")),
+    tags: (m.tags || []).map((t) => String(t).replace(PELIS_HOST_RE, "[enlace oculto]")),
+  };
+}
+
 // Busca películas por nombre
 export async function pelis182Search(query: string, limit = 10): Promise<Pelis182Movie[]> {
   const q = String(query || "").trim();
@@ -2448,7 +2472,8 @@ export async function pelis182Search(query: string, limit = 10): Promise<Pelis18
   });
   const out: Pelis182Movie[] = [];
   for (const p of data) {
-    out.push(await pelisPostToMovie(p));
+    const m = await pelisPostToMovie(p);
+    out.push(sanitizePelis182Movie(m));
   }
   return out;
 }
@@ -2469,7 +2494,7 @@ export async function pelis182GetMovie(slugOrUrl: string): Promise<Pelis182Movie
   }
   const post = await pelisGetOne<any>(`${PELIS_API}/posts`, { slug, _embed: "true" });
   if (!post) return null;
-  return pelisPostToMovie(post);
+  return sanitizePelis182Movie(await pelisPostToMovie(post));
 }
 
 // Crea una tarea en savethevideo.com para obtener la URL del stream
