@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createSticker,facebookDownload,getTikTokInfo,getTikTokProfile,instagramDownload,instagramDownloadMulti,perchanceGenerateImage,perchanceGenerateImages,searchTikTok,tiktokDownload,youtubeAudio,youtubeVideo } from "../../services/mediaTools.js";
+import { facebookDownload,getTikTokInfo,getTikTokProfile,instagramDownload,instagramDownloadMulti,searchTikTok,searchYoutube,tiktokDownload,youtubeAudio,youtubeVideo } from "../../services/mediaTools.js";
 import { apiKeyStatusBreakdown } from "../db/database.js";
 import { requireApiKey } from "../middleware/apiKey.js";
 
@@ -15,12 +15,11 @@ router.get("/", (_req: any, res: any) => {
       { method: "GET", path: "/api/v1/dl/instagram?url=&key=", notes: "Devuelve el primer medio como binario (video/mp4 o image/jpeg). Para carrusel completo usá ?format=json" },
       { method: "GET", path: "/api/v1/dl/instagram?url=&key=&format=json", notes: "Devuelve JSON con todos los medios del carrusel + metadata" },
       { method: "GET", path: "/api/v1/dl/facebook?url=&key=", beta: true },
-      { method: "GET", path: "/api/v1/dl/youtube?url=&key=", notes: "Video por defecto. Usá &type=audio para MP3" },
+      { method: "GET", path: "/api/v1/dl/youtube?url=&key=", notes: "Acepta URL de YouTube o texto de búsqueda. Devuelve video (mp4). Usá &type=audio para MP3" },
+      { method: "GET", path: "/api/v1/dl/youtube?q=texto&key=", notes: "Alias de búsqueda: si envías texto en vez de URL, busca en YouTube y descarga el primer resultado" },
       { method: "GET", path: "/api/v1/dl/tiktok?url=&key=", notes: "Video o primera foto. Usá &format=json para metadata" },
       { method: "GET", path: "/api/v1/tiktok/profile?user=&key=", notes: "Perfil público de un usuario" },
       { method: "GET", path: "/api/v1/tiktok/search?q=&key=", notes: "Búsqueda de videos" },
-      { method: "GET", path: "/api/v1/sticker?url=&key=", beta: true },
-      { method: "GET", path: "/api/v1/ali?prompt=&key=", notes: "Genera una imagen con Ali · AI Image" },
       { method: "GET", path: "/api/v1/me?key=" },
     ],
   });
@@ -90,12 +89,33 @@ router.get("/dl/facebook", requireApiKey(false, "facebook"), async (req: any, re
 
 router.get("/dl/youtube", requireApiKey(false, "youtube"), async (req: any, res: any) => {
   try {
-    const url = req.query.url as string;
-    if (!url) return res.status(400).json({ success: false, error: "Falta el parámetro url" });
+    // Acepta `url` (URL de YouTube) o `q`/`query` (texto de búsqueda).
+    // Si llega solo `url`, se usa tal cual o se busca si parece texto.
+    // Si llega `q`, se busca en YouTube y se descarga el primer resultado.
+    const input = (req.query.url as string) || (req.query.q as string) || (req.query.query as string) || "";
+    if (!input) return res.status(400).json({ success: false, error: "Falta el parámetro url (o q para búsqueda)" });
 
     const wantAudio = (req.query.type as string)?.toLowerCase() === "audio";
-    const result = wantAudio ? await youtubeAudio(url) : await youtubeVideo(url);
-    if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar" });
+    const wantJson = (req.query.format as string)?.toLowerCase() === "json";
+
+    // Si quieren JSON, devolvemos metadata + URL resuelta en vez del binario.
+    if (wantJson) {
+      const resolvedUrl = await (await import("../../services/mediaTools.js")).resolveYoutubeInput(input);
+      return res.json({
+        success: true,
+        requested: input,
+        resolvedUrl,
+        type: wantAudio ? "audio" : "video",
+      });
+    }
+
+    const result = wantAudio ? await youtubeAudio(input) : await youtubeVideo(input);
+    if (!result?.buffer) {
+      return res.status(502).json({
+        success: false,
+        error: `No se pudo descargar de YouTube — revisa que el texto/URL sea válido o que el video exista. Entrada: ${input.slice(0, 80)}`,
+      });
+    }
     res.set("Content-Type", result.mimetype);
     res.set("Content-Disposition", `inline; filename="${result.filename}"`);
     res.send(result.buffer);
@@ -116,11 +136,12 @@ router.get("/dl/tiktok", requireApiKey(false, "tiktok"), async (req: any, res: a
     }
 
     const result = await tiktokDownload(url);
-    if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar" });
+    if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar — todos los scrapers fallaron (revisa el log del servidor para ver cuál)" });
     res.set("Content-Type", result.mimetype);
     res.set("Content-Disposition", `inline; filename="${result.filename}"`);
     res.send(result.buffer);
   } catch (err: any) {
+    // El error ya trae diagnóstico de qué scraper falló (tikwm | tobyg74 | local | faa).
     res.status(502).json({ success: false, error: err.message || "Error al descargar de TikTok" });
   }
 });
@@ -147,74 +168,17 @@ router.get("/tiktok/search", requireApiKey(false, "tiktok"), async (req: any, re
   }
 });
 
-router.get("/ali", requireApiKey(false, "ali"), async (req: any, res: any) => {
+// ─── Búsqueda pura de YouTube (sin descargar) ────────────────────────────────
+// Útil si quieres mostrarle al usuario los resultados antes de descargar.
+router.get("/youtube/search", requireApiKey(false, "youtube"), async (req: any, res: any) => {
   try {
-    const prompt = String(req.query.prompt || req.query.q || "").trim();
-    if (!prompt) return res.status(400).json({ success: false, error: "Falta el parámetro prompt" });
-
-    const negativePrompt = String(req.query.negative || "").trim();
-    const requested = String(req.query.resolution || "768x768");
-    const allowed = new Set(["512x512", "512x768", "768x512", "768x768"]);
-    const resolution = (allowed.has(requested) ? requested : "768x768") as any;
-
-    const requestedCount = Number(req.query.n || req.query.count || 1);
-    const count = Math.max(1, Math.min(4, Math.floor(requestedCount) || 1));
-
-    if (String(req.query.format || "").toLowerCase() === "json" || count > 1) {
-      const images = await perchanceGenerateImages(prompt, {
-        negativePrompt,
-        resolution,
-        count,
-      });
-
-      return res.json({
-        success: true,
-        prompt,
-        count: images.length,
-        images: images.map((buffer, index) => ({
-          index: index + 1,
-          mime: "image/jpeg",
-          data: buffer.toString("base64"),
-          size: buffer.length,
-        })),
-      });
-    }
-
-    const image = await perchanceGenerateImage(prompt, { negativePrompt, resolution });
-    res.set("Content-Type", "image/jpeg");
-    res.set("Content-Disposition", `inline; filename="ali_${Date.now()}.jpg"`);
-    return res.send(image);
+    const q = (req.query.q || req.query.query || "") as string;
+    if (!q) return res.status(400).json({ success: false, error: "Falta el parámetro q" });
+    const url = await searchYoutube(q);
+    if (!url) return res.status(404).json({ success: false, error: "No se encontraron resultados en YouTube" });
+    res.json({ success: true, query: q, url });
   } catch (err: any) {
-    console.error("[API/ali]", err);
-    return res.status(502).json({ success: false, error: err?.message || "No se pudo generar la imagen" });
-  }
-});
-router.get("/sticker", requireApiKey(false, "sticker"), async (req: any, res: any) => {
-  try {
-    const url = req.query.url as string;
-    if (!url) return res.status(400).json({ success: false, error: "Falta el parámetro url" });
-
-    const imgRes = await fetch(url, {
-      signal: AbortSignal.timeout(30000),
-      redirect: "follow",
-      headers: { "User-Agent": "Mozilla/5.0" },
-    });
-    if (!imgRes.ok) return res.status(502).json({ success: false, error: `No se pudo descargar la imagen (HTTP ${imgRes.status})` });
-    const mime = imgRes.headers.get("content-type") || "image/png";
-    if (!/^image\//i.test(mime)) {
-      return res.status(400).json({ success: false, error: "La URL no apunta a una imagen válida" });
-    }
-    const buffer = Buffer.from(await imgRes.arrayBuffer());
-
-    const pack = (req.query.pack as string) || "Asta Bot";
-    const author = (req.query.author as string) || "Asta Bot";
-    const sticker = await createSticker(buffer, mime, { pack, author });
-
-    res.set("Content-Type", "image/webp");
-    res.set("Content-Disposition", `inline; filename="sticker_${Date.now()}.webp"`);
-    res.send(sticker);
-  } catch (err: any) {
-    res.status(502).json({ success: false, error: err.message || "Error al crear el sticker" });
+    res.status(502).json({ success: false, error: err.message || "Error al buscar en YouTube" });
   }
 });
 
