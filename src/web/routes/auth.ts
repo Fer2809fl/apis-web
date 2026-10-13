@@ -11,15 +11,30 @@ import { Strategy as LocalStrategy } from "passport-local";
 
 const authBruteForceLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  max: 8,
+  max: 10,
+  skipSuccessfulRequests: true, // los inicios de sesión correctos no gastan intentos
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo." },
+  handler: (req: any, res: any) => {
+    req.session.error = "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.";
+    res.redirect(String(req.originalUrl || "").includes("register") ? "/auth/register" : "/auth/login");
+  },
 });
 
 function shortId(prefix = "u"): string {
   const rand = crypto.randomBytes(5).toString("base64url").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
   return `${prefix}_${rand}`;
+}
+
+/** Devuelve un username libre (la columna es UNIQUE: dos "Juan" de Google hacían fallar el registro). */
+async function uniqueUsername(base: string): Promise<string> {
+  const clean = (base || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30) || "user";
+  if (!(await getUserByUsername(clean))) return clean;
+  for (let i = 0; i < 20; i++) {
+    const candidate = `${clean}_${crypto.randomBytes(2).toString("hex")}`;
+    if (!(await getUserByUsername(candidate))) return candidate;
+  }
+  return `${clean}_${Date.now()}`;
 }
 
 function generateCaptcha(): { question: string; answer: number } {
@@ -88,7 +103,10 @@ const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || "";
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || "";
 const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").trim().replace(/\/+$/, "");
-const RECAPTCHA_SITE_KEY = process.env.RECAPTCHA_SITE_KEY || "";
+const RECAPTCHA_SITE_KEY = (process.env.RECAPTCHA_SITE_KEY || "").trim();
+const RECAPTCHA_SECRET_KEY = (process.env.RECAPTCHA_SECRET_KEY || "").trim();
+/** reCAPTCHA solo se usa si están las DOS claves; si no, captcha matemático. */
+const RECAPTCHA_ENABLED = !!(RECAPTCHA_SITE_KEY && RECAPTCHA_SECRET_KEY);
 const MASTER_ADMIN_EMAIL = (process.env.MASTER_ADMIN_EMAIL || "").trim().toLowerCase();
 const MASTER_ADMIN_USERNAME = (process.env.MASTER_ADMIN_USERNAME || "master").trim();
 const MASTER_ADMIN_PASSWORD = process.env.MASTER_ADMIN_PASSWORD || "";
@@ -97,7 +115,7 @@ const MASTER_ADMIN_ENABLED = !!(MASTER_ADMIN_EMAIL && MASTER_ADMIN_PASSWORD);
 console.log("🔍 [Auth] Variables de entorno:");
 console.log(`   GOOGLE: ${GOOGLE_CLIENT_ID ? "✅ Configurado" : "❌ No configurado"}`);
 console.log(`   GITHUB: ${GITHUB_CLIENT_ID ? "✅ Configurado" : "❌ No configurado"}`);
-console.log(`   RECAPTCHA: ${RECAPTCHA_SITE_KEY ? "✅ Configurado" : "❌ No configurado (usando captcha matemático)"}`);
+console.log(`   RECAPTCHA: ${RECAPTCHA_ENABLED ? "✅ Configurado" : "❌ No configurado (usando captcha matemático)"}`);
 console.log(`   BASE_URL: ${BASE_URL}`);
 
 if (GOOGLE_CLIENT_ID) {
@@ -121,14 +139,15 @@ if (GOOGLE_CLIENT_ID) {
         }
 
         const newId = shortId("u");
-        const username = (profile.displayName || `user-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_");
-        await createUser({
+        const username = await uniqueUsername(profile.displayName || profile.emails?.[0]?.value?.split("@")[0] || `user-${Date.now()}`);
+        const created = await createUser({
           id: newId,
           username,
           email: email || undefined,
           google_id: googleId,
           avatar_url: profile.photos?.[0]?.value,
         });
+        if (!created) return done(new Error("No se pudo crear la cuenta con Google (revisa la base de datos)."), false);
         user = await getUserById(newId);
       }
 
@@ -163,15 +182,16 @@ if (GITHUB_CLIENT_ID) {
         }
 
         const newId = shortId("u");
-        const username = (profile.displayName || profile.username || `user-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+        const username = await uniqueUsername(profile.displayName || profile.username || `user-${Date.now()}`);
         const isOwner = profile.username?.toLowerCase() === "fer2809fl";
-        await createUser({
+        const created = await createUser({
           id: newId,
           username,
           email: email || undefined,
           github_id: githubId,
           avatar_url: profile.photos?.[0]?.value,
         });
+        if (!created) return done(new Error("No se pudo crear la cuenta con GitHub (revisa la base de datos)."), false);
         if (isOwner) {
           await updateUser(newId, { is_admin: 1, is_verified: 1 });
           console.log(`👑 [Auth] Usuario fer2809fl configurado como administrador global.`);
@@ -264,7 +284,7 @@ router.get("/login", (req: Request, res: Response) => {
     success: req.session.success || null,
     hasGoogle: !!GOOGLE_CLIENT_ID,
     hasGithub: !!GITHUB_CLIENT_ID,
-    hasRecaptcha: !!RECAPTCHA_SITE_KEY,
+    hasRecaptcha: RECAPTCHA_ENABLED,
     recaptchaSiteKey: RECAPTCHA_SITE_KEY,
     captcha: captcha.question,
     masterAdminEmail: MASTER_ADMIN_ENABLED ? MASTER_ADMIN_EMAIL : "",
@@ -353,50 +373,91 @@ router.post("/register", authBruteForceLimiter, async (req: Request, res: Respon
   }
 });
 
-router.post("/login", authBruteForceLimiter, (req: Request, res: Response, next: NextFunction) => {
-  const inputEmail = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-  if (MASTER_ADMIN_ENABLED && inputEmail === MASTER_ADMIN_EMAIL) {
+/** Verifica el captcha: reCAPTCHA real (si hay claves) o la cuenta matemática. */
+async function verifyCaptcha(req: Request): Promise<boolean> {
+  if (RECAPTCHA_ENABLED) {
     delete (req.session as any).captcha_answer;
-    return proceedLogin(req, res, next);
+    const token = String((req.body as any)["g-recaptcha-response"] || "");
+    if (!token) return false;
+    try {
+      const params = new URLSearchParams({ secret: RECAPTCHA_SECRET_KEY, response: token });
+      if (req.ip) params.set("remoteip", req.ip);
+      const r = await fetch("https://www.google.com/recaptcha/api/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: params,
+      });
+      const data: any = await r.json();
+      if (!data?.success) console.warn("[Auth] reCAPTCHA rechazado:", data?.["error-codes"]);
+      return !!data?.success;
+    } catch (e) {
+      console.error("[Auth] No se pudo verificar reCAPTCHA:", e);
+      return false;
+    }
   }
-  if (false) {
-  } else {
-    const userAnswer = parseInt(req.body.captcha, 10);
-    const correctAnswer = (req.session as any).captcha_answer;
-    delete (req.session as any).captcha_answer;
-    if (isNaN(userAnswer) || userAnswer !== correctAnswer) {
+  const userAnswer = parseInt((req.body as any).captcha, 10);
+  const correctAnswer = (req.session as any).captcha_answer;
+  delete (req.session as any).captcha_answer;
+  return !isNaN(userAnswer) && userAnswer === correctAnswer;
+}
+
+router.post("/login", authBruteForceLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const inputEmail = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    if (MASTER_ADMIN_ENABLED && inputEmail === MASTER_ADMIN_EMAIL) {
+      delete (req.session as any).captcha_answer;
+      return proceedLogin(req, res, next);
+    }
+    if (!(await verifyCaptcha(req))) {
       req.session.error = "Respuesta de verificación incorrecta. Intenta de nuevo.";
       return res.redirect("/auth/login");
     }
     proceedLogin(req, res, next);
+  } catch (err) {
+    next(err);
   }
 });
 
+function finishLogin(req: Request, res: Response, next: NextFunction, user: any, returnTo: string): void {
+  req.logIn(user, (loginErr) => {
+    if (loginErr) return next(loginErr);
+    req.session.success = `¡Bienvenido de nuevo, ${user.username}!`;
+    // Guardar la sesión ANTES de redirigir: si no, el dashboard a veces llegaba sin sesión.
+    req.session.save((saveErr) => {
+      if (saveErr) console.error("[Auth] Error guardando la sesión:", saveErr);
+      res.redirect(returnTo);
+    });
+  });
+}
+
+function safeReturnTo(value: any): string {
+  const v = typeof value === "string" ? value : "";
+  return v.startsWith("/") && !v.startsWith("//") ? v : "/dashboard";
+}
+
 function proceedLogin(req: Request, res: Response, next: NextFunction): void {
+  // passport 0.7 regenera la sesión al entrar: hay que leer returnTo ANTES.
+  const returnTo = safeReturnTo((req.session as any).returnTo);
   passport.authenticate("local", (err: any, user: any, info: any) => {
     if (err) return next(err);
     if (!user) {
       req.session.error = info?.message || "Error al iniciar sesión.";
       return res.redirect("/auth/login");
     }
-    req.logIn(user, (loginErr) => {
-      if (loginErr) return next(loginErr);
-      const returnTo = (req.session as any).returnTo || "/dashboard";
-      delete (req.session as any).returnTo;
-      req.session.success = `¡Bienvenido de nuevo, ${user.username}!`;
-      return res.redirect(returnTo);
-    });
+    finishLogin(req, res, next, user, returnTo);
   })(req, res, next);
 }
 
 function makeOAuthCallback(strategyName: string, fieldName: string) {
   return (req: Request, res: Response, next: NextFunction) => {
+    const returnTo = safeReturnTo((req.session as any).returnTo);
     passport.authenticate(strategyName, {
       failureRedirect: "/auth/login",
       failureMessage: true,
-    }, async (err: any, oauthUser: any) => {
+    }, async (err: any, oauthUser: any, info: any) => {
       if (err || !oauthUser) {
-        req.session.error = `Error al autenticar con ${strategyName}.`;
+        console.error(`[Auth] Falló el login con ${strategyName}:`, err?.message || err || info);
+        req.session.error = `Error al autenticar con ${strategyName}. Intenta de nuevo.`;
         return res.redirect("/auth/login");
       }
 
@@ -407,13 +468,7 @@ function makeOAuthCallback(strategyName: string, fieldName: string) {
         return res.redirect("/profile");
       }
 
-      req.logIn(oauthUser, (loginErr) => {
-        if (loginErr) return next(loginErr);
-        const returnTo = (req.session as any).returnTo || "/dashboard";
-        delete (req.session as any).returnTo;
-        req.session.success = `¡Bienvenido de nuevo, ${oauthUser.username}!`;
-        return res.redirect(returnTo);
-      });
+      finishLogin(req, res, next, oauthUser, returnTo);
     })(req, res, next);
   };
 }
