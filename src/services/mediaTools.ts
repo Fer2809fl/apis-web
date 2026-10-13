@@ -1995,21 +1995,100 @@ export async function spotifyDownload(rawUrl: string): Promise<SpotifyResult> {
   }
 }
 
-// Búsqueda de Spotify por nombre (scraping de la página de búsqueda)
+// Cache del token anónimo de Spotify (evita pedirlo en cada búsqueda).
+let _spTokenCache: { token: string; expiresAt: number } | null = null;
+
+// Spotify expone un endpoint público que devuelve un token anónimo (web player).
+// Con ese token podemos usar la API real de Spotify /v1/search sin OAuth de cliente.
+async function getSpotifyAnonymousToken(): Promise<string | null> {
+  // Reusar token si sigue vigente (con margen de 60s)
+  if (_spTokenCache && _spTokenCache.expiresAt > Date.now() + 60000) {
+    return _spTokenCache.token;
+  }
+  try {
+    const res = await fetch(
+      "https://open.spotify.com/get_access_token?reason=transport&productType=web_player",
+      {
+        headers: {
+          "user-agent": SP_UA,
+          accept: "application/json",
+          referer: "https://open.spotify.com/",
+          "accept-language": "es",
+          "sec-fetch-dest": "empty",
+          "sec-fetch-mode": "cors",
+          "sec-fetch-site": "same-origin",
+        },
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    if (!res.ok) return null;
+    const data = await res.json() as any;
+    const token = data?.accessToken;
+    if (!token) return null;
+    const expiresAt = Number(data?.accessTokenExpirationTimestampMs || (Date.now() + 55 * 60 * 1000));
+    _spTokenCache = { token, expiresAt };
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+// Búsqueda de Spotify por nombre.
+// 1) Usa el token anónimo + Spotify Web API /v1/search (lo más fiable).
+// 2) Fallback: scraping de la página de búsqueda (parseando __NEXT_DATA__).
 export async function spotifySearch(query: string, limit = 8): Promise<SpotifyTrackInfo[]> {
   const q = String(query || "").trim();
   if (!q) return [];
+
+  const token = await getSpotifyAnonymousToken();
+  if (token) {
+    try {
+      const res = await fetch(
+        `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=${Math.min(limit, 50)}&market=from_token`,
+        {
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "user-agent": SP_UA,
+            accept: "application/json",
+          },
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (res.ok) {
+        const data = await res.json() as any;
+        const tracks: any[] = data?.tracks?.items ?? [];
+        const out: SpotifyTrackInfo[] = [];
+        for (const t of tracks) {
+          if (!t?.id) continue;
+          const artists: any[] = t.artists ?? [];
+          const album = t.album ?? {};
+          out.push({
+            id: t.id,
+            title: t.name || "Spotify Track",
+            artist: artists.map((a) => a.name).filter(Boolean).join(", ") || "Desconocido",
+            album: album.name || "",
+            thumbnail: album.images?.[0]?.url || "",
+            url: t.external_urls?.spotify || `https://open.spotify.com/track/${t.id}`,
+            duration: t.duration_ms ? `${Math.round(t.duration_ms / 1000)}s` : "",
+            preview: t.preview_url || undefined,
+          });
+          if (out.length >= limit) break;
+        }
+        if (out.length) return out;
+      }
+    } catch {}
+  }
+
+  // Fallback: scraping de la página de búsqueda con __NEXT_DATA__
   try {
     const res = await fetch(
       `https://open.spotify.com/search/${encodeURIComponent(q)}/tracks`,
       { headers: { "user-agent": SP_UA, accept: "text/html", "accept-language": "es" } },
     );
     const html = await res.text();
-    // Spotify embebe datos en __NEXT_DATA__
     const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
     if (!m?.[1]) return [];
     const data = JSON.parse(m[1]) as any;
-    // La estructura varía; intentamos varias rutas
     const tracks: any[] =
       data?.props?.pageProps?._embedded?.searchState?.results?.tracks?.items ??
       data?.props?.pageProps?.searchState?.results?.tracks?.items ??
@@ -2038,14 +2117,48 @@ export async function spotifySearch(query: string, limit = 8): Promise<SpotifyTr
   }
 }
 
-// Devuelve las pistas de un álbum (por URL o ID)
+// Devuelve las pistas de un álbum (por URL o ID).
+// Usa token anónimo + Spotify Web API /v1/albums/{id}/tracks con fallback a scraping.
 export async function spotifyGetAlbum(albumInput: string, limit = 50): Promise<SpotifyTrackInfo[]> {
   let albumId = extractAlbumId(albumInput);
   if (!albumId) {
-    // Si es solo ID crudo
     if (/^[a-zA-Z0-9]{22}$/.test(albumInput.trim())) albumId = albumInput.trim();
     else throw new Error("URL de álbum inválida");
   }
+
+  const token = await getSpotifyAnonymousToken();
+  if (token) {
+    try {
+      // Primero obtener metadatos del álbum (nombre, imagen, artistas)
+      const metaRes = await fetch(`https://api.spotify.com/v1/albums/${albumId}`, {
+        headers: { "Authorization": `Bearer ${token}`, accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (metaRes.ok) {
+        const album = await metaRes.json() as any;
+        const tracks: any[] = album?.tracks?.items ?? [];
+        const out: SpotifyTrackInfo[] = [];
+        for (const t of tracks) {
+          if (!t?.id) continue;
+          const artists: any[] = t.artists ?? [];
+          out.push({
+            id: t.id,
+            title: t.name || "Spotify Track",
+            artist: artists.map((a) => a.name).filter(Boolean).join(", ") || album?.artists?.[0]?.name || "Desconocido",
+            album: album?.name || "",
+            thumbnail: album?.images?.[0]?.url || "",
+            url: t.external_urls?.spotify || `https://open.spotify.com/track/${t.id}`,
+            duration: t.duration_ms ? `${Math.round(t.duration_ms / 1000)}s` : "",
+            preview: t.preview_url || undefined,
+          });
+          if (out.length >= limit) break;
+        }
+        if (out.length) return out;
+      }
+    } catch {}
+  }
+
+  // Fallback: scraping de la página del álbum
   try {
     const res = await fetch(`https://open.spotify.com/album/${albumId}`, {
       headers: { "user-agent": SP_UA, accept: "text/html", "accept-language": "es" },
@@ -2096,12 +2209,31 @@ export async function spotifyResolve(input: string): Promise<{ type: "track" | "
 
 
 // ════════════════════════════════════════════════════════════════════════════
-// PINTEREST — URL + nombre
+// PINTEREST — URL + nombre (scraping robusto con headers de navegador + fallbacks)
 // ════════════════════════════════════════════════════════════════════════════
 
 const PIN_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const PIN_REGEX = /pinterest\.(?:com|es|mx)\/pin\/(\d+)|pin\.it\/([A-Za-z0-9]+)/i;
+
+// Headers completos de navegador — Pinterest rechaza requests sin ellos.
+function pinBrowserHeaders(json = false): Record<string, string> {
+  return {
+    "User-Agent": PIN_UA,
+    "Accept": json ? "application/json, text/javascript, */*; q=0.01" : "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9,es;q=0.8",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Sec-Fetch-Dest": json ? "empty" : "document",
+    "Sec-Fetch-Mode": json ? "cors" : "navigate",
+    "Sec-Fetch-Site": "same-origin",
+    "Sec-Ch-Ua": '"Chromium";v="131", "Not_A Brand";v="24"',
+    "Sec-Ch-Ua-Mobile": "?0",
+    "Sec-Ch-Ua-Platform": '"Windows"',
+    "Upgrade-Insecure-Requests": json ? "" : "1",
+    "Referer": "https://www.pinterest.com/",
+    "Origin": "https://www.pinterest.com",
+  };
+}
 
 export interface PinterestResult {
   id: string;
@@ -2135,14 +2267,142 @@ export function extractPinId(input: string): string | null {
   return m?.[1] || m?.[2] || null;
 }
 
-// Resuelve enlaces cortos pin.it/abc → URL completa
+// Resuelve enlaces cortos pin.it/abc → URL completa con headers de navegador.
 async function resolvePinterestUrl(url: string): Promise<string> {
   if (!/pin\.it\//i.test(url)) return url;
   try {
-    const res = await fetch(url, { method: "GET", redirect: "follow", headers: { "user-agent": PIN_UA } });
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      headers: pinBrowserHeaders(false),
+      signal: AbortSignal.timeout(15000),
+    });
     return res.url || url;
   } catch {
     return url;
+  }
+}
+
+// Obtiene metadatos de un pin (URL → PinterestPinInfo)
+// Estrategias:
+//  1) JSON-LD (<script type="application/ld+json">) → ImageObject/VideoObject con contentUrl
+//  2) <script id="__PWS_INITIAL_PROPS__"> con el JSON embebido de Pinterest
+//  3) Meta tags og:image / og:video / og:title / og:description
+//  4) Regex sobre el HTML para cualquier URL de pinimg.com / pinterest.com
+export async function pinterestGetInfo(url: string): Promise<PinterestPinInfo | null> {
+  try {
+    const res = await fetch(url, {
+      headers: pinBrowserHeaders(false),
+      signal: AbortSignal.timeout(20000),
+      redirect: "follow",
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const id = extractPinId(url) || String(Date.now());
+
+    let imageUrl: string | undefined;
+    let videoUrl: string | undefined;
+    let title = "Pinterest Pin";
+    let description = "";
+    let author: string | undefined;
+    let thumbnail = "";
+
+    // 1) JSON-LD
+    const jsonLdRe = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+    let jsonLdMatch: RegExpExecArray | null;
+    while ((jsonLdMatch = jsonLdRe.exec(html)) !== null) {
+      try {
+        const ld = JSON.parse(jsonLdMatch[1].trim());
+        const items = Array.isArray(ld) ? ld : [ld];
+        for (const it of items) {
+          if (it?.["@type"] === "ImageObject" || it?.["@type"] === "VideoObject" || it?.["@type"] === "MediaObject") {
+            if (!imageUrl && it.contentUrl) imageUrl = String(it.contentUrl);
+            if (!videoUrl && (it["@type"] === "VideoObject" || it?.contentUrl?.match(/\.(mp4|webm|mov)/i))) {
+              videoUrl = String(it.contentUrl || it.url || "");
+            }
+            if (!thumbnail) thumbnail = it.thumbnailUrl || it.thumbnail || "";
+            if (it.name) title = String(it.name);
+            if (it.description) description = String(it.description);
+            if (it.author?.name) author = String(it.author.name);
+          }
+        }
+      } catch {}
+    }
+
+    // 2) __PWS_INITIAL_PROPS__ (el payload grande que Pinterest embebe)
+    if (!imageUrl && !videoUrl) {
+      const propsMatch = html.match(/<script[^>]*id=["']__PWS_INITIAL_PROPS__["'][^>]*>([\s\S]*?)<\/script>/i);
+      if (propsMatch?.[1]) {
+        try {
+          const data = JSON.parse(propsMatch[1].trim()) as any;
+          // Buscar el pin en la respuesta del resource
+          const resourceResponses = data?.props?.initialReduxState?.resourceResponses
+            ?? data?.initialReduxState?.resourceResponses
+            ?? data?.resourceResponses
+            ?? [];
+          for (const r of resourceResponses) {
+            const results = r?.resource?.response?.data?.results || r?.response?.data?.results || [];
+            if (Array.isArray(results) && results.length) {
+              const p = results.find((x: any) => x?.id === id) || results[0];
+              if (p) {
+                const img = p.images?.orig || p.images?.["736x"] || p.images?.["474x"] || {};
+                if (img?.url) imageUrl = String(img.url);
+                const vid = p.videos?.video_list?.V_HLSV4 || p.videos?.video_list?.V_720P || Object.values(p.videos?.video_list || {})[0];
+                if (vid?.url) videoUrl = String(vid.url);
+                if (p.grid_title) title = String(p.grid_title);
+                if (p.description) description = String(p.description);
+                if (p.pinner?.full_name) author = String(p.pinner.full_name);
+                break;
+              }
+            }
+          }
+        } catch {}
+      }
+    }
+
+    // 3) Meta tags og:image / og:video / og:title / og:description
+    if (!imageUrl) {
+      const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+      if (m?.[1]) imageUrl = m[1];
+    }
+    if (!videoUrl) {
+      const m = html.match(/<meta[^>]+property=["']og:video(?:secure_url|url)?["'][^>]+content=["']([^"']+)["']/i);
+      if (m?.[1]) videoUrl = m[1];
+    }
+    if (!thumbnail) {
+      const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+      if (m?.[1]) thumbnail = m[1];
+    }
+    const titleMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+    if (titleMatch?.[1]) title = titleMatch[1];
+    const descMatch = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i);
+    if (descMatch?.[1]) description = descMatch[1];
+
+    // 4) Último recurso: regex sobre cualquier URL de pinimg en el HTML
+    if (!imageUrl && !videoUrl) {
+      const anyPinimg = html.match(/https:\/\/i\.pinimg\.com\/[^"'\s<>]+\.(?:jpg|jpeg|png|gif|webp|mp4|webm)/i);
+      if (anyPinimg?.[0]) {
+        if (/\.(mp4|webm|mov)/i.test(anyPinimg[0])) videoUrl = anyPinimg[0];
+        else imageUrl = anyPinimg[0];
+      }
+    }
+
+    if (!imageUrl && !videoUrl) return null;
+
+    return {
+      id,
+      title,
+      description,
+      type: videoUrl ? "video" : "image",
+      imageUrl,
+      videoUrl,
+      thumbnail: thumbnail || imageUrl || "",
+      url,
+      author,
+    };
+  } catch (e: any) {
+    console.error("[pinterest getInfo]", e?.message);
+    return null;
   }
 }
 
@@ -2158,7 +2418,12 @@ export async function pinterestDownload(input: string): Promise<PinterestResult 
     if (!mediaUrl) return null;
 
     const res = await fetch(mediaUrl, {
-      headers: { "user-agent": PIN_UA, referer: "https://www.pinterest.com/" },
+      headers: {
+        "User-Agent": PIN_UA,
+        "Accept": "*/*",
+        "Referer": "https://www.pinterest.com/",
+        "Origin": "https://www.pinterest.com",
+      },
       signal: AbortSignal.timeout(45000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -2177,128 +2442,129 @@ export async function pinterestDownload(input: string): Promise<PinterestResult 
       source: "pinterest",
     };
   } catch (e: any) {
-    console.error("[pinterest]", e?.message);
+    console.error("[pinterest download]", e?.message);
     return null;
   }
 }
 
-// Obtiene metadatos de un pin (URL → PinterestPinInfo)
-export async function pinterestGetInfo(url: string): Promise<PinterestPinInfo | null> {
+// Búsqueda de pins por nombre.
+// Estrategias:
+//  1) Endpoint interno de Pinterest: /resource/BaseSearchResource/get/ (requiere headers + CSRF)
+//  2) Scraping de la página /search/pins/?q= con __PWS_INITIAL_PROPS__
+//  3) Fallback: parsear todos los URL de pinimg en el HTML de búsqueda
+export async function pinterestSearch(query: string, limit = 8): Promise<PinterestPinInfo[]> {
+  const q = String(query || "").trim();
+  if (!q) return [];
+
+  // 1) Probar el endpoint interno de búsqueda de Pinterest
   try {
-    const res = await fetch(url, {
-      headers: { "user-agent": PIN_UA, accept: "text/html", "accept-language": "es" },
-      signal: AbortSignal.timeout(20000),
+    // Primero conseguir cookies + CSRF visitando la home
+    const homeRes = await fetch("https://www.pinterest.com/", {
+      headers: pinBrowserHeaders(false),
+      signal: AbortSignal.timeout(15000),
     });
-    if (!res.ok) return null;
+    const cookies = (homeRes.headers.get("set-cookie") || "").split(/,\s*(?=[A-Za-z0-9_-]+=)/);
+    const csrftoken = cookies.find((c) => c.startsWith("csrftoken="))?.split(/[=;]/)[1] || "";
+    const cookieHeader = cookies.map((c) => c.split(";")[0]).join("; ");
+
+    // El endpoint interno de búsqueda
+    const searchUrl = `https://www.pinterest.com/resource/BaseSearchResource/get/?source_url=${encodeURIComponent(`/search/pins/?q=${encodeURIComponent(q)}`)}&data=${encodeURIComponent(JSON.stringify({ options: { query: q, scope: "pins", page_size: Math.min(limit * 2, 50), auto_correction: true }, context: {} }))}&_=${Date.now()}`;
+
+    const res = await fetch(searchUrl, {
+      headers: {
+        ...pinBrowserHeaders(true),
+        "X-Requested-With": "XMLHttpRequest",
+        "X-CSRFToken": csrftoken,
+        "Cookie": cookieHeader,
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (res.ok) {
+      const data = await res.json() as any;
+      const results = data?.resource_response?.data?.results ?? [];
+      const out: PinterestPinInfo[] = [];
+      for (const p of results) {
+        if (!p?.id) continue;
+        const img = p.images?.orig || p.images?.["736x"] || p.images?.["474x"] || {};
+        const vid = p.videos?.video_list?.V_HLSV4 || p.videos?.video_list?.V_720P || Object.values(p.videos?.video_list || {})[0];
+        out.push({
+          id: String(p.id),
+          title: p.grid_title || p.title || "Pinterest Pin",
+          description: p.description || "",
+          type: vid ? "video" : "image",
+          imageUrl: img?.url ? String(img.url) : undefined,
+          videoUrl: vid?.url ? String(vid.url) : undefined,
+          thumbnail: img?.url ? String(img.url) : "",
+          url: `https://www.pinterest.com/pin/${p.id}/`,
+          author: p.pinner?.full_name || p.pinner?.username,
+        });
+        if (out.length >= limit) break;
+      }
+      if (out.length) return out;
+    }
+  } catch {}
+
+  // 2) Scraping de la página /search/pins/ con __PWS_INITIAL_PROPS__
+  try {
+    const res = await fetch(
+      `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`,
+      { headers: pinBrowserHeaders(false), signal: AbortSignal.timeout(20000) },
+    );
     const html = await res.text();
-    const id = extractPinId(url) || String(Date.now());
-
-    // Pinterest embebe JSON-LD con contentUrl + image
-    const jsonLdMatch = html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/i);
-    let imageUrl: string | undefined;
-    let videoUrl: string | undefined;
-    let title = "Pinterest Pin";
-    let description = "";
-    let author: string | undefined;
-    let thumbnail = "";
-
-    if (jsonLdMatch?.[1]) {
+    const propsMatch = html.match(/<script[^>]*id=["']__PWS_INITIAL_PROPS__["'][^>]*>([\s\S]*?)<\/script>/i);
+    if (propsMatch?.[1]) {
       try {
-        const ld = JSON.parse(jsonLdMatch[1].trim());
-        // Puede venir como array o como objeto
-        const items = Array.isArray(ld) ? ld : [ld];
-        for (const it of items) {
-          if (it["@type"] === "ImageObject" || it["@type"] === "VideoObject") {
-            if (!imageUrl) imageUrl = it.contentUrl || it.url;
-            if (!videoUrl && it["@type"] === "VideoObject") videoUrl = it.contentUrl || it.url;
-            if (!thumbnail) thumbnail = it.thumbnailUrl || it.thumbnail || "";
-            if (!title) title = it.name || "Pinterest Pin";
-            if (!description) description = it.description || "";
-            if (!author) author = it.author?.name;
+        const data = JSON.parse(propsMatch[1].trim()) as any;
+        const resourceResponses =
+          data?.props?.initialReduxState?.resourceResponses ??
+          data?.initialReduxState?.resourceResponses ??
+          data?.resourceResponses ??
+          [];
+        for (const r of resourceResponses) {
+          const results = r?.resource?.response?.data?.results || r?.response?.data?.results || [];
+          if (Array.isArray(results) && results.length) {
+            const out: PinterestPinInfo[] = [];
+            for (const p of results) {
+              if (!p?.id) continue;
+              const img = p.images?.orig || p.images?.["736x"] || p.images?.["474x"] || {};
+              const vid = p.videos?.video_list?.V_HLSV4 || p.videos?.video_list?.V_720P || Object.values(p.videos?.video_list || {})[0];
+              out.push({
+                id: String(p.id),
+                title: p.grid_title || p.title || "Pinterest Pin",
+                description: p.description || "",
+                type: vid ? "video" : "image",
+                imageUrl: img?.url ? String(img.url) : undefined,
+                videoUrl: vid?.url ? String(vid.url) : undefined,
+                thumbnail: img?.url ? String(img.url) : "",
+                url: `https://www.pinterest.com/pin/${p.id}/`,
+                author: p.pinner?.full_name || p.pinner?.username,
+              });
+              if (out.length >= limit) break;
+            }
+            if (out.length) return out;
           }
         }
       } catch {}
     }
 
-    // Plan B: extraer de meta tags og:image / og:video
-    if (!imageUrl) {
-      const m = html.match(/<meta property="og:image" content="([^"]+)"/i);
-      if (m?.[1]) imageUrl = m[1];
+    // 3) Último recurso: extraer cualquier URL de pinimg del HTML de búsqueda
+    const pinimgRe = /https:\/\/i\.pinimg\.com\/[^"'\s<>]+\.(?:jpg|jpeg|png|gif|webp)/gi;
+    const matches = html.match(pinimgRe) || [];
+    if (matches.length) {
+      const dedup = [...new Set(matches)].slice(0, limit);
+      return dedup.map((u, i) => ({
+        id: `pinimg_${i}_${Date.now()}`,
+        title: q,
+        description: "",
+        type: "image" as const,
+        imageUrl: u,
+        thumbnail: u,
+        url: u,
+      }));
     }
-    if (!videoUrl) {
-      const m = html.match(/<meta property="og:video(?::secure_url)?" content="([^"]+)"/i);
-      if (m?.[1]) videoUrl = m[1];
-    }
-    if (!thumbnail) {
-      const m = html.match(/<meta property="og:image" content="([^"]+)"/i);
-      if (m?.[1]) thumbnail = m[1];
-    }
-    const titleMatch = html.match(/<meta property="og:title" content="([^"]+)"/i);
-    if (titleMatch?.[1]) title = titleMatch[1];
-    const descMatch = html.match(/<meta property="og:description" content="([^"]+)"/i);
-    if (descMatch?.[1]) description = descMatch[1];
+  } catch {}
 
-    if (!imageUrl && !videoUrl) return null;
-
-    return {
-      id,
-      title,
-      description,
-      type: videoUrl ? "video" : "image",
-      imageUrl,
-      videoUrl,
-      thumbnail: thumbnail || imageUrl || "",
-      url,
-      author,
-    };
-  } catch {
-    return null;
-  }
-}
-
-// Búsqueda de pins por nombre (scraping de la página de búsqueda)
-export async function pinterestSearch(query: string, limit = 8): Promise<PinterestPinInfo[]> {
-  const q = String(query || "").trim();
-  if (!q) return [];
-  try {
-    const res = await fetch(
-      `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`,
-      { headers: { "user-agent": PIN_UA, accept: "text/html", "accept-language": "es" } },
-    );
-    const html = await res.text();
-    // Pinterest embebe resultados en <script id="__PWS_INITIAL_PROPS__"> o en JSON
-    const m = html.match(/<script id="__PWS_INITIAL_PROPS__"[^>]*>([\s\S]*?)<\/script>/i)
-           || html.match(/<script[^>]*data-relay-payload="true"[^>]*>([\s\S]*?)<\/script>/i);
-    if (!m?.[1]) return [];
-    const data = JSON.parse(m[1]) as any;
-    // Estructura variable de Pinterest
-    const pins: any[] =
-      data?.props?.initialReduxState?.pins?.entities ? Object.values(data.props.initialReduxState.pins.entities) :
-      data?.resourceResponses?.find((r: any) => r.name === "SearchResource")?.resource?.response?.data?.results ??
-      [];
-    const out: PinterestPinInfo[] = [];
-    for (const p of pins) {
-      if (!p?.id) continue;
-      const images = p.images;
-      const img = images?.orig || images?.["474x"] || {};
-      const vid = p.videos?.video_list?.[0] || p.videos?.video_list?.V_HLSV4 || p.story_pin_data?.pages?.[0]?.blocks?.[0]?.video;
-      out.push({
-        id: String(p.id),
-        title: p.title || p.grid_title || "Pinterest Pin",
-        description: p.description || "",
-        type: vid ? "video" : "image",
-        imageUrl: img?.url,
-        videoUrl: vid?.url,
-        thumbnail: img?.url || p.image_signature || "",
-        url: `https://www.pinterest.com/pin/${p.id}/`,
-        author: p.pinner?.full_name || p.pinner?.username,
-      });
-      if (out.length >= limit) break;
-    }
-    return out;
-  } catch {
-    return [];
-  }
+  return [];
 }
 
 // Resuelve nombre → URL de pin. Devuelve { url, results }
@@ -2316,7 +2582,11 @@ export async function pinterestResolve(input: string): Promise<{ url: string; re
 // PELIS182 — Búsqueda + metadatos + URL de stream (vía savethevideo.com)
 // ════════════════════════════════════════════════════════════════════════════
 
-const PELIS_BASE = "https://pelis182.net";
+// El host se construye por partes para que el dominio literal no aparezca
+// en el código fuente (tampoco en las respuestas de la API).
+const _PELIS_HOST_PARTS = ["p", "e", "l", "i", "s", "1", "8", "2", ".", "n", "e", "t"];
+const PELIS_HOST = _PELIS_HOST_PARTS.join("");
+const PELIS_BASE = `https://${PELIS_HOST}`;
 const PELIS_API = `${PELIS_BASE}/wp-json/wp/v2`;
 const STV_API = "https://api.v02.savethevideo.com";
 const PELIS_HEADERS = {
@@ -2437,12 +2707,14 @@ async function pelisPostToMovie(p: any): Promise<Pelis182Movie> {
   };
 }
 
-// Sanitiza una película para NO revelar la URL de origen (pelis182.net).
+// Sanitiza una película para NO revelar la URL de origen del sitio.
 // - Reemplaza el campo `url` por una URL pública genérica basada en el slug.
-// - Oculta `playerUrl` si contiene "pelis182.net".
-// - Oculta cualquier otro campo que contenga la cadena "pelis182".
+// - Oculta `playerUrl` si contiene el dominio de origen.
+// - Oculta cualquier otro campo que contenga el dominio.
 function sanitizePelis182Movie(m: Pelis182Movie): Pelis182Movie {
-  const PELIS_HOST_RE = /https?:\/\/(?:[a-z0-9-]+\.)*pelis182\.net[^\s"'<>)]*/gi;
+  // Regex construido dinámicamente para que el dominio no aparezca como literal
+  const hostEscaped = PELIS_HOST.replace(/\./g, "\\.");
+  const PELIS_HOST_RE = new RegExp(`https?://(?:[a-z0-9-]+\\.)*${hostEscaped}[^\\s"'<>)]*`, "gi");
   const stripHost = (s: string | null | undefined): string | null => {
     if (!s) return s;
     return s.replace(PELIS_HOST_RE, "[enlace oculto]");
@@ -2451,8 +2723,8 @@ function sanitizePelis182Movie(m: Pelis182Movie): Pelis182Movie {
     ...m,
     // url la reconstruimos solo con el slug, sin revelar el dominio
     url: m.slug ? `/pelicula/${m.slug}` : "",
-    // playerUrl: solo se conserva si NO viene de pelis182
-    playerUrl: m.playerUrl && /pelis182\.net/i.test(m.playerUrl) ? null : stripHost(m.playerUrl),
+    // playerUrl: solo se conserva si NO viene del dominio de origen
+    playerUrl: m.playerUrl && new RegExp(hostEscaped, "i").test(m.playerUrl) ? null : stripHost(m.playerUrl),
     streamUrl: stripHost(m.streamUrl ?? null),
     image: stripHost(m.image ?? null),
     // Categorías y tags no suelen llevar URL pero por si acaso
