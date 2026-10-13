@@ -1568,8 +1568,6 @@ export const API_ENDPOINTS: { id: string; label: string; short: string }[] = [
   { id: "facebook", label: "Facebook", short: "FB" },
   { id: "youtube", label: "YouTube", short: "YT" },
   { id: "tiktok", label: "TikTok", short: "TT" },
-  { id: "sticker", label: "Sticker", short: "ST" },
-  { id: "ali", label: "Ali · AI Image", short: "ALI" },
 ];
 
 export const API_ENDPOINT_IDS = API_ENDPOINTS.map((e) => e.id);
