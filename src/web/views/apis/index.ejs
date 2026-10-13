@@ -196,37 +196,6 @@
         <span class="badge badge-secondary">GET</span>
         <i class="fas fa-chevron-right"></i>
       </button>
-      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('sticker')">
-        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9)"><i class="fas fa-sticky-note"></i></span>
-        <span class="apis-endpoint-info">
-          <span class="apis-endpoint-path">/api/v1/sticker</span>
-          <span class="apis-endpoint-desc">Crea stickers desde imágenes/gifs</span>
-        </span>
-        <span class="badge badge-secondary">GET</span>
-        <i class="fas fa-chevron-right"></i>
-      </button>
-    </div>
-  </div>
-
-  <!-- ─── Zona IA ─── -->
-  <div class="card apis-zone-card" id="zona-ia" style="margin-top:20px">
-    <div class="card-header">
-      <h2><i class="fas fa-wand-magic-sparkles" style="color:#a855f7"></i> IA</h2>
-      <span class="badge badge-info">Crear imágenes</span>
-    </div>
-    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
-      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('ali')">
-        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#7c3aed,#a855f7,#ec4899)"><i class="fas fa-wand-magic-sparkles"></i></span>
-        <span class="apis-endpoint-info">
-          <span class="apis-endpoint-path"><strong>Ali · AI Image</strong></span>
-          <span class="apis-endpoint-desc">Crear imágenes con IA desde un prompt</span>
-        </span>
-        <span class="badge badge-secondary"><%= (() => { const key = keys[0]; const limit = key && key.endpointLimits && ('ali' in key.endpointLimits) ? key.endpointLimits.ali : (plan.caps.ali ?? 35); const used = key && key.usageToday && key.usageToday.ali ? key.usageToday.ali : 0; return used + ' / ' + (limit === -1 ? '∞' : limit); })() %></span>
-        <i class="fas fa-chevron-right"></i>
-      </button>
-      <p style="font-size:.76rem;color:var(--text-muted);margin:2px 2px 0">
-        Usa tu API key para generar imágenes. Abre <strong>Ali · AI Image</strong> para ver la URL, parámetros y ejemplos.
-      </p>
     </div>
   </div>
 
@@ -483,12 +452,16 @@ const buffer = Buffer.from(await res.arrayBuffer());
     title: "Descargar de YouTube",
     icon: "fab fa-youtube",
     color: "linear-gradient(135deg,#ff0000,#b30000)",
-    desc: "Descarga video (mp4) o audio (mp3) de YouTube. Agregá &type=audio para bajar solo el audio. Cada descarga cuenta contra el límite diario de esta API en tu key.",
-    url: function () { return API_BASE + "/api/v1/dl/youtube?url=<link_de_youtube>&key=" + getDocKey() + "&type=video"; },
+    desc: "Descarga video (mp4) o audio (mp3) de YouTube. Acepta tanto URLs completas (watch?v=, youtu.be/, shorts/) como TEXTO de búsqueda — si mandás texto, busca en YouTube y descarga el primer resultado. Agregá &type=audio para bajar solo el audio. Cada descarga cuenta contra el límite diario de esta API en tu key.",
+    url: function () { return API_BASE + "/api/v1/dl/youtube?url=<link_o_texto>&key=" + getDocKey() + "&type=video"; },
     code: function (key) {
       return {
         javascript: `// type=video (por defecto) o type=audio
-fetch("${API_BASE}/api/v1/dl/youtube?url=" + encodeURIComponent(url) + "&key=${key}&type=video")
+// Acepta URL de YouTube o texto de búsqueda:
+const input = "https://www.youtube.com/watch?v=XXXXXXXXXXX";
+// const input = "bad bunny titi me pregunto";  // ← también funciona
+
+fetch("${API_BASE}/api/v1/dl/youtube?url=" + encodeURIComponent(input) + "&key=${key}&type=video")
   .then(res => res.blob())
   .then(blob => {
     const a = document.createElement("a");
@@ -498,15 +471,22 @@ fetch("${API_BASE}/api/v1/dl/youtube?url=" + encodeURIComponent(url) + "&key=${k
   });`,
         python: `import requests
 
-url = "https://www.youtube.com/watch?v=XXXXXXXXXXX"
+# Puede ser URL o texto:
+input_text = "https://www.youtube.com/watch?v=XXXXXXXXXXX"
+# input_text = "bad bunny titi me preguntó"  # <- tambien funciona
+
 r = requests.get(
     "${API_BASE}/api/v1/dl/youtube",
-    params={"url": url, "key": "${key}", "type": "video"}  # o "audio"
+    params={"url": input_text, "key": "${key}", "type": "video"}  # o "audio"
 )
 with open("video.mp4", "wb") as f:
     f.write(r.content)`,
-        typescript: `const res = await fetch(
-  \`${API_BASE}/api/v1/dl/youtube?url=\${encodeURIComponent(url)}&key=${key}&type=video\`
+        typescript: `// Acepta URL de YouTube o texto de búsqueda:
+const input = "https://www.youtube.com/watch?v=XXXXXXXXXXX";
+// const input = "bad bunny titi me pregunto";  // <- tambien funciona
+
+const res = await fetch(
+  \`${API_BASE}/api/v1/dl/youtube?url=\${encodeURIComponent(input)}&key=${key}&type=video\`
 );
 const buffer = Buffer.from(await res.arrayBuffer());
 // buffer ya es el video/audio listo para guardar o enviar`,
@@ -562,53 +542,6 @@ const buffer = Buffer.from(await res.arrayBuffer());
 
 const profile = await fetch(\`${API_BASE}/api/v1/tiktok/profile?user=nasa&key=${key}\`).then(r => r.json());
 const search = await fetch(\`${API_BASE}/api/v1/tiktok/search?q=nasa&key=${key}\`).then(r => r.json());`,
-      };
-    },
-  },
-  sticker: {
-    title: "Crear sticker",
-    icon: "fas fa-sticky-note",
-    color: "linear-gradient(135deg,#8b5cf6,#6d28d9)",
-    desc: "Convierte una imagen o GIF en un sticker WebP. Cada sticker cuenta contra el límite diario de esta API en tu key.",
-    url: function () { return API_BASE + "/api/v1/sticker?url=<link_de_imagen_o_gif>&key=" + getDocKey(); },
-    code: function (key) {
-      return {
-        javascript: `fetch("${API_BASE}/api/v1/sticker?url=" + encodeURIComponent(url) + "&key=${key}")
-  .then(res => res.blob())
-  .then(blob => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "sticker.webp";
-    a.click();
-  });`,
-        python: `import requests
-
-url = "https://ejemplo.com/imagen.jpg"
-r = requests.get(
-    "${API_BASE}/api/v1/sticker",
-    params={"url": url, "key": "${key}"}
-)
-with open("sticker.webp", "wb") as f:
-    f.write(r.content)`,
-        typescript: `const res = await fetch(
-  \`${API_BASE}/api/v1/sticker?url=\${encodeURIComponent(url)}&key=${key}\`
-);
-const buffer = Buffer.from(await res.arrayBuffer());
-// buffer es el sticker WebP listo para usar`,
-      };
-    },
-  },
-  ali: {
-    title: "Ali · AI Image",
-    icon: "fas fa-wand-magic-sparkles",
-    color: "linear-gradient(135deg,#7c3aed,#a855f7,#ec4899)",
-    desc: "Genera imágenes con IA a partir de un prompt. Usa ?prompt= o ?q= y opcionalmente ?negative= y ?resolution=. Cada generación cuenta contra el límite diario de Ali · AI Image.",
-    url: function () { return API_BASE + "/api/v1/ali?prompt=un%20guerrero%20anime&key=" + getDocKey(); },
-    code: function (key) {
-      return {
-        javascript: 'const prompt = "un guerrero anime con espada negra";\n\nfetch("' + API_BASE + '/api/v1/ali?prompt=" + encodeURIComponent(prompt) + "&key=' + key + '")\n  .then(res => res.blob())\n  .then(blob => {\n    const imageUrl = URL.createObjectURL(blob);\n    document.querySelector("#resultado").src = imageUrl;\n  });',
-        python: 'import requests\n\nprompt = "un guerrero anime con espada negra"\nr = requests.get("' + API_BASE + '/api/v1/ali", params={"prompt": prompt, "key": "' + key + '", "resolution": "768x768"})\nr.raise_for_status()\nwith open("ali.png", "wb") as f:\n    f.write(r.content)',
-        typescript: 'const prompt = "un guerrero anime con espada negra";\n\nconst url = "' + API_BASE + '/api/v1/ali?prompt=" + encodeURIComponent(prompt) + "&key=' + key + '&resolution=768x768";\nconst res = await fetch(url);\nif (!res.ok) throw new Error("HTTP " + res.status);\nconst image = Buffer.from(await res.arrayBuffer());\n// image contiene el PNG generado por Ali · AI Image',
       };
     },
   },
