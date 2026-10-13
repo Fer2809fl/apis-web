@@ -684,7 +684,7 @@ const buffer = Buffer.from(await res.arrayBuffer());
     title: "Pelis182",
     icon: "fas fa-film",
     color: "linear-gradient(135deg,#ff8c00,#ff4500)",
-    desc: "Busca películas en pelis182.net y devuelve metadatos + URL del reproductor. NO descarga el archivo completo (sería demasiado lento para una API HTTP). Endpoints: /api/v1/pelis182/search?q= para buscar, /api/v1/pelis182/movie?slug= para metadatos de una película (incluye playerUrl para usar externamente).",
+    desc: "Busca películas y devuelve metadatos + URL del reproductor (la URL de origen está oculta por privacidad). NO descarga el archivo completo (sería demasiado lento para una API HTTP). Endpoints: /api/v1/pelis182/search?q= para buscar, /api/v1/pelis182/movie?slug= para metadatos de una película (incluye playerUrl para usar externamente).",
     url: function () { return API_BASE + "/api/v1/pelis182/search?q=avatar&key=" + getDocKey(); },
     code: function (key) {
       return {
