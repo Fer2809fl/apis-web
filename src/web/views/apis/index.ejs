@@ -182,7 +182,7 @@
         <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#ff0000,#b30000)"><i class="fab fa-youtube"></i></span>
         <span class="apis-endpoint-info">
           <span class="apis-endpoint-path">/api/v1/dl/youtube</span>
-          <span class="apis-endpoint-desc">Video (mp4) o audio (mp3)</span>
+          <span class="apis-endpoint-desc">URL o texto → video (mp4) o audio (mp3)</span>
         </span>
         <span class="badge badge-secondary">GET</span>
         <i class="fas fa-chevron-right"></i>
@@ -191,7 +191,43 @@
         <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#010101,#25f4ee,#fe2c55)"><i class="fab fa-tiktok"></i></span>
         <span class="apis-endpoint-info">
           <span class="apis-endpoint-path">/api/v1/dl/tiktok</span>
-          <span class="apis-endpoint-desc">Videos, perfil y búsqueda</span>
+          <span class="apis-endpoint-desc">URL o texto → video, audio o fotos</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('spotify')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#1db954,#1ed760)"><i class="fab fa-spotify"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/dl/spotify</span>
+          <span class="apis-endpoint-desc">URL o nombre → MP3 320kbps. Álbumes disponibles.</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('pinterest')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#e60023,#bd081c)"><i class="fab fa-pinterest"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/dl/pinterest</span>
+          <span class="apis-endpoint-desc">URL o nombre → imagen o video</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('pelis182')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#ff8c00,#ff4500)"><i class="fas fa-film"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/pelis182/search</span>
+          <span class="apis-endpoint-desc">Busca películas y devuelve metadatos + URL de stream</span>
+        </span>
+        <span class="badge badge-secondary">GET</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('rule34')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#ff6ec7,#c2185b)"><i class="fas fa-heart"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/rule34</span>
+          <span class="apis-endpoint-desc">3 resultados aleatorios por tags</span>
         </span>
         <span class="badge badge-secondary">GET</span>
         <i class="fas fa-chevron-right"></i>
@@ -542,6 +578,189 @@ const buffer = Buffer.from(await res.arrayBuffer());
 
 const profile = await fetch(\`${API_BASE}/api/v1/tiktok/profile?user=nasa&key=${key}\`).then(r => r.json());
 const search = await fetch(\`${API_BASE}/api/v1/tiktok/search?q=nasa&key=${key}\`).then(r => r.json());`,
+      };
+    },
+  },
+  spotify: {
+    title: "Spotify",
+    icon: "fab fa-spotify",
+    color: "linear-gradient(135deg,#1db954,#1ed760)",
+    desc: "Descarga MP3 a 320kbps de canciones de Spotify. Acepta URL de track (open.spotify.com/track/...) o nombre — si mandás texto, busca en Spotify y descarga el primer resultado. También: /api/v1/spotify/search?q= para solo buscar, y /api/v1/spotify/album?url= para listar las pistas de un álbum.",
+    url: function () { return API_BASE + "/api/v1/dl/spotify?url=<link_o_nombre>&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `// Acepta URL de track o nombre de canción:
+const input = "https://open.spotify.com/track/XXXXX";
+// const input = "bad bunny titi me pregunto";  // también funciona
+
+fetch("${API_BASE}/api/v1/dl/spotify?url=" + encodeURIComponent(input) + "&key=${key}")
+  .then(res => res.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "spotify.mp3";
+    a.click();
+  });
+
+// Búsqueda pura:
+fetch("${API_BASE}/api/v1/spotify/search?q=bad bunny&key=${key}")
+  .then(r => r.json()).then(console.log);
+
+// Álbum:
+fetch("${API_BASE}/api/v1/spotify/album?url=https://open.spotify.com/album/XXX&key=${key}")
+  .then(r => r.json()).then(console.log);`,
+        python: `import requests
+
+# URL o nombre:
+input_text = "https://open.spotify.com/track/XXXXX"
+# input_text = "bad bunny titi me pregunto"  # también funciona
+
+r = requests.get(
+    "${API_BASE}/api/v1/dl/spotify",
+    params={"url": input_text, "key": "${key}"}
+)
+with open("spotify.mp3", "wb") as f:
+    f.write(r.content)
+
+# Búsqueda:
+print(requests.get("${API_BASE}/api/v1/spotify/search", params={"q": "bad bunny", "key": "${key}"}).json())
+
+# Álbum:
+print(requests.get("${API_BASE}/api/v1/spotify/album", params={"url": "https://open.spotify.com/album/XXX", "key": "${key}"}).json())`,
+        typescript: `const input = "https://open.spotify.com/track/XXXXX";
+// const input = "bad bunny titi me pregunto";  // también funciona
+
+const res = await fetch(
+  \`${API_BASE}/api/v1/dl/spotify?url=\${encodeURIComponent(input)}&key=${key}\`
+);
+const buffer = Buffer.from(await res.arrayBuffer());
+// buffer es el MP3 a 320kbps`,
+      };
+    },
+  },
+  pinterest: {
+    title: "Pinterest",
+    icon: "fab fa-pinterest",
+    color: "linear-gradient(135deg,#e60023,#bd081c)",
+    desc: "Descarga imágenes o videos de Pinterest. Acepta URL de pin (pinterest.com/pin/... o pin.it/...) o nombre — si mandás texto, busca en Pinterest y descarga el primer resultado. También: /api/v1/pinterest/search?q= para solo buscar, y /api/v1/pinterest/info?url= para metadatos.",
+    url: function () { return API_BASE + "/api/v1/dl/pinterest?url=<link_o_nombre>&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `// URL de pin o nombre:
+const input = "https://www.pinterest.com/pin/XXXXX";
+// const input = "fotos de paisajes";  // también funciona
+
+fetch("${API_BASE}/api/v1/dl/pinterest?url=" + encodeURIComponent(input) + "&key=${key}")
+  .then(res => res.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "pinterest.jpg";  // o .mp4 si es video
+    a.click();
+  });`,
+        python: `import requests
+
+# URL o nombre:
+input_text = "https://www.pinterest.com/pin/XXXXX"
+# input_text = "fotos de paisajes"  # también funciona
+
+r = requests.get(
+    "${API_BASE}/api/v1/dl/pinterest",
+    params={"url": input_text, "key": "${key}"}
+)
+ext = ".mp4" if r.headers.get("Content-Type","").startswith("video") else ".jpg"
+with open("pinterest" + ext, "wb") as f:
+    f.write(r.content)`,
+        typescript: `const input = "https://www.pinterest.com/pin/XXXXX";
+const res = await fetch(
+  \`${API_BASE}/api/v1/dl/pinterest?url=\${encodeURIComponent(input)}&key=${key}\`
+);
+const buffer = Buffer.from(await res.arrayBuffer());
+// buffer es la imagen o video listo para usar`,
+      };
+    },
+  },
+  pelis182: {
+    title: "Pelis182",
+    icon: "fas fa-film",
+    color: "linear-gradient(135deg,#ff8c00,#ff4500)",
+    desc: "Busca películas en pelis182.net y devuelve metadatos + URL del reproductor. NO descarga el archivo completo (sería demasiado lento para una API HTTP). Endpoints: /api/v1/pelis182/search?q= para buscar, /api/v1/pelis182/movie?slug= para metadatos de una película (incluye playerUrl para usar externamente).",
+    url: function () { return API_BASE + "/api/v1/pelis182/search?q=avatar&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `// Buscar películas:
+fetch("${API_BASE}/api/v1/pelis182/search?q=avatar&key=${key}")
+  .then(r => r.json())
+  .then(data => console.log(data));
+// { success: true, count: N, results: [{ title, year, slug, url, playerUrl, image, categories }, ...] }
+
+// Obtener metadatos de una película por slug o URL:
+fetch("${API_BASE}/api/v1/pelis182/movie?slug=avatar&key=${key}")
+  .then(r => r.json())
+  .then(console.log);`,
+        python: `import requests
+
+# Buscar:
+r = requests.get(
+    "${API_BASE}/api/v1/pelis182/search",
+    params={"q": "avatar", "key": "${key}"}
+)
+print(r.json())
+
+# Metadatos de una película:
+r = requests.get(
+    "${API_BASE}/api/v1/pelis182/movie",
+    params={"slug": "avatar", "key": "${key}"}
+)
+print(r.json())`,
+        typescript: `const r1 = await fetch(\`${API_BASE}/api/v1/pelis182/search?q=avatar&key=${key}\`).then(r => r.json());
+const r2 = await fetch(\`${API_BASE}/api/v1/pelis182/movie?slug=avatar&key=${key}\`).then(r => r.json());
+// r1.results: Array<{ title, year, slug, url, playerUrl, image, categories }>
+// r2.movie: { title, year, slug, url, playerUrl, image, categories }`,
+      };
+    },
+  },
+  rule34: {
+    title: "Rule34",
+    icon: "fas fa-heart",
+    color: "linear-gradient(135deg,#ff6ec7,#c2185b)",
+    desc: "Busca contenido en Rule34 por tags y devuelve 3 resultados aleatorios con su URL directa. Cada búsqueda cuenta contra el límite diario de Rule34. Para descargar una imagen/video directo: /api/v1/rule34/download?url=...",
+    url: function () { return API_BASE + "/api/v1/rule34?tags=1girl,solo&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `fetch("${API_BASE}/api/v1/rule34?tags=1girl,solo&key=${key}")
+  .then(r => r.json())
+  .then(data => console.log(data));
+// { success: true, count: 3, results: [{ id, file_url, type, dimensions }, ...] }
+
+// Descargar una imagen/video:
+fetch("${API_BASE}/api/v1/rule34/download?url=<file_url>&key=${key}")
+  .then(r => r.blob())
+  .then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "r34.jpg";
+    a.click();
+  });`,
+        python: `import requests
+
+r = requests.get(
+    "${API_BASE}/api/v1/rule34",
+    params={"tags": "1girl,solo", "key": "${key}"}
+)
+print(r.json())
+
+# Descargar:
+r = requests.get(
+    "${API_BASE}/api/v1/rule34/download",
+    params={"url": "<file_url>", "key": "${key}"}
+)
+with open("r34.jpg", "wb") as f:
+    f.write(r.content)`,
+        typescript: `const r = await fetch(\`${API_BASE}/api/v1/rule34?tags=1girl,solo&key=${key}\`).then(r => r.json());
+// r.results: Array<{ id, file_url, type, dimensions }>
+const buf = await fetch(\`${API_BASE}/api/v1/rule34/download?url=\${encodeURIComponent(file_url)}&key=${key}\`)
+  .then(r => r.arrayBuffer());`,
       };
     },
   },
