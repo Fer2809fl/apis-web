@@ -2,8 +2,6 @@
 // Nota: @vreden/youtube_scraper, btch-downloader y @tobyg74/tiktok-api-dl se
 // cargan bajo demanda (lazy import) para no gastar RAM al arrancar.
 import axios from "axios";
-import ffmpegPath from "ffmpeg-static";
-import { spawn,type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -20,155 +18,7 @@ async function getTiktok(): Promise<any> {
   return (await import("@tobyg74/tiktok-api-dl")).default;
 }
 
-const FFMPEG: string = (ffmpegPath as unknown as string) || "ffmpeg";
-var TMP_DIR = path.resolve(process.cwd(), "tmp");
-if (!fs.existsSync(TMP_DIR)) fs.mkdirSync(TMP_DIR, { recursive: true });
 
-
-
-var safeUnlink = (p: string) => {
-  try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
-};
-
-const getExtFromMime = (mime: string): string => {
-  if (/webp/i.test(mime)) return "webp";
-  if (/png/i.test(mime)) return "png";
-  if (/gif/i.test(mime)) return "gif";
-  if (/jpe?g/i.test(mime)) return "jpg";
-  if (/mp4|webm|mov|avi|mkv/i.test(mime)) return "mp4";
-  return "bin";
-};
-
-const isAnimatedWebp = (buf: Buffer): boolean =>
-  Buffer.isBuffer(buf) && buf.length >= 32 &&
-  (buf.indexOf(Buffer.from("ANIM")) !== -1 || buf.indexOf(Buffer.from("ANMF")) !== -1);
-
-const isValidImage = (buf: Buffer): boolean => {
-  if (!Buffer.isBuffer(buf) || buf.length < 4) return false;
-  if (buf[0] === 0xFF && buf[1] === 0xD8) return true;
-  if (buf[0] === 0x89 && buf[1] === 0x50) return true;
-  if (buf[0] === 0x47 && buf[1] === 0x49) return true;
-  if (buf[0] === 0x52 && buf[1] === 0x49) return true;
-  return false;
-};
-
-
-
-const runFFmpeg = (inputPath: string, outputPath: string, videoFilter?: string): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const args = [
-      "-y", "-i", inputPath,
-      "-vf", videoFilter || "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p",
-      "-an", "-fps_mode", "passthrough",
-      "-c:v", "libwebp_anim", "-preset", "picture",
-      "-compression_level", "6", "-q:v", "70", "-loop", "0", outputPath,
-    ];
-
-    const proc: ChildProcess = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"] });
-    let err = "";
-    proc.stderr?.on("data", (d: Buffer) => { err += d.toString(); });
-    proc.on("close", (code: number | null) => (code === 0 ? resolve(outputPath) : reject(new Error(err.slice(-300)))));
-    proc.on("error", (e: Error) => reject(new Error(`ffmpeg: ${e.message}`)));
-  });
-
-
-
-interface StickerEffect {
-  type: "shape" | "effect";
-  value: string;
-}
-
-const buildFilters = (effects: StickerEffect[]): string => {
-  const W = 512, H = 512;
-  const f: string[] = [];
-  const shape = effects.find((e) => e.type === "shape")?.value;
-  const fx = effects.filter((e) => e.type === "effect").map((e) => e.value);
-
-  if (shape === "cover") {
-    f.push(`scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`);
-  } else {
-    f.push(`scale=${W}:${H}:force_original_aspect_ratio=decrease`);
-    f.push(`pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`);
-  }
-  f.push("format=rgba");
-
-  for (const e of fx) {
-    switch (e) {
-      case "blur": f.push("gblur=sigma=5"); break;
-      case "sepia": f.push("colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"); break;
-      case "sharpen": f.push("unsharp=5:5:1.0:5:5:0.0"); break;
-      case "brighten": f.push("eq=brightness=0.05"); break;
-      case "darken": f.push("eq=brightness=-0.05"); break;
-      case "invert": case "negate": f.push("negate"); break;
-      case "grayscale": f.push("hue=s=0"); break;
-      case "rotate90": f.push("transpose=1"); break;
-      case "rotate180": f.push("rotate=PI"); break;
-      case "flip": f.push("hflip"); break;
-      case "flop": f.push("vflip"); break;
-      case "tint": f.push("colorchannelmixer=1:0:0:0:0:0.5:0:0:0:0:0.5"); break;
-    }
-  }
-
-  if (shape === "mirror") f.push("hflip");
-  if (shape === "border") f.push(`drawbox=x=0:y=0:w=${W}:h=${H}:color=white@0.9:t=10`);
-  if (shape === "frame") f.push(`drawbox=x=15:y=15:w=${W - 30}:h=${H - 30}:color=white@0.7:t=8`);
-
-  const cx = W / 2, cy = H / 2, r = Math.min(W, H) / 2;
-  if (shape && !["cover", "contain", "mirror", "border", "frame"].includes(shape)) {
-    let a = "";
-    switch (shape) {
-      case "circle": a = `if(lte((X-${cx})*(X-${cx})+(Y-${cy})*(Y-${cy}),${r * r}),255,0)`; break;
-      case "triangle": a = `if(gte(Y,${H * 0.1})*lte(Y,${H * 0.9})*lte(abs(X-${cx}),((${H * 0.9}-Y)*0.6)),255,0)`; break;
-      case "star": a = `if(lte(hypot(X-${cx},Y-${cy}),${W * 0.25}+${W * 0.1}*cos(5*atan2(Y-${cy},X-${cx}))),255,0)`; break;
-      case "roundrect": a = `if(lte(pow(max(25-X,0,X-${W-25},25-Y,0,Y-${H-25}),2)+pow(max(50-hypot(X-25,Y-25),50-hypot(X-${W-25},Y-25),50-hypot(X-25,Y-${H-25}),50-hypot(X-${W-25},Y-${H-25})),2),0),255,0)`; break;
-      case "diamond": a = `if(lte(abs(X-${cx})+abs(Y-${cy}),${r}),255,0)`; break;
-      case "heart": a = `if(lte(pow((X-${cx})/(${W*0.3})*(X-${cx})/(${W*0.3})+(Y-${cy})/(${H*0.3})*(Y-${cy})/(${H*0.3})-1,3)-((X-${cx})/(${W*0.3})*(X-${cx})/(${W*0.3}))*pow((Y-${cy})/(${H*0.3}),3),0),255,0)`; break;
-    }
-    if (a) f.push(`geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${a}'`);
-  }
-
-  f.push("format=yuva420p");
-  return f.join(",");
-};
-
-
-
-export interface StickerOptions {
-  pack?: string;
-  author?: string;
-  effects?: StickerEffect[];
-}
-
-
-
-
-export async function createSticker(
-  buffer: Buffer,
-  mime: string,
-  options?: StickerOptions,
-): Promise<Buffer> {
-  const isWebp = /webp/i.test(mime);
-  const ext = getExtFromMime(mime);
-  const inputPath = path.join(TMP_DIR, `sticker-in-${Date.now()}.${ext}`);
-  const outputPath = path.join(TMP_DIR, `sticker-out-${Date.now()}.webp`);
-
-  try {
-    fs.writeFileSync(inputPath, buffer);
-
-    if (isWebp && isAnimatedWebp(buffer) && !options?.effects?.length) {
-      return buffer;
-    }
-
-    const effects = options?.effects ?? [];
-    const vf = buildFilters(effects);
-
-    await runFFmpeg(inputPath, outputPath, vf);
-    return fs.readFileSync(outputPath);
-  } finally {
-    safeUnlink(inputPath);
-    safeUnlink(outputPath);
-  }
-}
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 const FAA_URL = "https://api-faa.my.id/";
@@ -222,17 +72,122 @@ const VIDEO_APIS = [
 ];
 
 async function tryDownloadApis(videoUrl: string, apis: { name: string; fetch: (url: string) => Promise<string | null> }[]): Promise<{ downloadUrl: string; apiName: string }> {
+  const errors: string[] = [];
   for (const api of apis) {
     try {
       const downloadUrl = await api.fetch(videoUrl);
       if (downloadUrl) return { downloadUrl, apiName: api.name };
-    } catch { continue; }
+      errors.push(`${api.name}: sin URL`);
+    } catch (e: any) {
+      errors.push(`${api.name}: ${e?.message || "error"}`);
+      continue;
+    }
   }
-  throw new Error("Todos los servidores de descarga están caídos");
+  throw new Error(`Todos los servidores de descarga están caídos — ${errors.join(" | ")}`);
 }
 
-export async function youtubeAudio(url: string): Promise<DownloadResult | null> {
+// ─── Detección de URLs de YouTube ────────────────────────────────────────────
+export function isYoutubeUrl(input: string): boolean {
+  const s = String(input || "").trim();
+  if (!s) return false;
+  return /youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/embed\/|youtube\.com\/v\//i.test(s);
+}
+
+function normalizeYoutubeInput(input: string): string | null {
+  const s = String(input || "").trim();
+  if (!s) return null;
+  // Si ya es URL, devolverla tal cual
+  if (isYoutubeUrl(s)) return s;
+  // Si es solo un ID de video (11 caracteres), construir la URL
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return `https://www.youtube.com/watch?v=${s}`;
+  // Si empieza con http(s) pero no es YT, descartar
+  if (/^https?:\/\//i.test(s)) return null;
+  return null; // es texto, se resuelve con searchYoutube
+}
+
+// ─── Búsqueda de YouTube por texto ───────────────────────────────────────────
+// Devuelve la URL del primer video encontrado, o null si no hay resultados.
+// Intenta primero con @vreden/youtube_scraper (suele tener search), luego
+// btch-downloader (algunas versiones exponen search), y por último hace
+// scraping directo de la página de resultados de YouTube.
+export async function searchYoutube(query: string): Promise<string | null> {
+  const q = String(query || "").trim();
+  if (!q) return null;
+
+  // 1) Probar @vreden/youtube_scraper
   try {
+    const vreden = await getVreden();
+    const searchFn = vreden.search || vreden.ytsearch || vreden.youtubeSearch || vreden.ytSearch || vreden.youtube;
+    if (typeof searchFn === "function") {
+      const r: any = await searchFn(q);
+      const items: any[] =
+        (r?.results || r?.videos || r?.data || r?.items || (Array.isArray(r) ? r : []));
+      if (Array.isArray(items) && items.length > 0) {
+        const first = items[0];
+        const url = first?.url || first?.link || first?.video_url || first?.webpage_url;
+        if (url && /^https?:\/\//i.test(String(url))) return String(url);
+        const id = first?.id || first?.videoId || first?.video_id;
+        if (id) return `https://www.youtube.com/watch?v=${id}`;
+      }
+    }
+  } catch {}
+
+  // 2) Probar btch-downloader (algunas versiones exponen search)
+  try {
+    const btch = await getBtch();
+    const searchFn = btch.search || btch.ytsearch || btch.youtubeSearch;
+    if (typeof searchFn === "function") {
+      const r: any = await searchFn(q);
+      const items: any[] =
+        (r?.results || r?.videos || r?.data || r?.items || (Array.isArray(r) ? r : []));
+      if (Array.isArray(items) && items.length > 0) {
+        const first = items[0];
+        const url = first?.url || first?.link || first?.video_url;
+        if (url && /^https?:\/\//i.test(String(url))) return String(url);
+        const id = first?.id || first?.videoId || first?.video_id;
+        if (id) return `https://www.youtube.com/watch?v=${id}`;
+      }
+    }
+  } catch {}
+
+  // 3) Último recurso: scraping directo de la página de resultados
+  try {
+    const res = await axios.get(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, {
+      timeout: 15000,
+      headers: {
+        "User-Agent": UA,
+        "Accept-Language": "en-US,en;q=0.9",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+      validateStatus: () => true,
+    });
+    const html = typeof res.data === "string" ? res.data : String(res.data || "");
+    // YouTube embebe el JSON inicial con videoIds en el HTML
+    const m = html.match(/"videoId":"([A-Za-z0-9_-]{11})"/);
+    if (m?.[1]) return `https://www.youtube.com/watch?v=${m[1]}`;
+  } catch {}
+
+  return null;
+}
+
+// Resuelve cualquier entrada (URL o texto) a una URL de YouTube válida.
+// Si la entrada ya es URL → la devuelve tal cual.
+// Si es texto → busca en YouTube y devuelve la URL del primer resultado.
+// Si no encuentra nada → devuelve null.
+export async function resolveYoutubeInput(input: string): Promise<string | null> {
+  const direct = normalizeYoutubeInput(input);
+  if (direct) return direct;
+  return searchYoutube(input);
+}
+
+// ─── Descargas de YouTube (ahora aceptan URL o texto) ────────────────────────
+// Si `input` es una URL de YouTube válida, la usa directamente.
+// Si es texto, busca en YouTube y usa el primer resultado.
+// Si no se puede resolver, devuelve null.
+export async function youtubeAudio(input: string): Promise<DownloadResult | null> {
+  try {
+    const url = await resolveYoutubeInput(input);
+    if (!url) return null;
     const { downloadUrl } = await tryDownloadApis(url, AUDIO_APIS);
     const buffer = await downloadBuffer(downloadUrl);
     if (!buffer) return null;
@@ -240,8 +195,10 @@ export async function youtubeAudio(url: string): Promise<DownloadResult | null> 
   } catch { return null; }
 }
 
-export async function youtubeVideo(url: string): Promise<DownloadResult | null> {
+export async function youtubeVideo(input: string): Promise<DownloadResult | null> {
   try {
+    const url = await resolveYoutubeInput(input);
+    if (!url) return null;
     const { downloadUrl } = await tryDownloadApis(url, VIDEO_APIS);
     const buffer = await downloadBuffer(downloadUrl);
     if (!buffer) return null;
@@ -736,36 +693,28 @@ async function downloadTtMedia(url: string): Promise<Buffer | null> {
   }
 }
 
+// `tiktokDownload` descarga el video o primera foto de un enlace de TikTok.
+// Ya NO hace un segundo intento redundante con tikwm (getTikTokInfo ya lo probó).
+// Si getTikTokInfo falla, devolvemos null y publicApi.ts arrojará el error con
+// el diagnóstico de qué scraper falló — eso es lo que el usuario ve.
 export async function tiktokDownload(url: string): Promise<DownloadResult | null> {
   const tryBuf = async (mediaUrl?: string) => {
     if (!mediaUrl) return null;
     return (await downloadTtMedia(mediaUrl)) || (await downloadBuffer(mediaUrl));
   };
 
-  try {
-    const info = await getTikTokInfo(url);
-    if (info?.videoUrl) {
-      const buffer = await tryBuf(info.videoUrl);
-      if (buffer) return { buffer, filename: `tiktok_${Date.now()}.mp4`, mimetype: "video/mp4" };
-    }
-    if (info?.images?.length) {
-      const buffer = await tryBuf(info.images[0]);
-      if (buffer) return { buffer, filename: `tiktok_${Date.now()}.jpg`, mimetype: "image/jpeg" };
-    }
-  } catch {}
+  const info = await getTikTokInfo(url).catch(() => null);
+  if (!info) return null;
 
-  try {
-    const tw = await downloadTikwm(url);
-    const buffer = await tryBuf(tw.videoUrl) || (tw.images?.[0] ? await tryBuf(tw.images[0]) : null);
-    if (buffer) {
-      const isImg = !tw.videoUrl && tw.images?.length;
-      return {
-        buffer,
-        filename: isImg ? `tiktok_${Date.now()}.jpg` : `tiktok_${Date.now()}.mp4`,
-        mimetype: isImg ? "image/jpeg" : "video/mp4",
-      };
-    }
-  } catch {}
+  if (info.videoUrl) {
+    const buffer = await tryBuf(info.videoUrl);
+    if (buffer) return { buffer, filename: `tiktok_${Date.now()}.mp4`, mimetype: "video/mp4" };
+  }
+
+  if (info.images?.length) {
+    const buffer = await tryBuf(info.images[0]);
+    if (buffer) return { buffer, filename: `tiktok_${Date.now()}.jpg`, mimetype: "image/jpeg" };
+  }
 
   return null;
 }
@@ -817,16 +766,18 @@ async function downloadTikwm(url: string) {
     params: { url: resolved, hd: 1 },
     timeout: 30000,
     headers: { "User-Agent": UA, Referer: "https://www.tikwm.com/" },
+    validateStatus: () => true,
   });
+  if (res.status >= 400) throw new Error(`tikwm HTTP ${res.status}`);
   const data = res.data?.data;
-  if (!data) throw new Error("Sin datos");
+  if (!data) throw new Error(`tikwm sin datos (code=${res.data?.code ?? "?"})`);
 
   const toAbsolute = (u: string) => (u.startsWith("http") ? u : `https://www.tikwm.com${u}`);
 
   const images: string[] = Array.isArray(data.images) ? data.images.map(toAbsolute) : [];
 
   const videoUrl = data.hdplay || data.play || data.wmplay || "";
-  if (!videoUrl && !images.length) throw new Error("No se encontró video ni fotos en ese enlace");
+  if (!videoUrl && !images.length) throw new Error("tikwm: no se encontró video ni fotos en ese enlace");
 
   return {
     id: data.id || `tt_${Date.now()}`,
@@ -905,12 +856,14 @@ async function searchFaa(query: string) {
   })).filter((v: any) => v.url);
 }
 
+// `firstSuccessful` itera en orden (no es paralelo) y reporta qué falló en cada una.
+// Esto da errores más diagnosticables en vez de un "Todas las APIs fallaron" genérico.
 async function firstSuccessful<T>(promises: Promise<T>[]): Promise<T> {
   const errors: Error[] = [];
   for (const p of promises) {
     try { return await p; } catch (e) { errors.push(e as Error); }
   }
-  throw new Error(`Todas las APIs fallaron: ${errors.map(e => e.message).join(", ")}`);
+  throw new Error(`Todas las APIs fallaron: ${errors.map(e => e.message).join(" | ")}`);
 }
 
 export async function searchTikTok(query: string) {
@@ -933,16 +886,35 @@ async function downloadFaa(url: string) {
   };
 }
 
+// Cadena de descarga de TikTok con diagnóstico.
+// Probamos en orden: tikwm → tobyg74 → local (scraper directo a tiktok.com) → faa.
+// El scraper local está al final porque el algoritmo X-Bogus es frágil, pero
+// como último recurso a veces resuelve videos que las APIs externas bloquean.
 export async function getTikTokInfo(url: string) {
   const resolved = await resolveTikTokUrl(url);
   if (/tiktok\.com\/@[^/]+\/?(\?|$)/i.test(resolved) && !/\/video\//i.test(resolved)) {
     throw new Error("Esa URL es de un perfil. Usa /api/v1/tiktok/profile?user=");
   }
-  return firstSuccessful([
-    downloadTikwm(resolved),
-    downloadTobyG74(resolved),
-    downloadFaa(resolved),
-  ]);
+
+  const errors: string[] = [];
+  const chain: Array<[string, () => Promise<any>]> = [
+    ["tikwm",   () => downloadTikwm(resolved)],
+    ["tobyg74", () => downloadTobyG74(resolved)],
+    ["local",   () => downloadTikTokLocal(resolved)],
+    ["faa",     () => downloadFaa(resolved)],
+  ];
+
+  for (const [name, fn] of chain) {
+    try {
+      const info = await fn();
+      if (info && (info.videoUrl || info.images?.length)) return info;
+      errors.push(`${name}: sin video ni fotos`);
+    } catch (e: any) {
+      errors.push(`${name}: ${e?.message || "error"}`);
+    }
+  }
+
+  throw new Error(`No se pudo descargar el TikTok — probamos: ${errors.join(" | ")}`);
 }
 
 
@@ -1502,240 +1474,4 @@ async function facebookDownloadFallback(url: string): Promise<DownloadResult | n
     }
   }
   return null;
-}
-
-
-
-export interface PerchanceImageOptions {
-  negativePrompt?: string;
-  seed?: number;
-  resolution?: "512x512" | "512x768" | "768x512" | "768x768";
-  guidanceScale?: number;
-  count?: number;
-}
-
-const PERCHANCE_API = "https://perchance.org/api";
-const PERCHANCE_OFFICIAL_IMAGE_API = "https://perchance.org/perchance-ai-api";
-
-async function perchanceGetJson(url: string): Promise<any> {
-  const r = await fetch(url, {
-    method: "GET",
-    redirect: "follow",
-    headers: {
-      "User-Agent": "Asta-Bot/1.0",
-      "Accept": "application/json,text/plain,*/*",
-    },
-    signal: AbortSignal.timeout(60000),
-  });
-
-  if (!r.ok) {
-    const body = await r.text().catch(() => "");
-    throw new Error(`Perchance API respondió HTTP ${r.status}: ${body.slice(0, 250)}`);
-  }
-
-  return r.json();
-}
-
-export async function perchanceGetGeneratorList(max = 20, tags = ""): Promise<any> {
-  let url = `${PERCHANCE_API}/getGeneratorList?max=${max}`;
-  if (tags) url += `&tags=${encodeURIComponent(tags)}`;
-  return perchanceGetJson(url);
-}
-
-export async function perchanceGetGeneratorStats(names: string | string[]): Promise<any> {
-  const n = Array.isArray(names) ? names.join(",") : names;
-  return perchanceGetJson(
-    `${PERCHANCE_API}/getGeneratorStats?name=${encodeURIComponent(n)}`,
-  );
-}
-
-export async function perchanceGetGeneratorsAndDependencies(names: string | string[]): Promise<any> {
-  const n = Array.isArray(names) ? names.join(",") : names;
-  return perchanceGetJson(
-    `${PERCHANCE_API}/getGeneratorsAndDependencies?generatorNames=${encodeURIComponent(n)}`,
-  );
-}
-
-export async function perchanceGetGeneratorHtml(generatorName: string): Promise<string> {
-  const r = await fetch(
-    `${PERCHANCE_API}/getGeneratorHtml?generatorName=${encodeURIComponent(generatorName)}`,
-    {
-      redirect: "follow",
-      headers: {
-        "User-Agent": "Asta-Bot/1.0",
-        "Accept": "text/html,text/plain,*/*",
-      },
-      signal: AbortSignal.timeout(60000),
-    },
-  );
-
-  if (!r.ok) {
-    const body = await r.text().catch(() => "");
-    throw new Error(`Perchance API respondió HTTP ${r.status}: ${body.slice(0, 250)}`);
-  }
-
-  return r.text();
-}
-
-function parseResolution(resolution: string): { width: number; height: number } {
-  const [width, height] = resolution.split("x").map(Number);
-  return {
-    width: Number.isFinite(width) ? width : 768,
-    height: Number.isFinite(height) ? height : 768,
-  };
-}
-
-async function perchanceGenerateOne(
-  prompt: string,
-  options: PerchanceImageOptions,
-): Promise<Buffer> {
-  const { width, height } = parseResolution(options.resolution ?? "768x768");
-
-  const id = Math.random().toString(36).slice(2);
-  const params = new URLSearchParams({
-    prompt: prompt.trim(),
-    format: "json",
-    id,
-    resolution: `${width}x${height}`,
-  });
-
-  if (typeof options.seed === "number") {
-    params.set("seed", String(Math.floor(options.seed)));
-  }
-
-  if (options.negativePrompt?.trim()) {
-    params.set("negativePrompt", options.negativePrompt.trim());
-  }
-
-  if (typeof options.guidanceScale === "number") {
-    params.set("guidanceScale", String(options.guidanceScale));
-  }
-
-  const r = await fetch(
-    `${PERCHANCE_OFFICIAL_IMAGE_API}?${params.toString()}`,
-    {
-      method: "GET",
-      redirect: "follow",
-      headers: {
-        "User-Agent": "Asta-Bot/1.0",
-        "Accept": "application/json,text/plain,*/*",
-      },
-      signal: AbortSignal.timeout(180000),
-    },
-  );
-
-  const contentType = r.headers.get("content-type") || "";
-  const raw = await r.text();
-
-  if (!r.ok) {
-    throw new Error(`Perchance imagen HTTP ${r.status}: ${raw.slice(0, 300)}`);
-  }
-
-  if (contentType.includes("application/json") || raw.trim().startsWith("{")) {
-    let data: any;
-
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      throw new Error("Perchance devolvió JSON inválido.");
-    }
-
-    const dataUrl =
-      data?.url ||
-      data?.dataUrl ||
-      data?.imageUrl ||
-      data?.result?.url ||
-      data?.result?.dataUrl;
-
-    if (typeof dataUrl === "string") {
-      if (dataUrl.startsWith("data:image/")) {
-        const match = dataUrl.match(/^data:image\/[^;]+;base64,(.+)$/i);
-        if (match) return Buffer.from(match[1], "base64");
-      }
-
-      if (/^https?:\/\//i.test(dataUrl)) {
-        const image = await fetch(dataUrl, {
-          headers: { "User-Agent": "Asta-Bot/1.0" },
-          signal: AbortSignal.timeout(180000),
-        });
-
-        if (!image.ok) {
-          throw new Error(`No se pudo descargar la imagen de Perchance: HTTP ${image.status}`);
-        }
-
-        const buffer = Buffer.from(await image.arrayBuffer());
-        if (buffer.length >= 1000) return buffer;
-      }
-    }
-
-    throw new Error(
-      `Perchance no devolvió una imagen utilizable: ${JSON.stringify(data).slice(0, 500)}`,
-    );
-  }
-
-  throw new Error(
-    "Perchance devolvió la página del API oficial. Esta generación necesita ejecutar el iframe de Perchance; el scraper /api que proporcionaste no expone por sí solo el resultado binario de la imagen.",
-  );
-}
-
-let perchanceGenerationLock: Promise<void> = Promise.resolve();
-
-async function withPerchanceLock<T>(fn: () => Promise<T>): Promise<T> {
-  const previous = perchanceGenerationLock;
-  let release!: () => void;
-
-  perchanceGenerationLock = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-
-  await previous;
-
-  try {
-    return await fn();
-  } finally {
-    release();
-  }
-}
-
-export async function perchanceGenerateImages(
-  prompt: string,
-  options: PerchanceImageOptions = {},
-): Promise<Buffer[]> {
-  const cleanPrompt = String(prompt || "").trim();
-  if (!cleanPrompt) throw new Error("Falta el prompt.");
-
-  const count = Math.max(
-    1,
-    Math.min(4, Math.floor(Number(options.count ?? 1)) || 1),
-  );
-
-  return withPerchanceLock(async () => {
-    const images: Buffer[] = [];
-
-    for (let i = 0; i < count; i++) {
-      images.push(
-        await perchanceGenerateOne(cleanPrompt, {
-          ...options,
-          seed:
-            typeof options.seed === "number"
-              ? options.seed + i
-              : undefined,
-        }),
-      );
-    }
-
-    return images;
-  });
-}
-
-export async function perchanceGenerateImage(
-  prompt: string,
-  options: PerchanceImageOptions = {},
-): Promise<Buffer> {
-  const images = await perchanceGenerateImages(prompt, {
-    ...options,
-    count: 1,
-  });
-
-  return images[0];
 }
