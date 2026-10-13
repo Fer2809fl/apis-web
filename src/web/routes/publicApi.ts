@@ -1,5 +1,26 @@
 import { Router } from "express";
-import { facebookDownload,getTikTokInfo,getTikTokProfile,instagramDownload,instagramDownloadMulti,searchTikTok,searchYoutube,tiktokDownload,youtubeAudio,youtubeVideo } from "../../services/mediaTools.js";
+import {
+  facebookDownload,
+  getTikTokInfo,
+  getTikTokProfile,
+  instagramDownload,
+  instagramDownloadMulti,
+  pelis182GetMovie,
+  pelis182Search,
+  pinterestDownload,
+  pinterestGetInfo,
+  pinterestSearch,
+  rule34Download,
+  rule34Search,
+  searchTikTok,
+  spotifyDownload,
+  spotifyGetAlbum,
+  spotifySearch,
+  tiktokDownload,
+  youtubeAudio,
+  youtubeSearch,
+  youtubeVideo,
+} from "../../services/mediaTools.js";
 import { apiKeyStatusBreakdown } from "../db/database.js";
 import { requireApiKey } from "../middleware/apiKey.js";
 
@@ -12,14 +33,21 @@ router.get("/", (_req: any, res: any) => {
     version: "v1",
     docs: "/apis",
     endpoints: [
-      { method: "GET", path: "/api/v1/dl/instagram?url=&key=", notes: "Devuelve el primer medio como binario (video/mp4 o image/jpeg). Para carrusel completo usá ?format=json" },
-      { method: "GET", path: "/api/v1/dl/instagram?url=&key=&format=json", notes: "Devuelve JSON con todos los medios del carrusel + metadata" },
+      { method: "GET", path: "/api/v1/dl/instagram?url=&key=", notes: "Primer medio como binario. ?format=json para carrusel completo" },
       { method: "GET", path: "/api/v1/dl/facebook?url=&key=", beta: true },
-      { method: "GET", path: "/api/v1/dl/youtube?url=&key=", notes: "Acepta URL de YouTube o texto de búsqueda. Devuelve video (mp4). Usá &type=audio para MP3" },
-      { method: "GET", path: "/api/v1/dl/youtube?q=texto&key=", notes: "Alias de búsqueda: si envías texto en vez de URL, busca en YouTube y descarga el primer resultado" },
-      { method: "GET", path: "/api/v1/dl/tiktok?url=&key=", notes: "Video o primera foto. Usá &format=json para metadata" },
-      { method: "GET", path: "/api/v1/tiktok/profile?user=&key=", notes: "Perfil público de un usuario" },
+      { method: "GET", path: "/api/v1/dl/youtube?url=&key=", notes: "URL o texto. &type=audio para MP3. &quality=720/1080/128/320 opcional" },
+      { method: "GET", path: "/api/v1/youtube/search?q=&key=", notes: "Búsqueda pura de YouTube (sin descargar)" },
+      { method: "GET", path: "/api/v1/dl/tiktok?url=&key=", notes: "URL o texto. &type=audio para MP3. Carrusel devuelve 1ra foto" },
+      { method: "GET", path: "/api/v1/tiktok/profile?user=&key=", notes: "Perfil público" },
       { method: "GET", path: "/api/v1/tiktok/search?q=&key=", notes: "Búsqueda de videos" },
+      { method: "GET", path: "/api/v1/dl/spotify?url=&key=", notes: "URL de track o nombre. Devuelve MP3 320kbps" },
+      { method: "GET", path: "/api/v1/spotify/search?q=&key=", notes: "Búsqueda de tracks por nombre" },
+      { method: "GET", path: "/api/v1/spotify/album?url=&key=", notes: "Lista de tracks de un álbum (URL o ID)" },
+      { method: "GET", path: "/api/v1/dl/pinterest?url=&key=", notes: "URL de pin o nombre. Devuelve imagen o video" },
+      { method: "GET", path: "/api/v1/pinterest/search?q=&key=", notes: "Búsqueda de pins por nombre" },
+      { method: "GET", path: "/api/v1/pelis182/search?q=&key=", notes: "Búsqueda de películas en pelis182.net" },
+      { method: "GET", path: "/api/v1/pelis182/movie?slug=&key=", notes: "Metadatos de una película por slug o URL" },
+      { method: "GET", path: "/api/v1/rule34?tags=&key=", notes: "3 resultados aleatorios por tags" },
       { method: "GET", path: "/api/v1/me?key=" },
     ],
   });
@@ -44,25 +72,17 @@ router.get("/dl/instagram", requireApiKey(false, "instagram"), async (req: any, 
   try {
     const url = req.query.url as string;
     if (!url) return res.status(400).json({ success: false, error: "Falta el parámetro url" });
-
     const wantJson = (req.query.format as string)?.toLowerCase() === "json";
-
     if (wantJson) {
       const { items } = await instagramDownloadMulti(url);
       return res.json({
-        success: true,
-        url,
-        count: items.length,
+        success: true, url, count: items.length,
         items: items.map((it) => ({
-          type: it.isVideo ? "video" : "image",
-          mimetype: it.mimetype,
-          filename: it.filename,
-          data: it.buffer.toString("base64"),
-          size: it.buffer.length,
+          type: it.isVideo ? "video" : "image", mimetype: it.mimetype, filename: it.filename,
+          data: it.buffer.toString("base64"), size: it.buffer.length,
         })),
       });
     }
-
     const result = await instagramDownload(url);
     if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar" });
     res.set("Content-Type", result.mimetype);
@@ -89,59 +109,67 @@ router.get("/dl/facebook", requireApiKey(false, "facebook"), async (req: any, re
 
 router.get("/dl/youtube", requireApiKey(false, "youtube"), async (req: any, res: any) => {
   try {
-    // Acepta `url` (URL de YouTube) o `q`/`query` (texto de búsqueda).
-    // Si llega solo `url`, se usa tal cual o se busca si parece texto.
-    // Si llega `q`, se busca en YouTube y se descarga el primer resultado.
+    // Acepta url (URL de YouTube o texto) o q/query (texto de búsqueda explícita)
     const input = (req.query.url as string) || (req.query.q as string) || (req.query.query as string) || "";
-    if (!input) return res.status(400).json({ success: false, error: "Falta el parámetro url (o q para búsqueda)" });
-
+    if (!input) return res.status(400).json({ success: false, error: "Falta el parámetro url (URL o texto de búsqueda)" });
     const wantAudio = (req.query.type as string)?.toLowerCase() === "audio";
     const wantJson = (req.query.format as string)?.toLowerCase() === "json";
+    const quality = (req.query.quality as string) || undefined;
 
-    // Si quieren JSON, devolvemos metadata + URL resuelta en vez del binario.
     if (wantJson) {
-      const resolvedUrl = await (await import("../../services/mediaTools.js")).resolveYoutubeInput(input);
-      return res.json({
-        success: true,
-        requested: input,
-        resolvedUrl,
-        type: wantAudio ? "audio" : "video",
-      });
+      const results = await youtubeSearch(String(input));
+      return res.json({ success: true, query: input, count: results.length, results });
     }
 
-    const result = wantAudio ? await youtubeAudio(input) : await youtubeVideo(input);
+    const result = wantAudio ? await youtubeAudio(input, quality) : await youtubeVideo(input, quality);
     if (!result?.buffer) {
       return res.status(502).json({
         success: false,
-        error: `No se pudo descargar de YouTube — revisa que el texto/URL sea válido o que el video exista. Entrada: ${input.slice(0, 80)}`,
+        error: `No se pudo descargar de YouTube. Entrada: ${String(input).slice(0, 80)}`,
       });
     }
     res.set("Content-Type", result.mimetype);
     res.set("Content-Disposition", `inline; filename="${result.filename}"`);
+    if (result.title) res.set("X-Title", encodeURIComponent(result.title));
+    if (result.source) res.set("X-Source", result.source);
     res.send(result.buffer);
   } catch (err: any) {
     res.status(502).json({ success: false, error: err.message || "Error al descargar de YouTube" });
   }
 });
 
+router.get("/youtube/search", requireApiKey(false, "youtube"), async (req: any, res: any) => {
+  try {
+    const q = (req.query.q || req.query.query || "") as string;
+    if (!q) return res.status(400).json({ success: false, error: "Falta el parámetro q" });
+    const results = await youtubeSearch(q);
+    res.json({ success: true, query: q, count: results.length, results });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al buscar en YouTube" });
+  }
+});
+
 router.get("/dl/tiktok", requireApiKey(false, "tiktok"), async (req: any, res: any) => {
   try {
-    const url = req.query.url as string;
-    if (!url) return res.status(400).json({ success: false, error: "Falta el parámetro url" });
-
+    const input = (req.query.url as string) || (req.query.q as string) || (req.query.query as string) || "";
+    if (!input) return res.status(400).json({ success: false, error: "Falta el parámetro url (URL o texto de búsqueda)" });
+    const wantAudio = (req.query.type as string)?.toLowerCase() === "audio";
     const wantJson = (req.query.format as string)?.toLowerCase() === "json";
-    if (wantJson) {
-      const info = await getTikTokInfo(url);
-      return res.json({ success: true, requestedUrl: url, ...info });
+
+    // Si es URL y piden JSON → devolver metadata
+    if (wantJson && /^https?:\/\//i.test(input)) {
+      const info = await getTikTokInfo(input);
+      return res.json({ success: true, requestedUrl: input, ...info });
     }
 
-    const result = await tiktokDownload(url);
-    if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar — todos los scrapers fallaron (revisa el log del servidor para ver cuál)" });
+    const result = await tiktokDownload(input, wantAudio ? "audio" : "video");
+    if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar de TikTok — todos los scrapers fallaron" });
     res.set("Content-Type", result.mimetype);
     res.set("Content-Disposition", `inline; filename="${result.filename}"`);
+    if (result.title) res.set("X-Title", encodeURIComponent(result.title));
+    if (result.author) res.set("X-Author", encodeURIComponent(result.author));
     res.send(result.buffer);
   } catch (err: any) {
-    // El error ya trae diagnóstico de qué scraper falló (tikwm | tobyg74 | local | faa).
     res.status(502).json({ success: false, error: err.message || "Error al descargar de TikTok" });
   }
 });
@@ -168,17 +196,146 @@ router.get("/tiktok/search", requireApiKey(false, "tiktok"), async (req: any, re
   }
 });
 
-// ─── Búsqueda pura de YouTube (sin descargar) ────────────────────────────────
-// Útil si quieres mostrarle al usuario los resultados antes de descargar.
-router.get("/youtube/search", requireApiKey(false, "youtube"), async (req: any, res: any) => {
+// ─── SPOTIFY ─────────────────────────────────────────────────────────────────
+router.get("/dl/spotify", requireApiKey(false, "spotify"), async (req: any, res: any) => {
+  try {
+    const input = (req.query.url as string) || (req.query.q as string) || (req.query.query as string) || "";
+    if (!input) return res.status(400).json({ success: false, error: "Falta el parámetro url (URL de Spotify o nombre de track)" });
+    // Si es texto → buscar primero, descargar el primer resultado
+    let url = input;
+    if (!/spotify\.com|spotify:/.test(input)) {
+      const results = await spotifySearch(input, 1);
+      if (!results.length) return res.status(404).json({ success: false, error: "No se encontraron tracks en Spotify" });
+      url = results[0].url;
+    }
+    const result = await spotifyDownload(url);
+    res.set("Content-Type", result.mimetype);
+    res.set("Content-Disposition", `inline; filename="${result.fileName}"`);
+    if (result.title) res.set("X-Title", encodeURIComponent(result.title));
+    if (result.artist) res.set("X-Artist", encodeURIComponent(result.artist));
+    if (result.album) res.set("X-Album", encodeURIComponent(result.album));
+    res.send(result.buffer);
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al descargar de Spotify" });
+  }
+});
+
+router.get("/spotify/search", requireApiKey(false, "spotify"), async (req: any, res: any) => {
   try {
     const q = (req.query.q || req.query.query || "") as string;
     if (!q) return res.status(400).json({ success: false, error: "Falta el parámetro q" });
-    const url = await searchYoutube(q);
-    if (!url) return res.status(404).json({ success: false, error: "No se encontraron resultados en YouTube" });
-    res.json({ success: true, query: q, url });
+    const results = await spotifySearch(q);
+    res.json({ success: true, query: q, count: results.length, results });
   } catch (err: any) {
-    res.status(502).json({ success: false, error: err.message || "Error al buscar en YouTube" });
+    res.status(502).json({ success: false, error: err.message || "Error al buscar en Spotify" });
+  }
+});
+
+router.get("/spotify/album", requireApiKey(false, "spotify"), async (req: any, res: any) => {
+  try {
+    const url = (req.query.url as string) || (req.query.id as string) || "";
+    if (!url) return res.status(400).json({ success: false, error: "Falta el parámetro url (URL o ID del álbum)" });
+    const tracks = await spotifyGetAlbum(url);
+    res.json({ success: true, count: tracks.length, tracks });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al obtener el álbum de Spotify" });
+  }
+});
+
+// ─── PINTEREST ────────────────────────────────────────────────────────────────
+router.get("/dl/pinterest", requireApiKey(false, "pinterest"), async (req: any, res: any) => {
+  try {
+    const input = (req.query.url as string) || (req.query.q as string) || (req.query.query as string) || "";
+    if (!input) return res.status(400).json({ success: false, error: "Falta el parámetro url (URL de Pinterest o nombre de pin)" });
+    // Si es texto → buscar primero, descargar el primer resultado
+    let url = input;
+    if (!/pinterest\.(?:com|es|mx)|pin\.it\//i.test(input)) {
+      const results = await pinterestSearch(input, 1);
+      if (!results.length) return res.status(404).json({ success: false, error: "No se encontraron pins en Pinterest" });
+      url = results[0].url;
+    }
+    const result = await pinterestDownload(url);
+    if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar de Pinterest" });
+    res.set("Content-Type", result.mimetype);
+    res.set("Content-Disposition", `inline; filename="${result.fileName}"`);
+    if (result.title) res.set("X-Title", encodeURIComponent(result.title));
+    res.send(result.buffer);
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al descargar de Pinterest" });
+  }
+});
+
+router.get("/pinterest/search", requireApiKey(false, "pinterest"), async (req: any, res: any) => {
+  try {
+    const q = (req.query.q || req.query.query || "") as string;
+    if (!q) return res.status(400).json({ success: false, error: "Falta el parámetro q" });
+    const results = await pinterestSearch(q);
+    res.json({ success: true, query: q, count: results.length, results });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al buscar en Pinterest" });
+  }
+});
+
+router.get("/pinterest/info", requireApiKey(false, "pinterest"), async (req: any, res: any) => {
+  try {
+    const url = (req.query.url as string) || "";
+    if (!url) return res.status(400).json({ success: false, error: "Falta el parámetro url" });
+    const info = await pinterestGetInfo(url);
+    if (!info) return res.status(404).json({ success: false, error: "No se encontró el pin" });
+    res.json({ success: true, info });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al obtener info de Pinterest" });
+  }
+});
+
+// ─── PELIS182 ─────────────────────────────────────────────────────────────────
+router.get("/pelis182/search", requireApiKey(false, "pelis182"), async (req: any, res: any) => {
+  try {
+    const q = (req.query.q || req.query.query || "") as string;
+    if (!q) return res.status(400).json({ success: false, error: "Falta el parámetro q" });
+    const results = await pelis182Search(q, 10);
+    res.json({ success: true, query: q, count: results.length, results });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al buscar en Pelis182" });
+  }
+});
+
+router.get("/pelis182/movie", requireApiKey(false, "pelis182"), async (req: any, res: any) => {
+  try {
+    const slug = (req.query.slug as string) || (req.query.url as string) || "";
+    if (!slug) return res.status(400).json({ success: false, error: "Falta el parámetro slug (o url)" });
+    const movie = await pelis182GetMovie(slug);
+    if (!movie) return res.status(404).json({ success: false, error: "No se encontró la película" });
+    res.json({ success: true, movie });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al obtener la película" });
+  }
+});
+
+// ─── RULE34 ───────────────────────────────────────────────────────────────────
+router.get("/rule34", requireApiKey(false, "rule34"), async (req: any, res: any) => {
+  try {
+    const tags = (req.query.tags as string) || (req.query.q as string) || "";
+    if (!tags) return res.status(400).json({ success: false, error: "Falta el parámetro tags" });
+    const limit = Math.max(1, Math.min(10, Number(req.query.limit || 3)));
+    const results = await rule34Search(tags, limit);
+    res.json({ success: true, tags, count: results.length, results });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al buscar en Rule34" });
+  }
+});
+
+router.get("/rule34/download", requireApiKey(false, "rule34"), async (req: any, res: any) => {
+  try {
+    const url = (req.query.url as string) || "";
+    if (!url) return res.status(400).json({ success: false, error: "Falta el parámetro url" });
+    const result = await rule34Download(url);
+    if (!result?.buffer) return res.status(502).json({ success: false, error: "No se pudo descargar" });
+    res.set("Content-Type", result.mimetype);
+    res.set("Content-Disposition", `inline; filename="${result.filename}"`);
+    res.send(result.buffer);
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err.message || "Error al descargar de Rule34" });
   }
 });
 
