@@ -1,31 +1,28 @@
 // @ts-nocheck
-// Nota: @vreden/youtube_scraper, btch-downloader y @tobyg74/tiktok-api-dl se
-// cargan bajo demanda (lazy import) para no gastar RAM al arrancar.
+// Servicios de descarga y búsqueda: YouTube (3 scrapers en carrera + texto),
+// TikTok (acepta URL o texto), Spotify (URL + nombre + álbumes),
+// Pinterest (URL + nombre), Pelis182 (búsqueda + metadatos), Rule34 (tags),
+// Instagram, Facebook.
 import axios from "axios";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
 const FB_COOKIE = process.env.FB_COOKIE || "";
 
-// --- Lazy loaders de dependencias pesadas -----------------------------------
+// Lazy loaders (ya casi no se usan para YT, pero quedan por si acaso)
 async function getVreden(): Promise<any> {
   return import("@vreden/youtube_scraper");
 }
 async function getBtch(): Promise<any> {
   return import("btch-downloader");
 }
-async function getTiktok(): Promise<any> {
-  return (await import("@tobyg74/tiktok-api-dl")).default;
-}
-
-
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 const FAA_URL = "https://api-faa.my.id/";
-// En el bot original esta constante no estaba definida (el respaldo Delirius nunca corría). Ahora sí.
 const DELIRIUS_URL = process.env.DELIRIUS_URL || "https://api.delirius.store/";
 
-
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export interface DownloadResult {
   buffer?: Buffer;
@@ -38,6 +35,7 @@ export interface DownloadResult {
   duration?: string;
   views?: string;
   likes?: string;
+  source?: string;
 }
 
 export interface SearchResult {
@@ -49,8 +47,6 @@ export interface SearchResult {
   views?: number;
 }
 
-
-
 export const UA_HEADER = UA;
 
 export async function downloadBuffer(url: string): Promise<Buffer | null> {
@@ -60,151 +56,437 @@ export async function downloadBuffer(url: string): Promise<Buffer | null> {
   } catch { return null; }
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+// YOUTUBE — 3 scrapers en paralelo (DLSRV, Y2Mate, Savetube) + búsqueda real
+// ════════════════════════════════════════════════════════════════════════════
 
-const AUDIO_APIS = [
-  { name: "Vreden", fetch: async (url: string) => { const { ytmp3 } = await getVreden(); const d = await ytmp3(url); return d?.status && d?.download?.url ? d.download.url : null; } },
-  { name: "Btch", fetch: async (url: string) => { const { youtube } = await getBtch(); const d = await youtube(url); return d?.status && d?.mp3 ? d.mp3 : null; } },
-];
+const YT_REGEX =
+  /(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/|embed\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
 
-const VIDEO_APIS = [
-  { name: "Vreden", fetch: async (url: string) => { const { ytmp4 } = await getVreden(); const d = await ytmp4(url); return d?.status && d?.download?.url ? d.download.url : null; } },
-  { name: "Btch", fetch: async (url: string) => { const { youtube } = await getBtch(); const d = await youtube(url); return d?.status && d?.mp4 ? d.mp4 : null; } },
-];
+const YT_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
-async function tryDownloadApis(videoUrl: string, apis: { name: string; fetch: (url: string) => Promise<string | null> }[]): Promise<{ downloadUrl: string; apiName: string }> {
-  const errors: string[] = [];
-  for (const api of apis) {
-    try {
-      const downloadUrl = await api.fetch(videoUrl);
-      if (downloadUrl) return { downloadUrl, apiName: api.name };
-      errors.push(`${api.name}: sin URL`);
-    } catch (e: any) {
-      errors.push(`${api.name}: ${e?.message || "error"}`);
-      continue;
-    }
-  }
-  throw new Error(`Todos los servidores de descarga están caídos — ${errors.join(" | ")}`);
+export interface YtDownloadResult {
+  title: string;
+  thumbnail: string;
+  quality: string;
+  type: "video" | "audio";
+  mimetype: string;
+  fileName: string;
+  buffer: Buffer;
+  source?: "y2mate" | "dlsrv" | "savetube";
 }
 
-// ─── Detección de URLs de YouTube ────────────────────────────────────────────
-export function isYoutubeUrl(input: string): boolean {
-  const s = String(input || "").trim();
-  if (!s) return false;
-  return /youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/embed\/|youtube\.com\/v\//i.test(s);
+export function extractVideoId(url: string): string | null {
+  return String(url || "").match(YT_REGEX)?.[1] || null;
 }
 
-function normalizeYoutubeInput(input: string): string | null {
-  const s = String(input || "").trim();
-  if (!s) return null;
-  // Si ya es URL, devolverla tal cual
-  if (isYoutubeUrl(s)) return s;
-  // Si es solo un ID de video (11 caracteres), construir la URL
-  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return `https://www.youtube.com/watch?v=${s}`;
-  // Si empieza con http(s) pero no es YT, descartar
-  if (/^https?:\/\//i.test(s)) return null;
-  return null; // es texto, se resuelve con searchYoutube
+export function isYoutubeUrl(text: string): boolean {
+  return YT_REGEX.test(String(text || ""));
 }
 
-// ─── Búsqueda de YouTube por texto ───────────────────────────────────────────
-// Devuelve la URL del primer video encontrado, o null si no hay resultados.
-// Intenta primero con @vreden/youtube_scraper (suele tener search), luego
-// btch-downloader (algunas versiones exponen search), y por último hace
-// scraping directo de la página de resultados de YouTube.
-export async function searchYoutube(query: string): Promise<string | null> {
+// ─── Búsqueda real de YouTube (scraping de ytInitialData) ────────────────────
+export async function youtubeSearch(
+  query: string,
+): Promise<Array<{ id: string; title: string; url: string; thumbnail: string; author?: string; duration?: string }>> {
   const q = String(query || "").trim();
-  if (!q) return null;
-
-  // 1) Probar @vreden/youtube_scraper
+  if (!q) return [];
   try {
-    const vreden = await getVreden();
-    const searchFn = vreden.search || vreden.ytsearch || vreden.youtubeSearch || vreden.ytSearch || vreden.youtube;
-    if (typeof searchFn === "function") {
-      const r: any = await searchFn(q);
-      const items: any[] =
-        (r?.results || r?.videos || r?.data || r?.items || (Array.isArray(r) ? r : []));
-      if (Array.isArray(items) && items.length > 0) {
-        const first = items[0];
-        const url = first?.url || first?.link || first?.video_url || first?.webpage_url;
-        if (url && /^https?:\/\//i.test(String(url))) return String(url);
-        const id = first?.id || first?.videoId || first?.video_id;
-        if (id) return `https://www.youtube.com/watch?v=${id}`;
+    const res = await fetch(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&hl=es`,
+      { headers: { "user-agent": YT_UA, "accept-language": "es-ES,es;q=0.9" } },
+    );
+    const html = await res.text();
+    // YouTube embebe los datos en ytInitialData
+    const m = html.match(/ytInitialData\s*=\s*(\{.+?\});/s);
+    if (!m?.[1]) {
+      // Plan B: buscar el primer videoId en el HTML (más robusto pero sin metadatos)
+      const fallback = html.match(/"videoId":"([A-Za-z0-9_-]{11})"/);
+      if (fallback?.[1]) {
+        return [{
+          id: fallback[1],
+          title: q,
+          url: `https://www.youtube.com/watch?v=${fallback[1]}`,
+          thumbnail: `https://i.ytimg.com/vi/${fallback[1]}/hqdefault.jpg`,
+        }];
       }
+      return [];
     }
-  } catch {}
-
-  // 2) Probar btch-downloader (algunas versiones exponen search)
-  try {
-    const btch = await getBtch();
-    const searchFn = btch.search || btch.ytsearch || btch.youtubeSearch;
-    if (typeof searchFn === "function") {
-      const r: any = await searchFn(q);
-      const items: any[] =
-        (r?.results || r?.videos || r?.data || r?.items || (Array.isArray(r) ? r : []));
-      if (Array.isArray(items) && items.length > 0) {
-        const first = items[0];
-        const url = first?.url || first?.link || first?.video_url;
-        if (url && /^https?:\/\//i.test(String(url))) return String(url);
-        const id = first?.id || first?.videoId || first?.video_id;
-        if (id) return `https://www.youtube.com/watch?v=${id}`;
-      }
+    const data = JSON.parse(m[1]) as any;
+    const contents: any[] =
+      data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents ?? [];
+    const items: any[] = contents?.[0]?.itemSectionRenderer?.contents ?? [];
+    const out: Array<{ id: string; title: string; url: string; thumbnail: string; author?: string; duration?: string }> = [];
+    for (const it of items) {
+      const v = it?.videoRenderer;
+      if (!v?.videoId) continue;
+      out.push({
+        id: v.videoId,
+        title: v?.title?.runs?.map((r: any) => r.text || "").join("") || "YouTube",
+        url: `https://www.youtube.com/watch?v=${v.videoId}`,
+        thumbnail: v?.thumbnail?.thumbnails?.at(-1)?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+        author: v?.ownerText?.runs?.[0]?.text,
+        duration: v?.lengthText?.simpleText,
+      });
+      if (out.length >= 8) break;
     }
-  } catch {}
-
-  // 3) Último recurso: scraping directo de la página de resultados
-  try {
-    const res = await axios.get(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, {
-      timeout: 15000,
-      headers: {
-        "User-Agent": UA,
-        "Accept-Language": "en-US,en;q=0.9",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      },
-      validateStatus: () => true,
-    });
-    const html = typeof res.data === "string" ? res.data : String(res.data || "");
-    // YouTube embebe el JSON inicial con videoIds en el HTML
-    const m = html.match(/"videoId":"([A-Za-z0-9_-]{11})"/);
-    if (m?.[1]) return `https://www.youtube.com/watch?v=${m[1]}`;
-  } catch {}
-
-  return null;
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 // Resuelve cualquier entrada (URL o texto) a una URL de YouTube válida.
-// Si la entrada ya es URL → la devuelve tal cual.
-// Si es texto → busca en YouTube y devuelve la URL del primer resultado.
-// Si no encuentra nada → devuelve null.
 export async function resolveYoutubeInput(input: string): Promise<string | null> {
-  const direct = normalizeYoutubeInput(input);
-  if (direct) return direct;
-  return searchYoutube(input);
+  const s = String(input || "").trim();
+  if (!s) return null;
+  if (isYoutubeUrl(s)) return s;
+  // Si es solo un ID de 11 chars, construir URL
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return `https://www.youtube.com/watch?v=${s}`;
+  // Si es otra URL http(s), no es YT → no se puede descargar
+  if (/^https?:\/\//i.test(s)) return null;
+  // Texto → buscar en YouTube
+  const results = await youtubeSearch(s);
+  return results[0]?.url || null;
 }
 
-// ─── Descargas de YouTube (ahora aceptan URL o texto) ────────────────────────
-// Si `input` es una URL de YouTube válida, la usa directamente.
-// Si es texto, busca en YouTube y usa el primer resultado.
-// Si no se puede resolver, devuelve null.
-export async function youtubeAudio(input: string): Promise<DownloadResult | null> {
+// ─── SCRAPER 1: DLSRV (embed.dlsrv.online) ───────────────────────────────────
+const DLSRV_BASE = "https://embed.dlsrv.online";
+const DLSRV_VIDEO_QUALITIES = ["144", "240", "360", "480", "720", "1080"];
+
+function dlsrvHeaders(videoId: string): Record<string, string> {
+  return {
+    accept: "*/*",
+    "accept-language": "es-419,es;q=0.9,es-ES;q=0.8,en;q=0.7",
+    "content-type": "application/json",
+    origin: DLSRV_BASE,
+    referer: `${DLSRV_BASE}/v2/full?videoId=${videoId}`,
+    "user-agent": YT_UA,
+  };
+}
+
+async function getDlsrvInfo(videoId: string) {
+  const res = await fetch(`${DLSRV_BASE}/api/info`, {
+    method: "POST",
+    headers: dlsrvHeaders(videoId),
+    body: JSON.stringify({ videoId }),
+  });
+  if (!res.ok) throw new Error(`[DLSRV] Info HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    status?: string;
+    info?: { title?: string; thumbnail?: string; formats?: Array<{ type?: string; quality?: string; fileSize?: number }> };
+  };
+  if (data.status !== "info" || !data.info) throw new Error("[DLSRV] Sin información");
+  const videos: Array<{ quality: string; size: number }> = [];
+  for (const f of data.info.formats || []) {
+    if (f.type === "video") {
+      const q = String(f.quality).replace(/p$/i, "");
+      videos.push({ quality: q, size: Number(f.fileSize) || 0 });
+    }
+  }
+  videos.sort((a, b) => Number(b.quality) - Number(a.quality));
+  return {
+    videoId,
+    title: data.info.title || "YouTube Video",
+    thumbnail: data.info.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    videos,
+  };
+}
+
+async function getDlsrvDownload(videoId: string, format: string, quality: string) {
+  const res = await fetch(`${DLSRV_BASE}/api/download/${format}`, {
+    method: "POST",
+    headers: dlsrvHeaders(videoId),
+    body: JSON.stringify({ videoId, format, quality: String(quality) }),
+  });
+  if (!res.ok) throw new Error(`[DLSRV] Download HTTP ${res.status}`);
+  const data = (await res.json()) as { status?: string; url?: string; filename?: string };
+  if (data.status !== "tunnel" || !data.url) throw new Error("[DLSRV] Enlace no generado");
+  return { url: data.url, filename: data.filename || "" };
+}
+
+export async function youtubeDownloadDlsrv(
+  url: string,
+  type: "video" | "audio" = "video",
+  quality?: string,
+): Promise<YtDownloadResult> {
+  const videoId = extractVideoId(url);
+  if (!videoId) throw new Error("URL de YouTube inválida");
+  const info = await getDlsrvInfo(videoId);
+
+  if (type === "audio") {
+    const audioQ = "128";
+    const tunnel = await getDlsrvDownload(videoId, "mp3", audioQ);
+    const bin = await fetch(tunnel.url, { headers: { "user-agent": YT_UA } });
+    if (!bin.ok) throw new Error("[DLSRV] Falló la descarga de audio");
+    const buffer = Buffer.from(await bin.arrayBuffer());
+    return {
+      title: info.title,
+      thumbnail: info.thumbnail,
+      quality: `${audioQ}kbps`,
+      type: "audio",
+      mimetype: "audio/mpeg",
+      fileName: tunnel.filename || `yt_${videoId}_${audioQ}.mp3`,
+      buffer,
+      source: "dlsrv",
+    };
+  }
+
+  const available = info.videos.map((v) => v.quality);
+  let q = DLSRV_VIDEO_QUALITIES.includes(String(quality || "").replace(/p$/i, ""))
+    ? String(quality).replace(/p$/i, "")
+    : "1080";
+  if (available.length && !available.includes(q)) {
+    q = available.find((a) => Number(a) <= Number(q)) || available[available.length - 1]!;
+  }
+  const tunnel = await getDlsrvDownload(videoId, "mp4", q);
+  const bin = await fetch(tunnel.url, { headers: { "user-agent": YT_UA } });
+  if (!bin.ok) throw new Error("[DLSRV] Falló la descarga de video");
+  const buffer = Buffer.from(await bin.arrayBuffer());
+  return {
+    title: info.title,
+    thumbnail: info.thumbnail,
+    quality: `${q}p`,
+    type: "video",
+    mimetype: "video/mp4",
+    fileName: tunnel.filename || `yt_${videoId}_${q}.mp4`,
+    buffer,
+    source: "dlsrv",
+  };
+}
+
+// ─── SCRAPER 2: Y2MATE (y2mate.tw) ──────────────────────────────────────────
+const Y2MATE_REFERER = "https://y2mate.tw/";
+const Y2MATE_ORIGIN = "https://y2mate.tw";
+
+function ranHash(): string {
+  return Array.from(crypto.randomBytes(16), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function encUrl(input: string): string {
+  const codePoints: number[] = [];
+  for (let i = 0; i < input.length; i++) codePoints.push(input.charCodeAt(i));
+  return codePoints.reverse().join(",");
+}
+function encodeDecode(input: string): string {
+  let out = "";
+  for (let i = 0; i < input.length; i++) out += String.fromCharCode(input.charCodeAt(i) ^ 1);
+  return out;
+}
+function apiEndpointY2mate(format: string, mp3Quality: string): string {
+  if (format === "1") return "https://api5.apiapi2.lat";
+  if (mp3Quality === "128") return "https://api.apiapi2.lat";
+  return "https://api3.apiapi2.lat";
+}
+async function postJsonY2mate(url: string, body: unknown): Promise<Record<string, unknown> | false> {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        accept: "*/*",
+        "accept-language": "es-419,es;q=0.9",
+        origin: Y2MATE_ORIGIN,
+        referer: Y2MATE_REFERER,
+        "content-type": "application/json",
+        "user-agent": YT_UA,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return false;
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+}
+
+export async function youtubeDownloadY2mate(
+  url: string,
+  type: "video" | "audio" = "video",
+  quality?: string,
+): Promise<YtDownloadResult> {
+  const videoId = extractVideoId(url);
+  if (!videoId) throw new Error("URL de YouTube inválida");
+  const isVideo = type === "video";
+  const format = isVideo ? "1" : "0";
+  const mp4Q = quality ? quality.replace(/p$/i, "") : "480";
+  const mp3Q = quality ? quality.replace(/kbps$/i, "") : "128";
+  const base = apiEndpointY2mate(format, mp3Q);
+
+  let initData: Record<string, unknown> | false = false;
+  for (let i = 0; i < 3 && initData === false; i++) {
+    initData = await postJsonY2mate(`${base}/${ranHash()}/init/${encUrl(url)}/${ranHash()}/`, {
+      data: encodeDecode(url),
+      format,
+      referer: Y2MATE_REFERER,
+      mp3Quality: mp3Q,
+      mp4Quality: mp4Q,
+      userTimeZone: "300",
+    });
+    if (initData === false) await sleep(1000);
+  }
+  if (!initData) throw new Error("[Y2Mate] El servidor no respondió");
+  if (initData?.le) throw new Error("[Y2Mate] El video dura más de 4 horas");
+  if (initData?.i === "blacklisted") throw new Error("[Y2Mate] Límite diario alcanzado");
+  if (initData?.i === "invalid") throw new Error("[Y2Mate] URL inválida");
+
+  let finalData = initData;
+  if (initData.s !== "C") {
+    let data: Record<string, unknown> | false = false;
+    for (let count = 0; count < 90; count++) {
+      data = await postJsonY2mate(`${base}/${ranHash()}/status/${initData.i}/${ranHash()}/`, {
+        data: initData.i,
+      });
+      if (data === false) { await sleep(2000); continue; }
+      if (data.s === "C") break;
+      await sleep(2000);
+    }
+    if (!data || data.s !== "C") throw new Error("[Y2Mate] La conversión tardó demasiado");
+    finalData = data;
+  }
+
+  const downloadUrl = `${base}/${ranHash()}/download/${finalData.i}/${ranHash()}/`;
+  const bin = await fetch(downloadUrl);
+  if (!bin.ok) throw new Error("[Y2Mate] No se pudo descargar el archivo");
+  const buffer = Buffer.from(await bin.arrayBuffer());
+  const selectedQuality = isVideo ? mp4Q : mp3Q;
+  const ext = isVideo ? "mp4" : "mp3";
+  return {
+    title: typeof finalData.t === "string" ? finalData.t : "YouTube Video",
+    thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    quality: isVideo ? `${selectedQuality}p` : `${selectedQuality}kbps`,
+    type: isVideo ? "video" : "audio",
+    mimetype: isVideo ? "video/mp4" : "audio/mpeg",
+    fileName: `yt_${videoId}_${selectedQuality}.${ext}`,
+    buffer,
+    source: "y2mate",
+  };
+}
+
+// ─── SCRAPER 3: SAVETUBE (savetube.vip) ─────────────────────────────────────
+function decodeSavetube(enc: string) {
+  const secretKey = Buffer.from("C5D58EF67A7584E4A29F6C35BBC4EB12", "hex");
+  const data = Buffer.from(enc, "base64");
+  const iv = data.subarray(0, 16);
+  const content = data.subarray(16);
+  const decipher = crypto.createDecipheriv("aes-128-cbc", secretKey, iv);
+  const decrypted = Buffer.concat([decipher.update(content), decipher.final()]);
+  return JSON.parse(decrypted.toString());
+}
+
+export async function youtubeDownloadSavetube(
+  url: string,
+  type: "video" | "audio" = "video",
+  quality?: string,
+): Promise<YtDownloadResult> {
+  const videoId = extractVideoId(url);
+  if (!videoId) throw new Error("URL de YouTube inválida");
+  const isVideo = type === "video";
+  const qual = (quality || (isVideo ? "360" : "128")).replace(/[p|kbps]/gi, "");
+  const downloadType = isVideo ? "video" : "audio";
+
+  const cdnRes = await fetch("https://media.savetube.vip/api/random-cdn");
+  if (!cdnRes.ok) throw new Error("[Savetube] CDN ilocalizable");
+  const { cdn } = (await cdnRes.json()) as { cdn: string };
+
+  const infoRes = await fetch(`https://${cdn}/v2/info`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "user-agent": YT_UA, referer: "https://save-tube.com/" },
+    body: JSON.stringify({ url: `https://youtube.com/watch?v=${videoId}` }),
+  });
+  if (!infoRes.ok) throw new Error("[Savetube] Error de metadata");
+  const infoget = (await infoRes.json()) as { data: string };
+  const info = decodeSavetube(infoget.data);
+
+  const dlRes = await fetch(`https://${cdn}/download`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "user-agent": YT_UA, referer: "https://save-tube.com/" },
+    body: JSON.stringify({ downloadType, quality: String(qual), key: info.key }),
+  });
+  if (!dlRes.ok) throw new Error("[Savetube] Falló inicio de conversión");
+  const response = (await dlRes.json()) as { data?: { downloadUrl?: string } };
+  if (!response?.data?.downloadUrl) throw new Error("[Savetube] Sin enlace");
+
+  const bin = await fetch(response.data.downloadUrl);
+  if (!bin.ok) throw new Error("[Savetube] Falló descarga");
+  const buffer = Buffer.from(await bin.arrayBuffer());
+  const ext = isVideo ? "mp4" : "mp3";
+  return {
+    title: info.title || "YouTube Video",
+    thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    quality: isVideo ? `${qual}p` : `${qual}kbps`,
+    type: isVideo ? "video" : "audio",
+    mimetype: isVideo ? "video/mp4" : "audio/mpeg",
+    fileName: `yt_${videoId}_${qual}.${ext}`,
+    buffer,
+    source: "savetube",
+  };
+}
+
+// ─── Carrera triple: lanza los 3 scrapers en paralelo y devuelve el primero ─
+export async function youtubeDownload(
+  url: string,
+  type: "video" | "audio" = "video",
+  quality?: string,
+): Promise<YtDownloadResult> {
+  const tasks = [
+    youtubeDownloadDlsrv(url, type, quality),
+    youtubeDownloadY2mate(url, type, quality),
+    youtubeDownloadSavetube(url, type, quality),
+  ];
+  try {
+    return await Promise.any(tasks);
+  } catch (err: any) {
+    if (err instanceof AggregateError && err.errors?.length) {
+      const msgs = err.errors.map((e: any) => (e instanceof Error ? e.message : String(e))).join(" · ");
+      throw new Error(`Los 3 scrapers de YouTube fallaron: ${msgs}`);
+    }
+    throw err;
+  }
+}
+
+// ─── Wrapper que acepta URL o texto y devuelve DownloadResult ────────────────
+export async function youtubeAudio(input: string, quality?: string): Promise<DownloadResult | null> {
   try {
     const url = await resolveYoutubeInput(input);
     if (!url) return null;
-    const { downloadUrl } = await tryDownloadApis(url, AUDIO_APIS);
-    const buffer = await downloadBuffer(downloadUrl);
-    if (!buffer) return null;
-    return { buffer, filename: `audio_${Date.now()}.mp3`, mimetype: "audio/mpeg" };
-  } catch { return null; }
+    const r = await youtubeDownload(url, "audio", quality);
+    return {
+      buffer: r.buffer,
+      filename: r.fileName,
+      mimetype: r.mimetype,
+      title: r.title,
+      thumbnail: r.thumbnail,
+      source: r.source,
+    };
+  } catch (e: any) {
+    console.error("[ytAudio]", e?.message);
+    return null;
+  }
 }
 
-export async function youtubeVideo(input: string): Promise<DownloadResult | null> {
+export async function youtubeVideo(input: string, quality?: string): Promise<DownloadResult | null> {
   try {
     const url = await resolveYoutubeInput(input);
     if (!url) return null;
-    const { downloadUrl } = await tryDownloadApis(url, VIDEO_APIS);
-    const buffer = await downloadBuffer(downloadUrl);
-    if (!buffer) return null;
-    return { buffer, filename: `video_${Date.now()}.mp4`, mimetype: "video/mp4" };
-  } catch { return null; }
+    const r = await youtubeDownload(url, "video", quality);
+    return {
+      buffer: r.buffer,
+      filename: r.fileName,
+      mimetype: r.mimetype,
+      title: r.title,
+      thumbnail: r.thumbnail,
+      source: r.source,
+    };
+  } catch (e: any) {
+    console.error("[ytVideo]", e?.message);
+    return null;
+  }
 }
+
+// Alias para compatibilidad con publicApi.ts anterior
+export const searchYoutube = async (query: string): Promise<string | null> => {
+  const r = await youtubeSearch(query);
+  return r[0]?.url || null;
+};
 
 
 
@@ -697,23 +979,102 @@ async function downloadTtMedia(url: string): Promise<Buffer | null> {
 // Ya NO hace un segundo intento redundante con tikwm (getTikTokInfo ya lo probó).
 // Si getTikTokInfo falla, devolvemos null y publicApi.ts arrojará el error con
 // el diagnóstico de qué scraper falló — eso es lo que el usuario ve.
-export async function tiktokDownload(url: string): Promise<DownloadResult | null> {
+// `tiktokDownload` ahora acepta URL o TEXTO y soporta audio/video/imagen.
+// Si el input no parece URL de TikTok → busca con searchTikTok y usa el 1er resultado.
+// Devuelve DownloadResult + campos extra (id, type, views, duration, imageBuffers).
+export async function tiktokDownload(
+  input: string,
+  type: "video" | "audio" = "video",
+): Promise<(DownloadResult & {
+  id?: string;
+  type?: "video" | "audio" | "image";
+  views?: string;
+  duration?: string;
+  author?: string;
+  imageBuffers?: Buffer[];
+}) | null> {
   const tryBuf = async (mediaUrl?: string) => {
     if (!mediaUrl) return null;
     return (await downloadTtMedia(mediaUrl)) || (await downloadBuffer(mediaUrl));
   };
 
+  // Resolver texto → URL
+  let url = String(input || "").trim();
+  if (!url) return null;
+
+  // Si no parece URL de TikTok, buscar por texto
+  const isTtUrl = /tiktok\.com|vm\.tiktok|vt\.tiktok|tikwm\.com/i.test(url);
+  if (!isTtUrl && !/^https?:\/\//i.test(url)) {
+    try {
+      const results = await searchTikTok(url);
+      if (!results?.length) return null;
+      url = results[0].url || "";
+      if (!url) return null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Obtener info con la cadena robusta (tikwm → tobyg74 → local → faa)
   const info = await getTikTokInfo(url).catch(() => null);
   if (!info) return null;
 
-  if (info.videoUrl) {
-    const buffer = await tryBuf(info.videoUrl);
-    if (buffer) return { buffer, filename: `tiktok_${Date.now()}.mp4`, mimetype: "video/mp4" };
+  // Audio: usar info.audioUrl si existe
+  if (type === "audio" && info.audioUrl) {
+    const buffer = await tryBuf(info.audioUrl);
+    if (buffer) {
+      return {
+        buffer,
+        filename: `tiktok_audio_${info.id || Date.now()}.mp3`,
+        mimetype: "audio/mpeg",
+        title: info.title,
+        author: info.author,
+        id: String(info.id || ""),
+        type: "audio",
+        duration: info.duration ? `${info.duration}s` : undefined,
+      };
+    }
   }
 
+  // Video: usar info.videoUrl
+  if (type === "video" && info.videoUrl) {
+    const buffer = await tryBuf(info.videoUrl);
+    if (buffer) {
+      return {
+        buffer,
+        filename: `tiktok_${info.id || Date.now()}.mp4`,
+        mimetype: "video/mp4",
+        title: info.title,
+        author: info.author,
+        id: String(info.id || ""),
+        type: "video",
+        views: String(info.views || ""),
+        duration: info.duration ? `${info.duration}s` : undefined,
+      };
+    }
+  }
+
+  // Carrusel de imágenes: descargar todas, devolver la primera como buffer principal
   if (info.images?.length) {
-    const buffer = await tryBuf(info.images[0]);
-    if (buffer) return { buffer, filename: `tiktok_${Date.now()}.jpg`, mimetype: "image/jpeg" };
+    const imageBuffers: Buffer[] = [];
+    for (const img of info.images.slice(0, 10)) {
+      const b = await tryBuf(img);
+      if (b) imageBuffers.push(b);
+    }
+    if (imageBuffers.length) {
+      return {
+        buffer: imageBuffers[0]!,
+        filename: `tiktok_${info.id || Date.now()}.jpg`,
+        mimetype: "image/jpeg",
+        title: info.title,
+        author: info.author,
+        id: String(info.id || ""),
+        type: "image",
+        views: String(info.views || ""),
+        duration: info.duration ? `${info.duration}s` : undefined,
+        imageBuffers,
+      };
+    }
   }
 
   return null;
@@ -1474,4 +1835,716 @@ async function facebookDownloadFallback(url: string): Promise<DownloadResult | n
     }
   }
   return null;
+}
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// SPOTIFY — URL + nombre + álbumes
+// ════════════════════════════════════════════════════════════════════════════
+
+const SP_API_BASE = "https://spotifyapi.sistemasolutions.com/api";
+const SP_SITE = "https://www.spotify-downloads.com";
+const SP_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36";
+export const SP_REGEX =
+  /(?:open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:track|album|playlist)\/|spotify:(?:track|album|playlist):)([a-zA-Z0-9]+)/i;
+
+export interface SpotifyResult {
+  title: string;
+  artist: string;
+  album?: string;
+  thumbnail: string;
+  mimetype: string;
+  fileName: string;
+  buffer: Buffer;
+  duration?: string;
+  quality?: string;
+  size?: number;
+}
+
+export interface SpotifyTrackInfo {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  thumbnail: string;
+  url: string;
+  duration: string;
+  preview?: string;
+}
+
+export function extractTrackId(input: string): string | null {
+  const m = String(input || "").match(/(?:open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/|spotify:track:)([a-zA-Z0-9]+)/i);
+  return m?.[1] || null;
+}
+
+export function extractAlbumId(input: string): string | null {
+  const m = String(input || "").match(/(?:open\.spotify\.com\/(?:intl-[a-z]{2}\/)?album\/|spotify:album:)([a-zA-Z0-9]+)/i);
+  return m?.[1] || null;
+}
+
+export function normalizeSpotifyUrl(input: string): string {
+  const id = extractTrackId(input) || extractAlbumId(input);
+  if (!id) throw new Error("Enlace de Spotify inválido");
+  const isAlbum = /album/.test(input);
+  return `https://open.spotify.com/${isAlbum ? "album" : "track"}/${id}`;
+}
+
+function spHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    accept: "*/*",
+    "user-agent": SP_UA,
+    origin: SP_SITE,
+    referer: `${SP_SITE}/`,
+    ...extra,
+  };
+}
+
+async function resolveSpotifyUrl(input: string): Promise<string> {
+  let url = String(input || "").trim();
+  if (/spotify\.link/i.test(url) || /link\.tospotify\.com/i.test(url)) {
+    try {
+      const res = await fetch(url, { method: "GET", redirect: "follow", headers: spHeaders() });
+      if (res.url) url = res.url;
+    } catch {}
+  }
+  return normalizeSpotifyUrl(url);
+}
+
+async function spCreateJob(url: string, quality = "320k"): Promise<string> {
+  const res = await fetch(`${SP_API_BASE}/download`, {
+    method: "POST",
+    headers: spHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify({ url, quality }),
+  });
+  const texto = await res.text();
+  let data: Record<string, unknown> | null = null;
+  try { data = JSON.parse(texto); } catch {}
+  if (!res.ok) {
+    const detail = data?.detail ?? data?.error ?? texto.slice(0, 120);
+    throw new Error(`Spotify API HTTP ${res.status}: ${detail}`);
+  }
+  if (data?.error) throw new Error(String(data.error));
+  if (!data?.job_id) throw new Error("Spotify no devolvió job_id");
+  return String(data.job_id);
+}
+
+async function spPollJob(jobId: string): Promise<{ name: string; artist: string; album: string; duration: string }> {
+  for (let i = 0; i < 60; i++) {
+    const res = await fetch(`${SP_API_BASE}/status/${jobId}`, { headers: spHeaders() });
+    if (res.ok) {
+      let data: Record<string, unknown> | null = null;
+      try { data = JSON.parse(await res.text()); } catch {}
+      if (data) {
+        if (data.error) throw new Error(String(data.error));
+        const estado = String(data.status || "");
+        const songs = data.songs as Array<Record<string, unknown>> | undefined;
+        const song = songs?.[0];
+        if (estado === "ready" || estado === "done" || estado === "completed") {
+          return {
+            name: String(data.name || song?.name || "Spotify Track"),
+            artist: String(data.artist || song?.artist || "Desconocido"),
+            album: String(data.album || ""),
+            duration: String(data.duration || ""),
+          };
+        }
+        if (estado === "failed" || estado === "error") {
+          throw new Error(String(data.error || "la conversión falló"));
+        }
+      }
+    }
+    await sleep(3000);
+  }
+  throw new Error("Spotify: la conversión tardó demasiado");
+}
+
+async function spDownloadFile(jobId: string): Promise<Buffer> {
+  const res = await fetch(`${SP_API_BASE}/file/${jobId}`, { headers: spHeaders(), redirect: "follow" });
+  if (!res.ok) throw new Error(`No se pudo descargar el archivo (HTTP ${res.status})`);
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.length < 1024) throw new Error(`Archivo inválido (${buffer.length} bytes)`);
+  return buffer;
+}
+
+function spDeleteJob(jobId: string): void {
+  fetch(`${SP_API_BASE}/file/${jobId}`, { method: "DELETE", headers: spHeaders() }).catch(() => {});
+}
+
+// Descarga una pista de Spotify por URL → MP3 (320kbps)
+export async function spotifyDownload(rawUrl: string): Promise<SpotifyResult> {
+  const url = await resolveSpotifyUrl(rawUrl);
+  const trackId = extractTrackId(url) || String(Date.now());
+  const jobId = await spCreateJob(url);
+  try {
+    const info = await spPollJob(jobId);
+    const buffer = await spDownloadFile(jobId);
+    return {
+      title: info.name,
+      artist: info.artist,
+      album: info.album,
+      thumbnail: "",
+      mimetype: "audio/mpeg",
+      fileName: `spotify_${trackId}.mp3`,
+      buffer,
+      duration: info.duration,
+      quality: "320k",
+      size: buffer.length,
+    };
+  } finally {
+    spDeleteJob(jobId);
+  }
+}
+
+// Búsqueda de Spotify por nombre (scraping de la página de búsqueda)
+export async function spotifySearch(query: string, limit = 8): Promise<SpotifyTrackInfo[]> {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  try {
+    const res = await fetch(
+      `https://open.spotify.com/search/${encodeURIComponent(q)}/tracks`,
+      { headers: { "user-agent": SP_UA, accept: "text/html", "accept-language": "es" } },
+    );
+    const html = await res.text();
+    // Spotify embebe datos en __NEXT_DATA__
+    const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+    if (!m?.[1]) return [];
+    const data = JSON.parse(m[1]) as any;
+    // La estructura varía; intentamos varias rutas
+    const tracks: any[] =
+      data?.props?.pageProps?._embedded?.searchState?.results?.tracks?.items ??
+      data?.props?.pageProps?.searchState?.results?.tracks?.items ??
+      data?.props?.pageProps?.tracks?.items ??
+      [];
+    const out: SpotifyTrackInfo[] = [];
+    for (const t of tracks) {
+      if (!t?.id) continue;
+      const artists: any[] = t.artists ?? [];
+      const album = t.album ?? {};
+      out.push({
+        id: t.id,
+        title: t.name || "Spotify Track",
+        artist: artists.map((a) => a.name).filter(Boolean).join(", ") || "Desconocido",
+        album: album.name || "",
+        thumbnail: album.images?.[0]?.url || "",
+        url: t.external_urls?.spotify || `https://open.spotify.com/track/${t.id}`,
+        duration: t.duration_ms ? `${Math.round(t.duration_ms / 1000)}s` : "",
+        preview: t.preview_url || undefined,
+      });
+      if (out.length >= limit) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+// Devuelve las pistas de un álbum (por URL o ID)
+export async function spotifyGetAlbum(albumInput: string, limit = 50): Promise<SpotifyTrackInfo[]> {
+  let albumId = extractAlbumId(albumInput);
+  if (!albumId) {
+    // Si es solo ID crudo
+    if (/^[a-zA-Z0-9]{22}$/.test(albumInput.trim())) albumId = albumInput.trim();
+    else throw new Error("URL de álbum inválida");
+  }
+  try {
+    const res = await fetch(`https://open.spotify.com/album/${albumId}`, {
+      headers: { "user-agent": SP_UA, accept: "text/html", "accept-language": "es" },
+    });
+    const html = await res.text();
+    const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+    if (!m?.[1]) return [];
+    const data = JSON.parse(m[1]) as any;
+    const album = data?.props?.pageProps?.album ?? data?.props?.pageProps?._embedded?.entity ?? {};
+    const tracks: any[] = album?.tracks?.items ?? album?.tracks ?? [];
+    const out: SpotifyTrackInfo[] = [];
+    for (const t of tracks) {
+      const id = t.id || t.uid;
+      if (!id) continue;
+      const artists: any[] = t.artists ?? [];
+      out.push({
+        id,
+        title: t.name || "Spotify Track",
+        artist: artists.map((a) => a.name).filter(Boolean).join(", ") || album?.artists?.[0]?.name || "Desconocido",
+        album: album?.name || "",
+        thumbnail: album?.images?.[0]?.url || "",
+        url: t.external_urls?.spotify || `https://open.spotify.com/track/${id}`,
+        duration: t.duration_ms ? `${Math.round(t.duration_ms / 1000)}s` : "",
+        preview: t.preview_url || undefined,
+      });
+      if (out.length >= limit) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+// Resuelve nombre → URL de track o álbum. Devuelve { type, url }
+export async function spotifyResolve(input: string): Promise<{ type: "track" | "album"; url: string; results?: SpotifyTrackInfo[] } | null> {
+  const s = String(input || "").trim();
+  if (!s) return null;
+  // Si ya es URL
+  if (/spotify\.com|spotify:/.test(s)) {
+    const isAlbum = /album/.test(s);
+    return { type: isAlbum ? "album" : "track", url: s };
+  }
+  // Si es texto → buscar tracks
+  const results = await spotifySearch(s);
+  if (!results.length) return null;
+  return { type: "track", url: results[0].url, results };
+}
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// PINTEREST — URL + nombre
+// ════════════════════════════════════════════════════════════════════════════
+
+const PIN_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const PIN_REGEX = /pinterest\.(?:com|es|mx)\/pin\/(\d+)|pin\.it\/([A-Za-z0-9]+)/i;
+
+export interface PinterestResult {
+  id: string;
+  title: string;
+  type: "image" | "video";
+  mimetype: string;
+  fileName: string;
+  buffer: Buffer;
+  thumbnail?: string;
+  source?: string;
+}
+
+export interface PinterestPinInfo {
+  id: string;
+  title: string;
+  description: string;
+  type: "image" | "video";
+  imageUrl?: string;
+  videoUrl?: string;
+  thumbnail: string;
+  url: string;
+  author?: string;
+}
+
+export function isPinterestUrl(input: string): boolean {
+  return PIN_REGEX.test(String(input || ""));
+}
+
+export function extractPinId(input: string): string | null {
+  const m = String(input || "").match(PIN_REGEX);
+  return m?.[1] || m?.[2] || null;
+}
+
+// Resuelve enlaces cortos pin.it/abc → URL completa
+async function resolvePinterestUrl(url: string): Promise<string> {
+  if (!/pin\.it\//i.test(url)) return url;
+  try {
+    const res = await fetch(url, { method: "GET", redirect: "follow", headers: { "user-agent": PIN_UA } });
+    return res.url || url;
+  } catch {
+    return url;
+  }
+}
+
+// Descarga un pin por URL → imagen o video como Buffer
+export async function pinterestDownload(input: string): Promise<PinterestResult | null> {
+  try {
+    const url = await resolvePinterestUrl(String(input || "").trim());
+    if (!url) return null;
+    const info = await pinterestGetInfo(url);
+    if (!info) return null;
+
+    const mediaUrl = info.videoUrl || info.imageUrl;
+    if (!mediaUrl) return null;
+
+    const res = await fetch(mediaUrl, {
+      headers: { "user-agent": PIN_UA, referer: "https://www.pinterest.com/" },
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buffer = Buffer.from(await res.arrayBuffer());
+    if (buffer.length < 1000) throw new Error("Archivo demasiado pequeño");
+
+    const isVideo = !!info.videoUrl;
+    return {
+      id: info.id,
+      title: info.title || "Pinterest",
+      type: isVideo ? "video" : "image",
+      mimetype: isVideo ? "video/mp4" : "image/jpeg",
+      fileName: isVideo ? `pinterest_${info.id}.mp4` : `pinterest_${info.id}.jpg`,
+      buffer,
+      thumbnail: info.thumbnail,
+      source: "pinterest",
+    };
+  } catch (e: any) {
+    console.error("[pinterest]", e?.message);
+    return null;
+  }
+}
+
+// Obtiene metadatos de un pin (URL → PinterestPinInfo)
+export async function pinterestGetInfo(url: string): Promise<PinterestPinInfo | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { "user-agent": PIN_UA, accept: "text/html", "accept-language": "es" },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const id = extractPinId(url) || String(Date.now());
+
+    // Pinterest embebe JSON-LD con contentUrl + image
+    const jsonLdMatch = html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/i);
+    let imageUrl: string | undefined;
+    let videoUrl: string | undefined;
+    let title = "Pinterest Pin";
+    let description = "";
+    let author: string | undefined;
+    let thumbnail = "";
+
+    if (jsonLdMatch?.[1]) {
+      try {
+        const ld = JSON.parse(jsonLdMatch[1].trim());
+        // Puede venir como array o como objeto
+        const items = Array.isArray(ld) ? ld : [ld];
+        for (const it of items) {
+          if (it["@type"] === "ImageObject" || it["@type"] === "VideoObject") {
+            if (!imageUrl) imageUrl = it.contentUrl || it.url;
+            if (!videoUrl && it["@type"] === "VideoObject") videoUrl = it.contentUrl || it.url;
+            if (!thumbnail) thumbnail = it.thumbnailUrl || it.thumbnail || "";
+            if (!title) title = it.name || "Pinterest Pin";
+            if (!description) description = it.description || "";
+            if (!author) author = it.author?.name;
+          }
+        }
+      } catch {}
+    }
+
+    // Plan B: extraer de meta tags og:image / og:video
+    if (!imageUrl) {
+      const m = html.match(/<meta property="og:image" content="([^"]+)"/i);
+      if (m?.[1]) imageUrl = m[1];
+    }
+    if (!videoUrl) {
+      const m = html.match(/<meta property="og:video(?::secure_url)?" content="([^"]+)"/i);
+      if (m?.[1]) videoUrl = m[1];
+    }
+    if (!thumbnail) {
+      const m = html.match(/<meta property="og:image" content="([^"]+)"/i);
+      if (m?.[1]) thumbnail = m[1];
+    }
+    const titleMatch = html.match(/<meta property="og:title" content="([^"]+)"/i);
+    if (titleMatch?.[1]) title = titleMatch[1];
+    const descMatch = html.match(/<meta property="og:description" content="([^"]+)"/i);
+    if (descMatch?.[1]) description = descMatch[1];
+
+    if (!imageUrl && !videoUrl) return null;
+
+    return {
+      id,
+      title,
+      description,
+      type: videoUrl ? "video" : "image",
+      imageUrl,
+      videoUrl,
+      thumbnail: thumbnail || imageUrl || "",
+      url,
+      author,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Búsqueda de pins por nombre (scraping de la página de búsqueda)
+export async function pinterestSearch(query: string, limit = 8): Promise<PinterestPinInfo[]> {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  try {
+    const res = await fetch(
+      `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`,
+      { headers: { "user-agent": PIN_UA, accept: "text/html", "accept-language": "es" } },
+    );
+    const html = await res.text();
+    // Pinterest embebe resultados en <script id="__PWS_INITIAL_PROPS__"> o en JSON
+    const m = html.match(/<script id="__PWS_INITIAL_PROPS__"[^>]*>([\s\S]*?)<\/script>/i)
+           || html.match(/<script[^>]*data-relay-payload="true"[^>]*>([\s\S]*?)<\/script>/i);
+    if (!m?.[1]) return [];
+    const data = JSON.parse(m[1]) as any;
+    // Estructura variable de Pinterest
+    const pins: any[] =
+      data?.props?.initialReduxState?.pins?.entities ? Object.values(data.props.initialReduxState.pins.entities) :
+      data?.resourceResponses?.find((r: any) => r.name === "SearchResource")?.resource?.response?.data?.results ??
+      [];
+    const out: PinterestPinInfo[] = [];
+    for (const p of pins) {
+      if (!p?.id) continue;
+      const images = p.images;
+      const img = images?.orig || images?.["474x"] || {};
+      const vid = p.videos?.video_list?.[0] || p.videos?.video_list?.V_HLSV4 || p.story_pin_data?.pages?.[0]?.blocks?.[0]?.video;
+      out.push({
+        id: String(p.id),
+        title: p.title || p.grid_title || "Pinterest Pin",
+        description: p.description || "",
+        type: vid ? "video" : "image",
+        imageUrl: img?.url,
+        videoUrl: vid?.url,
+        thumbnail: img?.url || p.image_signature || "",
+        url: `https://www.pinterest.com/pin/${p.id}/`,
+        author: p.pinner?.full_name || p.pinner?.username,
+      });
+      if (out.length >= limit) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+// Resuelve nombre → URL de pin. Devuelve { url, results }
+export async function pinterestResolve(input: string): Promise<{ url: string; results?: PinterestPinInfo[] } | null> {
+  const s = String(input || "").trim();
+  if (!s) return null;
+  if (isPinterestUrl(s)) return { url: s };
+  const results = await pinterestSearch(s);
+  if (!results.length) return null;
+  return { url: results[0].url, results };
+}
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// PELIS182 — Búsqueda + metadatos + URL de stream (vía savethevideo.com)
+// ════════════════════════════════════════════════════════════════════════════
+
+const PELIS_BASE = "https://pelis182.net";
+const PELIS_API = `${PELIS_BASE}/wp-json/wp/v2`;
+const STV_API = "https://api.v02.savethevideo.com";
+const PELIS_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  Accept: "application/json",
+} as const;
+
+const PELIS_PER_PAGE = 100;
+const PELIS_REQUEST_TIMEOUT = 30000;
+const PELIS_IFRAME_RE = /<iframe[^>]+src=["']([^"']+)["']/i;
+const PELIS_YEAR_RE = /\((\d{4})\)/;
+const PELIS_IMG_RE = /<img[^>]+src=["']([^"']+)["']/i;
+
+export interface Pelis182Movie {
+  id: number;
+  title: string;
+  year: string | null;
+  slug: string;
+  url: string;
+  playerUrl: string | null;
+  streamUrl: string | null;
+  image: string | null;
+  categories: string[];
+  tags: string[];
+  publishedAt: string;
+}
+
+export interface Pelis182Category {
+  id: number;
+  name: string;
+  slug: string;
+  count: number;
+  link: string;
+}
+
+let _pelisCatCache: Map<number, Pelis182Category> | null = null;
+
+async function pelisGetJson<T = any>(url: string, params?: Record<string, any>): Promise<T[]> {
+  try {
+    const r = await axios.get<T[]>(url, {
+      params,
+      timeout: PELIS_REQUEST_TIMEOUT,
+      headers: PELIS_HEADERS,
+      transformResponse: (d) => { try { return JSON.parse(d); } catch { return d; } },
+      validateStatus: () => true,
+    });
+    if (r.status === 404 || r.status >= 400) return [];
+    return Array.isArray(r.data) ? r.data : [r.data as any];
+  } catch {
+    return [];
+  }
+}
+
+async function pelisGetOne<T = any>(url: string, params?: Record<string, any>): Promise<T | null> {
+  const arr = await pelisGetJson<T>(url, params);
+  return arr.length ? arr[0] : null;
+}
+
+async function pelisCategories(refresh = false): Promise<Pelis182Category[]> {
+  if (_pelisCatCache && !refresh) return Array.from(_pelisCatCache.values());
+  const data = await pelisGetJson<any>(`${PELIS_API}/categories`, { per_page: 100 });
+  const map = new Map<number, Pelis182Category>();
+  for (const d of data) {
+    map.set(d.id, {
+      id: d.id, name: d.name, slug: d.slug,
+      count: d.count ?? 0, link: d.link ?? "",
+    });
+  }
+  _pelisCatCache = map;
+  return Array.from(map.values());
+}
+
+async function pelisCatMap(): Promise<Map<number, Pelis182Category>> {
+  if (!_pelisCatCache) await pelisCategories();
+  return _pelisCatCache!;
+}
+
+async function pelisPostToMovie(p: any): Promise<Pelis182Movie> {
+  const rawTitle: string = p?.title?.rendered ?? "";
+  const yearMatch = PELIS_YEAR_RE.exec(rawTitle);
+  const title = rawTitle.replace(PELIS_YEAR_RE, "").trim();
+
+  const catMap = await pelisCatMap();
+  const catIds: number[] = p?.categories ?? [];
+  const categories = catIds.map((id) => catMap.get(id)?.name).filter((n): n is string => Boolean(n));
+
+  const tagIds: number[] = p?.tags ?? [];
+  const tags = tagIds.map((t) => String(t));
+
+  const contentHtml: string = p?.content?.rendered ?? "";
+  const iframeMatch = PELIS_IFRAME_RE.exec(contentHtml);
+  const playerUrl = iframeMatch ? iframeMatch[1] : null;
+
+  let image: string | null = null;
+  const embedded = p?._embedded ?? {};
+  const fm = embedded["wp:featuredmedia"];
+  if (Array.isArray(fm) && fm.length > 0) {
+    image = fm[0]?.source_url ?? null;
+  }
+  if (!image) {
+    const m = PELIS_IMG_RE.exec(contentHtml);
+    if (m) image = m[1];
+  }
+
+  return {
+    id: p?.id,
+    title,
+    year: yearMatch ? yearMatch[1] : null,
+    slug: p?.slug ?? "",
+    url: p?.link ?? "",
+    playerUrl,
+    streamUrl: null,
+    image,
+    categories,
+    tags,
+    publishedAt: p?.date ?? "",
+  };
+}
+
+// Busca películas por nombre
+export async function pelis182Search(query: string, limit = 10): Promise<Pelis182Movie[]> {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  const data = await pelisGetJson<any>(`${PELIS_API}/posts`, {
+    search: q,
+    per_page: Math.min(limit, PELIS_PER_PAGE),
+    _embed: "true",
+  });
+  const out: Pelis182Movie[] = [];
+  for (const p of data) {
+    out.push(await pelisPostToMovie(p));
+  }
+  return out;
+}
+
+// Obtiene una película por slug o URL
+export async function pelis182GetMovie(slugOrUrl: string): Promise<Pelis182Movie | null> {
+  let slug: string;
+  const s = String(slugOrUrl || "").trim();
+  if (s.startsWith("http")) {
+    try {
+      const u = new URL(s);
+      const parts = u.pathname.replace(/^\/+|\/+$/g, "").split("/");
+      slug = parts[parts.length - 1] || "";
+    } catch { slug = s; }
+    if (!slug) return null;
+  } else {
+    slug = s.replace(/^\/+|\/+$/g, "").split("/").pop() ?? "";
+  }
+  const post = await pelisGetOne<any>(`${PELIS_API}/posts`, { slug, _embed: "true" });
+  if (!post) return null;
+  return pelisPostToMovie(post);
+}
+
+// Crea una tarea en savethevideo.com para obtener la URL del stream
+export async function pelis182GetStreamUrl(movie: Pelis182Movie): Promise<{ streamUrl: string | null; task: any } | null> {
+  if (!movie.playerUrl) return null;
+  try {
+    const stvHeaders = {
+      "User-Agent": PELIS_HEADERS["User-Agent"],
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      "Origin": "https://www.savethevideo.com",
+      "Referer": "https://www.savethevideo.com/",
+    };
+    const createRes = await axios.post(`${STV_API}/tasks`, {
+      url: movie.playerUrl, type: "download",
+    }, { headers: stvHeaders, timeout: 30000 });
+    return { streamUrl: null, task: createRes.data };
+  } catch (e: any) {
+    console.error("[pelis182 stream]", e?.message);
+    return null;
+  }
+}
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// RULE34 — Búsqueda por tags
+// ════════════════════════════════════════════════════════════════════════════
+
+const R34_BASE = "https://rule34.xxx/index.php?page=dapi&s=post&q=index";
+
+export interface Rule34Post {
+  id: number;
+  file_url: string;
+  type: string;
+  dimensions: string;
+}
+
+export async function rule34Search(tags: string, limit = 3): Promise<Rule34Post[]> {
+  const t = String(tags || "").trim();
+  if (!t) throw new Error("Faltan etiquetas de búsqueda");
+  const formatted = t.replace(/[\s,]+/g, "+");
+  const apiUrl = `${R34_BASE}&tags=${encodeURIComponent(formatted)}&json=1&limit=50`;
+
+  const res = await fetch(apiUrl, { headers: { "User-Agent": UA } });
+  if (!res.ok) throw new Error(`Rule34 HTTP ${res.status}`);
+  const text = await res.text();
+  if (text.trim() === "" || text.includes("<error>")) return [];
+
+  let posts: any[];
+  try { posts = JSON.parse(text); } catch { return []; }
+  if (!Array.isArray(posts) || posts.length === 0) return [];
+
+  // Selección aleatoria de N elementos del pool
+  return posts
+    .sort(() => 0.5 - Math.random())
+    .slice(0, Math.max(1, Math.min(limit, 10)))
+    .map((p) => ({
+      id: Number(p.id),
+      file_url: String(p.file_url || ""),
+      type: String(p.file_url || "").split(".").pop()?.toLowerCase() || "bin",
+      dimensions: `${p.width}x${p.height}`,
+    }))
+    .filter((p) => p.file_url);
+}
+
+// Descarga una imagen/video de Rule34 por URL
+export async function rule34Download(url: string): Promise<DownloadResult | null> {
+  const buffer = await downloadBuffer(url);
+  if (!buffer) return null;
+  const ext = String(url).split(".").pop()?.toLowerCase() || "bin";
+  const isVideo = /mp4|webm|mov/i.test(ext);
+  return {
+    buffer,
+    filename: `r34_${Date.now()}.${ext}`,
+    mimetype: isVideo ? "video/mp4" : "image/jpeg",
+    source: "rule34",
+  };
 }
