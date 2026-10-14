@@ -1970,41 +1970,221 @@ function spDeleteJob(jobId: string): void {
   fetch(`${SP_API_BASE}/file/${jobId}`, { method: "DELETE", headers: spHeaders() }).catch(() => {});
 }
 
-// Descarga una pista de Spotify por URL → MP3 (320kbps)
-export async function spotifyDownload(rawUrl: string): Promise<SpotifyResult> {
-  const url = await resolveSpotifyUrl(rawUrl);
-  const trackId = extractTrackId(url) || String(Date.now());
-  const jobId = await spCreateJob(url);
+// Obtiene metadatos de un track via el endpoint embed (muy fiable, sin auth).
+// Devuelve: id, title, artist, album, thumbnail, url, duration, preview (MP3 30s).
+async function spotifyGetTrackInfo(input: string): Promise<SpotifyTrackInfo | null> {
+  let trackId: string | null = null;
   try {
-    const info = await spPollJob(jobId);
-    const buffer = await spDownloadFile(jobId);
+    trackId = extractTrackId(input) || (/^[A-Za-z0-9]{22}$/.test(String(input).trim()) ? String(input).trim() : null);
+  } catch {}
+  if (!trackId) return null;
+
+  try {
+    const res = await fetch(`https://open.spotify.com/embed/track/${trackId}`, {
+      headers: {
+        "user-agent": SP_UA,
+        accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "es",
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+    if (!m?.[1]) return null;
+    const data = JSON.parse(m[1]) as any;
+    // Estructura del embed de Spotify
+    const track: any =
+      data?.props?.pageProps?.track ??
+      data?.props?.pageProps?._embedded?.entities?.[0] ??
+      data?.props?.pageProps?.state?.data?.entity ??
+      null;
+    if (!track) return null;
+    const artists: any[] = track.artists ?? [];
+    const album = track.album ?? {};
     return {
-      title: info.name,
-      artist: info.artist,
-      album: info.album,
-      thumbnail: "",
-      mimetype: "audio/mpeg",
-      fileName: `spotify_${trackId}.mp3`,
-      buffer,
-      duration: info.duration,
-      quality: "320k",
-      size: buffer.length,
+      id: track.id || trackId,
+      title: track.name || "Spotify Track",
+      artist: artists.map((a) => a.name).filter(Boolean).join(", ") || "Desconocido",
+      album: album.name || "",
+      thumbnail: album.images?.[0]?.url || album.images?.[0]?.uri || "",
+      url: `https://open.spotify.com/track/${track.id || trackId}`,
+      duration: track.duration_ms ? `${Math.round(track.duration_ms / 1000)}s` : "",
+      preview: track.preview_url || track.audioPreview?.url || undefined,
     };
-  } finally {
-    spDeleteJob(jobId);
+  } catch {
+    return null;
   }
+}
+
+// Descarga una pista de Spotify con 3 niveles de fallback:
+//  1) API de sistemasolutions (spotify-downloads.com) → MP3 320kbps
+//  2) Si rate-limited/falla: extrae metadatos y busca en YouTube (ya tenemos 3 scrapers!)
+//  3) Si YouTube también falla: preview MP3 de 30 segundos del CDN de Spotify
+//
+// Acepta URL de Spotify, ID de track, o TEXTO de búsqueda (en cuyo caso busca primero).
+export async function spotifyDownload(rawUrl: string): Promise<SpotifyResult> {
+  const errors: string[] = [];
+  const input = String(rawUrl || "").trim();
+  if (!input) {
+    throw new Error("Falta el parámetro url (URL de Spotify, ID de track, o nombre de canción)");
+  }
+
+  // Si NO es URL de Spotify, buscar primero el primer resultado
+  let url: string;
+  let info: SpotifyTrackInfo | null = null;
+  if (/spotify\.com|spotify:/.test(input)) {
+    try {
+      url = await resolveSpotifyUrl(input);
+    } catch (e: any) {
+      throw new Error(`No se pudo resolver la URL de Spotify: ${e?.message || "invalid"}`);
+    }
+    // Obtener metadatos del track vía embed endpoint
+    info = await spotifyGetTrackInfo(url);
+  } else {
+    // Es texto o ID crudo: buscar en Spotify
+    const results = await spotifySearch(input, 1);
+    if (results.length && /spotify\.com|spotify:/.test(results[0].url)) {
+      url = results[0].url;
+      info = results[0];
+    } else {
+      // La búsqueda de Spotify falló. Probar con YouTube directamente con el texto.
+      console.warn("[spotify] búsqueda falló, probando YouTube directo con el texto");
+      try {
+        const yt = await youtubeDownload(input, "audio", "128");
+        return {
+          title: input,
+          artist: "Desconocido",
+          album: "",
+          thumbnail: "",
+          mimetype: "audio/mpeg",
+          fileName: `spotify_yt_${Date.now()}.mp3`,
+          buffer: yt.buffer,
+          duration: "",
+          quality: `${yt.quality} (vía YouTube)`,
+          size: yt.buffer.length,
+        };
+      } catch (e: any) {
+        throw new Error(
+          `No se encontró el track ni en Spotify ni en YouTube. ` +
+          `Entrada: "${input.slice(0, 80)}". Error YouTube: ${e?.message || "desconocido"}`
+        );
+      }
+    }
+  }
+
+  const trackId = extractTrackId(url!) || String(Date.now());
+
+  // 1) Intentar la API de sistemasolutions
+  try {
+    const jobId = await spCreateJob(url!);
+    try {
+      const jobInfo = await spPollJob(jobId);
+      const buffer = await spDownloadFile(jobId);
+      return {
+        title: jobInfo.name,
+        artist: jobInfo.artist,
+        album: jobInfo.album,
+        thumbnail: "",
+        mimetype: "audio/mpeg",
+        fileName: `spotify_${trackId}.mp3`,
+        buffer,
+        duration: jobInfo.duration,
+        quality: "320k",
+        size: buffer.length,
+      };
+    } finally {
+      spDeleteJob(jobId);
+    }
+  } catch (e: any) {
+    errors.push(`sistemasolutions: ${e?.message || "error"}`);
+    console.warn("[spotify] API directa falló, probando fallback YouTube:", e?.message);
+  }
+
+  // 2) Fallback: usar YouTube con title + artist
+  if (info) {
+    const query = `${info.title} ${info.artist}`.trim();
+    try {
+      const yt = await youtubeDownload(query, "audio", "128");
+      return {
+        title: info.title,
+        artist: info.artist,
+        album: info.album,
+        thumbnail: info.thumbnail,
+        mimetype: "audio/mpeg",
+        fileName: `spotify_${info.id || trackId}.mp3`,
+        buffer: yt.buffer,
+        duration: info.duration,
+        quality: `${yt.quality} (vía YouTube)`,
+        size: yt.buffer.length,
+      };
+    } catch (e: any) {
+      errors.push(`youtube: ${e?.message || "error"}`);
+      console.warn("[spotify] Fallback YouTube falló:", e?.message);
+    }
+
+    // 3) Último recurso: preview MP3 de 30 segundos (directo del CDN de Spotify)
+    if (info.preview) {
+      try {
+        const res = await fetch(info.preview, {
+          headers: { "user-agent": SP_UA, accept: "*/*" },
+          signal: AbortSignal.timeout(20000),
+        });
+        if (res.ok) {
+          const buffer = Buffer.from(await res.arrayBuffer());
+          if (buffer.length > 1000) {
+            return {
+              title: info.title,
+              artist: info.artist,
+              album: info.album,
+              thumbnail: info.thumbnail,
+              mimetype: "audio/mpeg",
+              fileName: `spotify_${info.id || trackId}_preview.mp3`,
+              buffer,
+              duration: "30s (preview)",
+              quality: "preview 30s",
+              size: buffer.length,
+            };
+          }
+        }
+      } catch (e: any) {
+        errors.push(`preview: ${e?.message || "error"}`);
+      }
+    }
+  } else {
+    errors.push("embed: sin metadatos");
+  }
+
+  throw new Error(
+    `No se pudo descargar el track de Spotify. Intentamos: ${errors.join(" | ")}. ` +
+    `Prueba de nuevo en 1 minuto o usa el endpoint /api/v1/dl/youtube?url=${encodeURIComponent(input)} como alternativa.`
+  );
 }
 
 // Cache del token anónimo de Spotify (evita pedirlo en cada búsqueda).
 let _spTokenCache: { token: string; expiresAt: number } | null = null;
 
+// IDs de tracks estables y bien conocidos (para scrapear la página embed y sacar el token).
+// Son tracks extremadamente populares que Spotify casi nunca elimina.
+const SP_EMBED_TRACK_IDS = [
+  "4cOdK2Lcy4c5Zj4mK8eGt2", // The Killers - Mr. Brightside
+  "7qiZfU4dY1QlqEwGge5iTZ", // Ed Sheeran - Shape of You
+  "7KXj7SCw2j6cHUcujUsKbD", // The Weeknd - Blinding Lights
+];
+
 // Spotify expone un endpoint público que devuelve un token anónimo (web player).
 // Con ese token podemos usar la API real de Spotify /v1/search sin OAuth de cliente.
+// Estrategias (en orden):
+//  1) Endpoint directo /get_access_token
+//  2) Scrapear la home y extraer el accessToken del HTML
+//  3) Scrapear una página embed/track/{id} (pública, sin auth) y extraer el accessToken
 async function getSpotifyAnonymousToken(): Promise<string | null> {
   // Reusar token si sigue vigente (con margen de 60s)
   if (_spTokenCache && _spTokenCache.expiresAt > Date.now() + 60000) {
     return _spTokenCache.token;
   }
+
+  // 1) Endpoint directo
   try {
     const res = await fetch(
       "https://open.spotify.com/get_access_token?reason=transport&productType=web_player",
@@ -2018,33 +2198,133 @@ async function getSpotifyAnonymousToken(): Promise<string | null> {
           "sec-fetch-mode": "cors",
           "sec-fetch-site": "same-origin",
         },
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(10000),
       },
     );
-    if (!res.ok) return null;
-    const data = await res.json() as any;
-    const token = data?.accessToken;
-    if (!token) return null;
-    const expiresAt = Number(data?.accessTokenExpirationTimestampMs || (Date.now() + 55 * 60 * 1000));
-    _spTokenCache = { token, expiresAt };
-    return token;
-  } catch {
-    return null;
+    if (res.ok) {
+      const data = await res.json() as any;
+      const token = data?.accessToken || data?.access_token;
+      if (token) {
+        const expiresAt = Number(
+          data?.accessTokenExpirationTimestampMs ||
+          (data?.expires_in ? Date.now() + Number(data.expires_in) * 1000 : Date.now() + 55 * 60 * 1000)
+        );
+        _spTokenCache = { token, expiresAt };
+        return token;
+      }
+    }
+  } catch {}
+
+  // 2) Scrapear la home de Spotify y extraer el accessToken del JSON embebido
+  try {
+    const res = await fetch("https://open.spotify.com/", {
+      headers: {
+        "user-agent": SP_UA,
+        accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "es",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.ok) {
+      const html = await res.text();
+      const m = html.match(/"accessToken":"([^"]{50,})"/) || html.match(/"access_token":"([^"]{50,})"/);
+      if (m?.[1]) {
+        _spTokenCache = { token: m[1], expiresAt: Date.now() + 50 * 60 * 1000 };
+        return m[1];
+      }
+    }
+  } catch {}
+
+  // 3) Scrapear una página embed/track/{id} pública — siempre contiene el accessToken
+  //    en el JSON embebido (__NEXT_DATA__), porque el reproductor embed lo necesita
+  //    para hacer llamadas a la API.
+  for (const knownId of SP_EMBED_TRACK_IDS) {
+    try {
+      const res = await fetch(`https://open.spotify.com/embed/track/${knownId}`, {
+        headers: {
+          "user-agent": SP_UA,
+          accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "accept-language": "es",
+        },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      // El accessToken aparece en el JSON de __NEXT_DATA__
+      const m = html.match(/"accessToken":"([^"]{50,})"/);
+      if (m?.[1]) {
+        _spTokenCache = { token: m[1], expiresAt: Date.now() + 50 * 60 * 1000 };
+        return m[1];
+      }
+    } catch {
+      continue;
+    }
   }
+
+  return null;
+}
+
+// Parser recursivo: busca objetos que parezcan tracks de Spotify dentro de cualquier JSON.
+// Spotify cambia la estructura del __NEXT_DATA__ frecuentemente, así que esto es más robusto
+// que intentar rutas específicas.
+function findTracksInObject(obj: any, limit: number, found: SpotifyTrackInfo[] = []): SpotifyTrackInfo[] {
+  if (!obj || typeof obj !== "object" || found.length >= limit) return found;
+
+  // ¿Es un track de Spotify? (tiene id + name + artists o album)
+  if (
+    obj.id && typeof obj.id === "string" &&
+    obj.name && typeof obj.name === "string" &&
+    (Array.isArray(obj.artists) || obj.album)
+  ) {
+    const artists: any[] = obj.artists ?? [];
+    const album = obj.album ?? {};
+    // Evitar duplicados
+    if (!found.some((t) => t.id === obj.id)) {
+      found.push({
+        id: obj.id,
+        title: obj.name,
+        artist: artists.map((a: any) => a?.name).filter(Boolean).join(", ") || "Desconocido",
+        album: album?.name || "",
+        thumbnail: album?.images?.[0]?.url || album?.images?.[0]?.uri || "",
+        url: obj.external_urls?.spotify || obj.uri || `https://open.spotify.com/track/${obj.id}`,
+        duration: obj.duration_ms ? `${Math.round(obj.duration_ms / 1000)}s` : "",
+        preview: obj.preview_url || obj.audioPreview?.url || undefined,
+      });
+    }
+  }
+
+  // Recorrer hijos
+  for (const key of Object.keys(obj)) {
+    if (found.length >= limit) break;
+    const val = (obj as any)[key];
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        if (found.length >= limit) break;
+        findTracksInObject(item, limit, found);
+      }
+    } else if (val && typeof val === "object") {
+      findTracksInObject(val, limit, found);
+    }
+  }
+
+  return found;
 }
 
 // Búsqueda de Spotify por nombre.
-// 1) Usa el token anónimo + Spotify Web API /v1/search (lo más fiable).
-// 2) Fallback: scraping de la página de búsqueda (parseando __NEXT_DATA__).
+//  1) Token anónimo + Spotify Web API /v1/search
+//  2) Scrapeo de /search/{q}/tracks con parser recursivo (más robusto)
+//  3) iTunes API → buscar cada track individualmente en Spotify
+//  4) iTunes API → devolver metadata sin Spotify URL (último recurso, garantiza respuesta)
 export async function spotifySearch(query: string, limit = 8): Promise<SpotifyTrackInfo[]> {
   const q = String(query || "").trim();
   if (!q) return [];
 
+  // 1) Token + Spotify Web API
   const token = await getSpotifyAnonymousToken();
   if (token) {
     try {
       const res = await fetch(
-        `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=${Math.min(limit, 50)}&market=from_token`,
+        `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=${Math.min(limit, 50)}`,
         {
           headers: {
             "Authorization": `Bearer ${token}`,
@@ -2079,7 +2359,8 @@ export async function spotifySearch(query: string, limit = 8): Promise<SpotifyTr
     } catch {}
   }
 
-  // Fallback: scraping de la página de búsqueda con __NEXT_DATA__
+  // 2) Scrapeo de /search/{q}/tracks con parser recursivo (Spotify cambia la ruta del JSON,
+  //    así que recorremos toda la estructura buscando objetos que parezcan tracks)
   try {
     const res = await fetch(
       `https://open.spotify.com/search/${encodeURIComponent(q)}/tracks`,
@@ -2087,34 +2368,109 @@ export async function spotifySearch(query: string, limit = 8): Promise<SpotifyTr
     );
     const html = await res.text();
     const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
-    if (!m?.[1]) return [];
-    const data = JSON.parse(m[1]) as any;
-    const tracks: any[] =
-      data?.props?.pageProps?._embedded?.searchState?.results?.tracks?.items ??
-      data?.props?.pageProps?.searchState?.results?.tracks?.items ??
-      data?.props?.pageProps?.tracks?.items ??
-      [];
-    const out: SpotifyTrackInfo[] = [];
-    for (const t of tracks) {
-      if (!t?.id) continue;
-      const artists: any[] = t.artists ?? [];
-      const album = t.album ?? {};
-      out.push({
-        id: t.id,
-        title: t.name || "Spotify Track",
-        artist: artists.map((a) => a.name).filter(Boolean).join(", ") || "Desconocido",
-        album: album.name || "",
-        thumbnail: album.images?.[0]?.url || "",
-        url: t.external_urls?.spotify || `https://open.spotify.com/track/${t.id}`,
-        duration: t.duration_ms ? `${Math.round(t.duration_ms / 1000)}s` : "",
-        preview: t.preview_url || undefined,
-      });
-      if (out.length >= limit) break;
+    if (m?.[1]) {
+      try {
+        const data = JSON.parse(m[1]);
+        const tracks = findTracksInObject(data, limit);
+        if (tracks.length) return tracks;
+      } catch {}
     }
-    return out;
-  } catch {
-    return [];
+    // También buscar en el HTML crudo (Spotify a veces embebe los datos en otros scripts)
+    const altMatch = html.match(/<script[^>]*data-relay-payload[^>]*>([\s\S]*?)<\/script>/i);
+    if (altMatch?.[1]) {
+      try {
+        const data = JSON.parse(altMatch[1]);
+        const tracks = findTracksInObject(data, limit);
+        if (tracks.length) return tracks;
+      } catch {}
+    }
+  } catch {}
+
+  // 3) iTunes API → buscar cada track en Spotify por nombre+artista (vía token)
+  try {
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=${Math.min(limit * 2, 20)}`,
+      { headers: { "user-agent": SP_UA, accept: "application/json" } },
+    );
+    if (res.ok) {
+      const data = await res.json() as any;
+      const results: any[] = data?.results ?? [];
+      const out: SpotifyTrackInfo[] = [];
+      for (const r of results) {
+        if (out.length >= limit) break;
+        if (!r?.trackName) continue;
+        const query = `${r.trackName} ${r.artistName}`.trim();
+        const spUrl = token ? await findSpotifyTrackUrl(query) : null;
+        if (spUrl) {
+          out.push({
+            id: extractTrackId(spUrl) || String(r.trackId),
+            title: r.trackName,
+            artist: r.artistName || "Desconocido",
+            album: r.collectionName || "",
+            thumbnail: (r.artworkUrl100 || "").replace("100x100", "600x600") || "",
+            url: spUrl,
+            duration: r.trackTimeMillis ? `${Math.round(r.trackTimeMillis / 1000)}s` : "",
+            preview: r.previewUrl || undefined,
+          });
+        }
+      }
+      if (out.length) return out;
+    }
+  } catch {}
+
+  // 4) Último recurso: iTunes API sin resolver URLs de Spotify.
+  //    Devuelve metadata + preview de 30s. La URL será una búsqueda en Spotify
+  //    (no el track directo, pero al menos el usuario puede hacer click y llegar ahí).
+  try {
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=${limit}`,
+      { headers: { "user-agent": SP_UA, accept: "application/json" } },
+    );
+    if (res.ok) {
+      const data = await res.json() as any;
+      const results: any[] = data?.results ?? [];
+      const out: SpotifyTrackInfo[] = [];
+      for (const r of results) {
+        if (!r?.trackName) continue;
+        const query = `${r.trackName} ${r.artistName}`.trim();
+        out.push({
+          // Usamos trackId de iTunes como identificador único
+          id: `itunes_${r.trackId}`,
+          title: r.trackName,
+          artist: r.artistName || "Desconocido",
+          album: r.collectionName || "",
+          thumbnail: (r.artworkUrl100 || "").replace("100x100", "600x600") || "",
+          // Enlace a la búsqueda de Spotify — no es el track exacto pero lleva al reproductor
+          url: `https://open.spotify.com/search/${encodeURIComponent(query)}/tracks`,
+          duration: r.trackTimeMillis ? `${Math.round(r.trackTimeMillis / 1000)}s` : "",
+          preview: r.previewUrl || undefined,
+        });
+        if (out.length >= limit) break;
+      }
+      return out;
+    }
+  } catch {}
+
+  return [];
+}
+
+// Helper para buscar un track específico en Spotify (vía embed search).
+async function findSpotifyTrackUrl(query: string): Promise<string | null> {
+  const token = await getSpotifyAnonymousToken();
+  if (token) {
+    try {
+      const res = await fetch(
+        `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=1`,
+        { headers: { "Authorization": `Bearer ${token}`, accept: "application/json" } },
+      );
+      if (res.ok) {
+        const data = await res.json() as any;
+        const id = data?.tracks?.items?.[0]?.id;
+        if (id) return `https://open.spotify.com/track/${id}`;
+      }
+    } catch {}
   }
+  return null;
 }
 
 // Devuelve las pistas de un álbum (por URL o ID).
