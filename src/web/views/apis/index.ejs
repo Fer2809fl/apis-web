@@ -235,6 +235,28 @@
     </div>
   </div>
 
+  <!-- ─── Zona IA ─── -->
+  <div class="card apis-zone-card" id="zona-ia" style="margin-top:20px">
+    <div class="card-header">
+      <h2><i class="fas fa-wand-magic-sparkles" style="color:#a855f7"></i> IA</h2>
+      <span class="badge badge-info">Generar imágenes</span>
+    </div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+      <button type="button" class="apis-endpoint-btn" onclick="openApiDocs('perchance')">
+        <span class="apis-endpoint-icon" style="background:linear-gradient(135deg,#7c3aed,#a855f7,#ec4899)"><i class="fas fa-wand-magic-sparkles"></i></span>
+        <span class="apis-endpoint-info">
+          <span class="apis-endpoint-path">/api/v1/perchance</span>
+          <span class="apis-endpoint-desc">Genera imágenes con IA. Hasta 4 a la vez con seeds chidas.</span>
+        </span>
+        <span class="badge badge-secondary"><%= (() => { const key = keys[0]; const limit = key && key.endpointLimits && ('perchance' in key.endpointLimits) ? key.endpointLimits.perchance : (plan.caps.perchance ?? 35); const used = key && key.usageToday && key.usageToday.perchance ? key.usageToday.perchance : 0; return used + ' / ' + (limit === -1 ? '∞' : limit); })() %></span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+      <p style="font-size:.76rem;color:var(--text-muted);margin:2px 2px 0">
+        Genera imágenes con IA desde un prompt de texto. Usa presets chidos (anime, portrait, wide) y genera hasta 4 variaciones a la vez.
+      </p>
+    </div>
+  </div>
+
   <!-- ─── Otros ─── -->
   <div class="card apis-zone-card" style="margin-top:20px">
     <div class="card-header">
@@ -761,6 +783,79 @@ with open("r34.jpg", "wb") as f:
 // r.results: Array<{ id, file_url, type, dimensions }>
 const buf = await fetch(\`${API_BASE}/api/v1/rule34/download?url=\${encodeURIComponent(file_url)}&key=${key}\`)
   .then(r => r.arrayBuffer());`,
+      };
+    },
+  },
+  perchance: {
+    title: "Perchance · AI Image",
+    icon: "fas fa-wand-magic-sparkles",
+    color: "linear-gradient(135deg,#7c3aed,#a855f7,#ec4899)",
+    desc: "Genera imágenes con IA a partir de un prompt de texto. 100% libre, sin login, sin watermark. Soporta múltiples imágenes (hasta 4) con seeds diferentes, presets chidos (anime, portrait, wide, hd_square) y prompt negativo. Endpoints: /api/v1/perchance (1 imagen = binario, count>1 = JSON), /api/v1/perchance/batch (siempre JSON), /api/v1/perchance/presets (lista presets).",
+    url: function () { return API_BASE + "/api/v1/perchance?prompt=anime%20girl%20cyberpunk&count=4&preset=anime&key=" + getDocKey(); },
+    code: function (key) {
+      return {
+        javascript: `// 1 imagen (devuelve JPEG directo):
+const prompt = "anime girl cyberpunk neon";
+fetch("${API_BASE}/api/v1/perchance?prompt=" + encodeURIComponent(prompt) + "&key=${key}&preset=anime")
+  .then(res => res.blob())
+  .then(blob => {
+    document.querySelector("#img").src = URL.createObjectURL(blob);
+  });
+
+// 4 imágenes (devuelve JSON con base64):
+fetch("${API_BASE}/api/v1/perchance?prompt=" + encodeURIComponent(prompt) + "&key=${key}&count=4&preset=hd_square")
+  .then(r => r.json())
+  .then(data => {
+    data.images.forEach(img => {
+      const i = new Image();
+      i.src = "data:image/jpeg;base64," + img.data;
+      document.body.appendChild(i);
+    });
+  });`,
+        python: `import requests, base64
+
+# 1 imagen (binario):
+r = requests.get(
+    "${API_BASE}/api/v1/perchance",
+    params={"prompt": "anime girl cyberpunk", "preset": "anime", "key": "${key}"}
+)
+with open("imagen.jpg", "wb") as f:
+    f.write(r.content)
+
+# 4 imágenes en base64:
+r = requests.get(
+    "${API_BASE}/api/v1/perchance",
+    params={
+        "prompt": "anime girl cyberpunk",
+        "count": 4,
+        "preset": "hd_square",
+        "negative": "blurry, low quality",
+        "seed": 12345,
+        "key": "${key}"
+    }
+)
+for i, img in enumerate(r.json()["images"]):
+    with open(f"img_{i+1}.jpg", "wb") as f:
+        f.write(base64.b64decode(img["data"]))
+
+# Presets disponibles: square, hd_square, portrait, landscape, wide, tall, anime, thumbnail`,
+        typescript: `const prompt = "anime girl cyberpunk neon";
+
+// 1 imagen (binario):
+const r1 = await fetch(
+  \`${API_BASE}/api/v1/perchance?prompt=\${encodeURIComponent(prompt)}&key=${key}&preset=anime\`
+);
+const buf1 = Buffer.from(await r1.arrayBuffer());
+// buf1 ya es el JPEG listo
+
+// 4 imágenes (JSON con base64):
+const r4 = await fetch(
+  \`${API_BASE}/api/v1/perchance?prompt=\${encodeURIComponent(prompt)}&key=${key}&count=4&preset=hd_square&seed=12345\`
+).then(r => r.json());
+// r4.images: Array<{ index, mime, data (base64), size }>
+r4.images.forEach((img, i) => {
+  fs.writeFileSync(\`out_\${i+1}.jpg\`, Buffer.from(img.data, "base64"));
+});`,
       };
     },
   },
