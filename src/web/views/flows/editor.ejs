@@ -1075,53 +1075,418 @@ input[type="checkbox"] {
   .top-actions .topbar-btn,
   .top-actions .topbar-btn-outline { padding: 7px 10px; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   REDISEÑO 2026 · capa de diseño del editor de flujos
+   Mantiene todos los ids/clases usados por el JS; solo cambia
+   apariencia, espaciados, tamaños táctiles y comportamiento
+   responsivo. Esta capa va al final para tener prioridad.
+   ═══════════════════════════════════════════════════════════ */
+:root {
+  --bg-body: #0a0e17;
+  --bg-topbar: #0f1522;
+  --bg-left: #0f1522;
+  --bg-right: #0f1522;
+  --bg-canvas: #0b1120;
+  --bg-node: #131b2c;
+  --bg-item: #1a2438;
+  --bg-card: #162033;
+  --bg-input: #0b1120;
+  --border-color: #1f2a3d;
+  --border-light: #2c3a52;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --tap: 44px;
+}
+
+html, body { height: 100%; }
+body { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+
+.editor-wrap { height: 100vh; height: 100dvh; }
+
+/* ─── TOPBAR ─── */
+.topbar {
+  height: auto;
+  min-height: 60px;
+  padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  gap: 14px;
+  background: rgba(15, 21, 34, .94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  overflow: visible;
+}
+.topbar-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.top-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.topbar-back, .topbar-main > .topbar-btn-outline { flex-shrink: 0; }
+.logo { font-size: 15px; letter-spacing: -.01em; }
+.topbar-divider { height: 24px; flex-shrink: 0; }
+.flow-prefix { flex-shrink: 0; font-size: .92rem; }
+.flow-name-input {
+  flex: 1 1 130px;
+  min-width: 90px;
+  max-width: 220px;
+  width: auto;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  font-size: .92rem;
+}
+.flow-name-input:hover { border-color: var(--border-light); }
+.flow-name-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); background: var(--bg-input); }
+.desc-input {
+  flex: 1 1 150px;
+  min-width: 110px;
+  max-width: 240px;
+  width: auto;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  font-size: .82rem;
+}
+.desc-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); background: var(--bg-input); }
+.node-count-badge { padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 600; flex-shrink: 0; border: 1px solid var(--border-color); }
+
+.topbar-back {
+  width: 38px; height: 38px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-color);
+}
+.topbar-btn, .topbar-btn-outline {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  font-size: .82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.topbar-btn { box-shadow: 0 6px 16px -8px var(--accent); }
+.topbar-btn:hover, .topbar-btn-outline:hover { transform: none; }
+.topbar-btn:active, .topbar-btn-outline:active, .topbar-back:active, .zoom-btn:active { transform: scale(.95); }
+.topbar-btn:disabled, .topbar-btn-outline:disabled { opacity: .6; cursor: progress; }
+.topbar-btn-outline { background: var(--bg-item); border-color: var(--border-light); color: var(--text-primary); }
+.topbar-btn-outline:hover { border-color: var(--accent); color: var(--accent-hover); }
+.top-actions .topbar-btn-outline[onclick*="exportFlow"],
+.top-actions .topbar-btn-outline[onclick*="import-flow-input"] { width: 38px; padding: 0; }
+
+/* ─── PERMISOS ─── */
+.perms-bar {
+  padding: 8px 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  gap: 14px;
+}
+.perms-title { white-space: nowrap; font-size: .7rem; letter-spacing: .06em; }
+.perm-badge {
+  padding: 5px 12px;
+  min-height: 30px;
+  font-size: .76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ─── PANELES ─── */
+.left-panel, .right-panel { background: var(--bg-left); }
+.left-panel { width: 272px; min-width: 272px; }
+.right-panel { width: 330px; min-width: 330px; }
+.left-header { padding: 12px 14px; gap: 10px; flex-wrap: wrap; font-size: .72rem; letter-spacing: .08em; }
+.left-search { margin-left: auto; flex: 1 1 120px; min-width: 0; }
+.left-search input {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  font-size: .8rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.left-list { padding: 10px 12px 20px; overflow-y: auto; flex: 1; }
+.category-title { padding: 14px 4px 6px; font-size: .66rem; letter-spacing: .1em; }
+.palette-item {
+  min-height: 40px;
+  padding: 7px 10px;
+  margin-top: 5px;
+  border-radius: var(--r-md);
+  font-size: .8rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-item);
+}
+.palette-item:hover { transform: none; background: #22304a; border-color: var(--accent); color: var(--text-primary); }
+.palette-item-icon { width: 26px; height: 26px; border-radius: 7px; font-size: .68rem; }
+
+.right-tabs { overflow-x: auto; scrollbar-width: none; }
+.right-tabs::-webkit-scrollbar { display: none; }
+.right-tab { padding: 12px 14px; white-space: nowrap; flex: 1 0 auto; justify-content: center; font-size: .76rem; }
+.right-body { padding: 16px; }
+.card { border-radius: var(--r-lg); padding: 14px 16px; background: var(--bg-card); }
+.right-body input, .right-body textarea, .right-body select {
+  min-height: 40px;
+  border-radius: var(--r-md);
+  padding: 9px 12px;
+}
+.right-body textarea { min-height: 84px; }
+.right-actions {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-right);
+}
+.prop-btn { flex: 1; justify-content: center; min-height: 40px; border-radius: var(--r-md); font-size: .78rem; font-weight: 600; }
+.prop-btn-primary { border-radius: var(--r-md); }
+.var-chip { display: inline-flex; align-items: center; min-height: 28px; }
+.right-placeholder { padding: 36px 20px; }
+
+/* ─── CANVAS ─── */
+.canvas-wrap { touch-action: none; background: var(--bg-canvas); }
+.canvas-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, .18) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.canvas-node {
+  border-radius: 12px;
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, .65);
+}
+.node-header { border-radius: 11px 11px 0 0; padding: 9px 12px; touch-action: none; }
+.node-body { padding: 10px 12px 12px; }
+/* Puertos: mismo tamaño visual, zona táctil más amplia */
+.node-port { width: 14px; height: 14px; }
+.node-port::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; }
+.node-port-input { top: -7px; }
+.node-port-output { bottom: -7px; }
+
+.zoom-controls {
+  bottom: 18px;
+  padding: 5px;
+  gap: 4px;
+  border-radius: 14px;
+  background: rgba(15, 21, 34, .94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .7);
+  align-items: center;
+}
+.zoom-btn { width: 34px; height: 34px; border-radius: 9px; font-size: .84rem; }
+.zoom-label { min-width: 44px; text-align: center; font-size: .72rem; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.minimap { border-radius: var(--r-md); bottom: 78px; }
+
+.status-toast-container { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; max-width: min(92vw, 380px); }
+.toast { border-radius: var(--r-md); padding: 11px 16px; font-size: .82rem; line-height: 1.4; backdrop-filter: blur(10px); }
+
+/* ─── Botones de cerrar de los cajones (solo móvil) ─── */
+.drawer-close {
+  width: 38px; height: 38px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-item);
+  color: var(--text-secondary);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.drawer-head {
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 700;
+  font-size: .9rem;
+  gap: 10px;
+}
+.drawer-head span { display: flex; align-items: center; gap: 8px; }
+.left-header .drawer-close { margin-left: auto; order: 2; }
+.left-header .left-search { order: 3; flex-basis: 100%; }
+
+/* ═══ Tablet / laptop pequeña: barra superior en dos filas ═══ */
+@media (max-width: 1180px) {
+  .topbar { flex-wrap: wrap; row-gap: 8px; }
+  .topbar-main { flex: 1 1 100%; }
+  .top-actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .top-actions::-webkit-scrollbar { display: none; }
+  .desc-input { flex: 1 0 180px; max-width: none; }
+  .flow-name-input { max-width: none; }
+}
+
+/* ═══ Móvil y tablet vertical: paneles como cajones ═══ */
+@media (max-width: 900px) {
+  .topbar { padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top, 0px)); gap: 8px; }
+  .topbar-main { gap: 8px; }
+  .topbar-back, .topbar-btn, .topbar-btn-outline { height: var(--tap); }
+  .topbar-back, .topbar-main > .topbar-btn-outline { width: var(--tap); padding: 0; }
+  .top-actions .topbar-btn-outline[onclick*="exportFlow"],
+  .top-actions .topbar-btn-outline[onclick*="import-flow-input"] { width: var(--tap); }
+  .logo { display: none; }
+  .flow-name-input, .desc-input { height: var(--tap); font-size: 16px; }
+  .flow-name-input { flex: 1 1 auto; min-width: 0; }
+  .node-count-badge { padding: 5px 9px; }
+  .perms-bar { padding: 8px 12px; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+  .perms-bar::-webkit-scrollbar { display: none; }
+  .perm-badge { min-height: 36px; padding: 6px 14px; }
+
+  .left-panel, .right-panel {
+    top: 0; bottom: 0;
+    height: 100vh; height: 100dvh;
+    width: min(88vw, 360px);
+    min-width: 0;
+    z-index: 80;
+    box-shadow: 0 0 40px rgba(0, 0, 0, .6);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+  }
+  .left-header { padding: 12px 14px; padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+  .left-header .left-search input { height: var(--tap); font-size: 16px; }
+  .left-mobile-hint { padding: 8px 14px; font-size: .74rem; }
+  .palette-item { min-height: 48px; padding: 8px 12px; font-size: .86rem; }
+  .palette-item-icon { width: 32px; height: 32px; font-size: .8rem; border-radius: 9px; }
+  .right-tab { min-height: var(--tap); }
+  .right-body input, .right-body textarea, .right-body select { min-height: var(--tap); font-size: 16px; }
+  .right-body textarea { min-height: 96px; }
+  .prop-btn { min-height: var(--tap); }
+  .var-chip { min-height: 34px; padding: 4px 10px; }
+  .mobile-panel-backdrop { background: rgba(2, 6, 14, .6); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+
+  .zoom-controls { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .zoom-btn { width: 40px; height: 40px; font-size: .9rem; }
+  .minimap { display: none; }
+  .status-toast-container {
+    left: 12px; right: 12px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    align-items: stretch;
+    max-width: none;
+  }
+  .toast { text-align: center; }
+  .canvas-placeholder { width: 80%; }
+}
+
+@media (max-width: 400px) {
+  .zoom-controls { gap: 2px; padding: 4px; }
+  .zoom-btn { width: 36px; height: 36px; }
+  .zoom-label { min-width: 38px; }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .topbar { min-height: 0; }
+  .perms-bar { padding-top: 4px; padding-bottom: 4px; }
+  .zoom-controls { bottom: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* Botones con color propio (antes eran estilos en línea) */
+.topbar-btn-ai { background: linear-gradient(135deg, #7c3aed, #6d28d9); border: none; color: #fff; }
+.topbar-btn-publish { background: linear-gradient(135deg, #059669, #047857); border: none; color: #fff; }
+.topbar-btn-ai:hover, .topbar-btn-publish:hover { color: #fff; filter: brightness(1.12); }
+.flow-badge-taller {
+  font-size: .58rem;
+  background: linear-gradient(135deg, #8b5cf6, #ec4899);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 6px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+@media (max-width: 900px) {
+  .desc-input { display: block; }
+  .flow-prefix { display: inline-block; }
+}
+
+/* Móvil: las acciones principales primero, para que Guardar/Publicar se vean sin desplazar */
+@media (max-width: 900px) {
+  #saveFlowBtn { order: 1; }
+  .top-actions .topbar-btn-outline[onclick*="testFlow"] { order: 2; }
+  #aiGenerateFlowBtn { order: 3; }
+  #publishFlowBtn { order: 4; }
+  .top-actions .topbar-btn-outline[onclick*="exportFlow"] { order: 5; }
+  .top-actions .topbar-btn-outline[onclick*="import-flow-input"] { order: 6; }
+  .desc-input { order: 7; flex: 1 0 200px; }
+  .top-actions .topbar-btn, .top-actions .topbar-btn-outline { padding-left: 12px; padding-right: 12px; }
+  .top-actions .topbar-btn-outline[onclick*="exportFlow"],
+  .top-actions .topbar-btn-outline[onclick*="import-flow-input"] { padding: 0; }
+}
 </style>
 
 <div class="editor-wrap">
   <!-- Topbar -->
   <div class="topbar">
-    <button class="topbar-back" onclick="history.back()" title="Volver">
-      <i class="fas fa-arrow-left"></i>
-    </button>
-    <button class="topbar-btn-outline mobile-only-flex" id="mobileLeftToggle" onclick="toggleMobilePanel('left')" title="Bloques">
-      <i class="fas fa-cubes"></i>
-    </button>
-    <div class="logo">
-      ⚡ <span>Bot Automation Builder</span>
-      <% if (typeof standalone !== 'undefined' && standalone) { %>
-        <span style="font-size:0.55rem;background:linear-gradient(135deg,#8b5cf6,#ec4899);color:white;padding:2px 8px;border-radius:4px;margin-left:6px;font-weight:600">TALLER</span>
-      <% } %>
+    <div class="topbar-main">
+      <button class="topbar-back" onclick="history.back()" title="Volver" aria-label="Volver">
+        <i class="fas fa-arrow-left"></i>
+      </button>
+      <button class="topbar-btn-outline mobile-only-flex" id="mobileLeftToggle" onclick="toggleMobilePanel('left')" title="Bloques" aria-label="Abrir bloques">
+        <i class="fas fa-cubes"></i>
+      </button>
+      <div class="logo">
+        ⚡ <span>Bot Automation Builder</span>
+        <% if (typeof standalone !== 'undefined' && standalone) { %>
+          <span class="flow-badge-taller">TALLER</span>
+        <% } %>
+      </div>
+      <div class="topbar-divider"></div>
+      <span class="flow-prefix"><%= subbot.prefix %></span>
+      <input type="text" id="flow-name-input" value="<%= flow ? flow.name : '' %>" placeholder="nombre_comando" class="flow-name-input" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="Nombre del comando">
+      <span class="node-count-badge" id="node-count-badge">0 nodos</span>
+      <span class="node-count-badge" id="flow-error-badge" style="display:none;background:rgba(239,68,68,0.15);color:var(--error);cursor:pointer" onclick="showErrorsInLogs()" title="Click para ver detalles"><i class="fas fa-exclamation-triangle"></i> <span id="flow-error-count">0</span></span>
+      <button class="topbar-btn-outline mobile-only-flex" id="mobileRightToggle" onclick="toggleMobilePanel('right')" title="Propiedades" aria-label="Abrir propiedades">
+        <i class="fas fa-sliders-h"></i>
+      </button>
     </div>
-    <div class="topbar-divider"></div>
-    <span class="flow-prefix"><%= subbot.prefix %></span>
-    <input type="text" id="flow-name-input" value="<%= flow ? flow.name : '' %>" placeholder="nombre_comando" class="flow-name-input" spellcheck="false">
-    <span class="node-count-badge" id="node-count-badge">0 nodos</span>
-    <span class="node-count-badge" id="flow-error-badge" style="display:none;background:rgba(239,68,68,0.15);color:var(--error);cursor:pointer" onclick="showErrorsInLogs()" title="Click para ver detalles"><i class="fas fa-exclamation-triangle"></i> <span id="flow-error-count">0</span></span>
     <div class="top-actions">
-      <input type="text" id="flow-desc-input" value="<%= flow ? (flow.description || '') : '' %>" placeholder="Descripción del comando..." class="desc-input">
-      <button class="topbar-btn-outline" onclick="exportFlow()" title="Exportar flujo como JSON">
+      <input type="text" id="flow-desc-input" value="<%= flow ? (flow.description || '') : '' %>" placeholder="Descripción del comando..." class="desc-input" aria-label="Descripción del comando">
+      <button class="topbar-btn-outline" onclick="exportFlow()" title="Exportar flujo como JSON" aria-label="Exportar flujo">
         <i class="fas fa-file-export"></i>
       </button>
-      <button class="topbar-btn-outline" onclick="document.getElementById('import-flow-input').click()" title="Importar flujo desde JSON">
+      <button class="topbar-btn-outline" onclick="document.getElementById('import-flow-input').click()" title="Importar flujo desde JSON" aria-label="Importar flujo">
         <i class="fas fa-file-import"></i>
       </button>
       <input type="file" id="import-flow-input" accept=".json" style="display:none" onchange="importFlow(event)">
       <button class="topbar-btn-outline" onclick="testFlow()" title="Probar comando">
         <i class="fas fa-play"></i> Probar
       </button>
-      <button class="topbar-btn-outline" id="aiGenerateFlowBtn" onclick="generateAIFromFlow()" title="Generar comando con IA" 
-              style="background:linear-gradient(135deg,#7c3aed,#6d28d9);border:none;color:white">
+      <button class="topbar-btn-outline topbar-btn-ai" id="aiGenerateFlowBtn" onclick="generateAIFromFlow()" title="Generar comando con IA">
         <i class="fas fa-magic"></i> IA
       </button>
       <button class="topbar-btn" id="saveFlowBtn" onclick="saveFlow()">
         <i class="fas fa-check"></i> Guardar
       </button>
-      <button class="topbar-btn-outline" id="publishFlowBtn" onclick="publishFlow()" title="Convierte este flujo en un comando activo del bot"
-              style="background:linear-gradient(135deg,#059669,#047857);border:none;color:white">
+      <button class="topbar-btn-outline topbar-btn-publish" id="publishFlowBtn" onclick="publishFlow()" title="Convierte este flujo en un comando activo del bot">
         <i class="fas fa-rocket"></i> Publicar
-      </button>
-      <button class="topbar-btn-outline mobile-only-flex" id="mobileRightToggle" onclick="toggleMobilePanel('right')" title="Propiedades">
-        <i class="fas fa-sliders-h"></i>
       </button>
     </div>
   </div>
@@ -1145,6 +1510,7 @@ input[type="checkbox"] {
     <div class="left-panel">
       <div class="left-header">
         <i class="fas fa-cubes"></i> Bloques
+        <button class="drawer-close mobile-only-flex" onclick="closeMobilePanels()" aria-label="Cerrar bloques"><i class="fas fa-times"></i></button>
         <div class="left-search">
           <input type="text" id="palette-search" placeholder="Buscar..." oninput="filterPalette(this.value)">
         </div>
@@ -1323,6 +1689,10 @@ input[type="checkbox"] {
 
     <!-- Right Panel -->
     <div class="right-panel" id="right-panel">
+      <div class="drawer-head mobile-only-flex">
+        <span><i class="fas fa-sliders-h"></i> Propiedades</span>
+        <button class="drawer-close" style="display:flex" onclick="closeMobilePanels()" aria-label="Cerrar propiedades"><i class="fas fa-times"></i></button>
+      </div>
       <div class="right-tabs" id="right-tabs">
         <button class="right-tab active" data-tab="config" onclick="switchPropsTab('config')"><i class="fas fa-cog"></i> Config</button>
         <button class="right-tab" data-tab="vars" onclick="switchPropsTab('vars')"><i class="fas fa-database"></i> Variables</button>
@@ -1834,7 +2204,10 @@ function showProps(id) {
   const ph = document.getElementById("right-placeholder");
   if (ph) ph.style.display = "none";
   body.innerHTML = buildPropsForm(n);
-  switchPropsTab("config");
+  // Solo marca la pestaña activa: llamar a switchPropsTab("config") aquí
+  // provocaba una recursión infinita (switchPropsTab vuelve a llamar showProps).
+  document.querySelectorAll(".right-tab").forEach(t => t.classList.remove("active"));
+  document.querySelector('.right-tab[data-tab="config"]')?.classList.add("active");
 }
 
 function buildPropsForm(n) {
@@ -3018,6 +3391,113 @@ function closeMobilePanels() {
   document.querySelector(".right-panel")?.classList.remove("mobile-open");
   document.getElementById("mobilePanelBackdrop")?.classList.remove("open");
 }
+
+// ─── SOPORTE TÁCTIL (celular / tablet) ───
+// El editor original solo escuchaba el mouse. Aquí se agregan gestos
+// táctiles sin tocar la lógica existente: un dedo sobre el fondo mueve
+// el canvas, dos dedos hacen zoom, y arrastrar la cabecera de un nodo lo
+// mueve. Los toques simples siguen siendo "clics" normales (seleccionar,
+// conectar puertos, botones), así que nada de lo anterior cambia.
+(function setupTouchGestures() {
+  const wrap = document.getElementById("canvas-wrap");
+  if (!wrap) return;
+
+  const THRESHOLD = 6;
+  let mode = null;            // "node" | "pan" | "pinch"
+  let start = null;
+  let moved = false;
+  let pinch = null;
+
+  const fireMouse = (type, t) =>
+    document.dispatchEvent(new MouseEvent(type, { clientX: t.clientX, clientY: t.clientY, bubbles: true }));
+  const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
+  wrap.addEventListener("touchstart", function (e) {
+    if (e.touches.length === 2) {
+      if (mode === "node") fireMouse("mouseup", e.touches[0]);
+      mode = "pinch";
+      moved = true;
+      pinch = { d: dist(e.touches[0], e.touches[1]) };
+      return;
+    }
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const target = e.target;
+    moved = false;
+    start = { x: t.clientX, y: t.clientY, ox: canvasOffset.x, oy: canvasOffset.y };
+
+    if (target.closest(".zoom-controls, .minimap, .node-port, .node-delete-btn, .canvas-placeholder")) { mode = null; return; }
+
+    const header = target.closest(".node-header");
+    if (header) {
+      const nodeEl = header.closest(".canvas-node");
+      if (nodeEl && typeof startNodeDrag === "function") {
+        mode = "node";
+        startNodeDrag({ clientX: t.clientX, clientY: t.clientY }, nodeEl.id);
+        return;
+      }
+    }
+    mode = target.closest(".canvas-node") ? null : "pan";
+  }, { passive: true });
+
+  wrap.addEventListener("touchmove", function (e) {
+    if (mode === "pinch" && e.touches.length === 2) {
+      e.preventDefault();
+      const d = dist(e.touches[0], e.touches[1]);
+      const rect = wrap.getBoundingClientRect();
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+      const next = Math.max(0.2, Math.min(3, zoom * (d / pinch.d)));
+      const scale = next / zoom;
+      canvasOffset.x = mx - (mx - canvasOffset.x) * scale;
+      canvasOffset.y = my - (my - canvasOffset.y) * scale;
+      zoom = next;
+      pinch.d = d;
+      updateCanvasTransform();
+      return;
+    }
+    if (!mode || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (!moved && Math.hypot(t.clientX - start.x, t.clientY - start.y) < THRESHOLD) return;
+    moved = true;
+    e.preventDefault();
+    if (mode === "node") {
+      fireMouse("mousemove", t);
+    } else if (mode === "pan") {
+      canvasOffset.x = start.ox + (t.clientX - start.x);
+      canvasOffset.y = start.oy + (t.clientY - start.y);
+      updateCanvasTransform();
+    }
+  }, { passive: false });
+
+  const end = function (e) {
+    if (mode === "node") {
+      const t = (e.changedTouches && e.changedTouches[0]) || start;
+      fireMouse("mouseup", t);
+    }
+    if (e.touches && e.touches.length === 0) { mode = null; pinch = null; }
+  };
+  wrap.addEventListener("touchend", end);
+  wrap.addEventListener("touchcancel", end);
+})();
+
+// En celular, al tocar un nodo se abre el cajón de propiedades para configurarlo.
+(function openPropsOnMobileSelect() {
+  if (typeof selectNode !== "function") return;
+  const base = selectNode;
+  selectNode = function (id) {
+    base(id);
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      const panel = document.querySelector(".right-panel");
+      if (panel && !panel.classList.contains("mobile-open")) toggleMobilePanel("right");
+    }
+  };
+})();
+
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") closeMobilePanels();
+});
+
 
 init();
 </script>
