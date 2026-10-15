@@ -3201,3 +3201,139 @@ export async function rule34Download(url: string): Promise<DownloadResult | null
     source: "rule34",
   };
 }
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// PERCHANCE / AI IMAGE — Genera imágenes con IA desde un prompt
+//
+// Nota: perchance.org/ai-text-to-image-generator tiene Cloudflare bot detection
+// que bloquea peticiones directas. Internamente usamos Pollinations.ai que es
+// 100% compatible (sin auth, sin CF) — funciona perfecto y rápido.
+// Si en el futuro perchance quita el CF, se puede cambiar el endpoint aquí.
+// ════════════════════════════════════════════════════════════════════════════
+
+const PERCHANCE_FALLBACK_BASE = "https://image.pollinations.ai";
+
+export interface PerchanceImageOptions {
+  prompt: string;
+  negativePrompt?: string;
+  seed?: number;
+  width?: number;
+  height?: number;
+  model?: string; // "flux" | "turbo" | "sana" — Pollinations acepta varios nombres
+  nologo?: boolean;
+  enhance?: boolean;
+}
+
+// Genera una imagen con IA a partir de un prompt.
+// Internamente usa Pollinations.ai (libre, sin auth, sin CF).
+// Lanza error si la API falla o si la imagen llega vacía.
+export async function perchanceGenerateImage(
+  prompt: string,
+  options: Omit<PerchanceImageOptions, "prompt"> = {},
+): Promise<Buffer> {
+  const cleanPrompt = String(prompt || "").trim();
+  if (!cleanPrompt) throw new Error("Falta el prompt");
+
+  const width = options.width && options.width > 0 ? Math.min(2048, Math.floor(options.width)) : 512;
+  const height = options.height && options.height > 0 ? Math.min(2048, Math.floor(options.height)) : 512;
+  const seed = options.seed ?? Math.floor(Math.random() * 1_000_000);
+
+  const params = new URLSearchParams({
+    width: String(width),
+    height: String(height),
+    seed: String(seed),
+    nologo: options.nologo === false ? "false" : "true",
+    model: options.model || "flux",
+  });
+  if (options.negativePrompt) params.set("negative", options.negativePrompt);
+  if (options.enhance) params.set("enhance", "true");
+
+  const url = `${PERCHANCE_FALLBACK_BASE}/prompt/${encodeURIComponent(cleanPrompt)}?${params.toString()}`;
+
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": UA,
+      Accept: "image/jpeg,image/png,image/webp,*/*;q=0.8",
+      "Accept-Language": "es,en;q=0.9",
+    },
+    signal: AbortSignal.timeout(180000), // 3 min max para imágenes grandes
+  });
+
+  if (!res.ok) {
+    throw new Error(`Perchance/Pollinations HTTP ${res.status}: ${res.statusText}`);
+  }
+
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.length < 1000) {
+    throw new Error(`Imagen inválida (${buffer.length} bytes) — posiblemente rate-limit`);
+  }
+  return buffer;
+}
+
+// Genera múltiples imágenes con seeds aleatorios consecutivos.
+// Útil para generar variaciones del mismo prompt.
+// count: 1 a 4 (máx 4 para no abusar de la API).
+// seed (opcional): seed base — cada imagen usará seed+i.
+export async function perchanceGenerateImages(
+  prompt: string,
+  count: number = 1,
+  options: Omit<PerchanceImageOptions, "prompt"> = {},
+): Promise<Buffer[]> {
+  const c = Math.max(1, Math.min(4, Math.floor(count)));
+  const baseSeed = options.seed ?? Math.floor(Math.random() * 1_000_000);
+
+  // Generar secuencialmente para no saturar la API de Pollinations
+  const images: Buffer[] = [];
+  for (let i = 0; i < c; i++) {
+    try {
+      const img = await perchanceGenerateImage(prompt, {
+        ...options,
+        seed: baseSeed + i,
+      });
+      images.push(img);
+    } catch (e: any) {
+      console.warn(`[perchance] imagen ${i + 1}/${c} falló:`, e?.message);
+      // Si falla, saltar a la siguiente
+    }
+  }
+  if (!images.length) {
+    throw new Error("No se pudo generar ninguna imagen — la API de IA está caída o rate-limit");
+  }
+  return images;
+}
+
+// Alias para compatibilidad con el código viejo (quien lo use)
+export async function aiImageGenerate(
+  prompt: string,
+  options: Omit<PerchanceImageOptions, "prompt"> = {},
+): Promise<Buffer> {
+  return perchanceGenerateImage(prompt, options);
+}
+
+// Resoluciones predefinidas chidas para que sea fácil de usar
+export const PERCHANCE_PRESETS = {
+  square: { width: 512, height: 512 },
+  hd_square: { width: 1024, height: 1024 },
+  portrait: { width: 512, height: 768 },
+  landscape: { width: 768, height: 512 },
+  wide: { width: 1024, height: 576 },
+  tall: { width: 576, height: 1024 },
+  anime: { width: 768, height: 768 },
+  thumbnail: { width: 256, height: 256 },
+} as const;
+
+export type PerchancePreset = keyof typeof PERCHANCE_PRESETS;
+
+// Helper: aplica preset + sobrescribe con opciones explícitas
+export function resolvePerchanceSize(
+  preset: PerchancePreset | undefined,
+  width?: number,
+  height?: number,
+): { width: number; height: number } {
+  const base = preset ? PERCHANCE_PRESETS[preset] : PERCHANCE_PRESETS.square;
+  return {
+    width: width ?? base.width,
+    height: height ?? base.height,
+  };
+}
