@@ -1572,6 +1572,7 @@ export const API_ENDPOINTS: { id: string; label: string; short: string }[] = [
   { id: "pinterest", label: "Pinterest", short: "PIN" },
   { id: "pelis182", label: "Pelis182", short: "PEL" },
   { id: "rule34", label: "Rule34", short: "R34" },
+  { id: "perchance", label: "Perchance · AI Image", short: "AI" },
 ];
 
 export const API_ENDPOINT_IDS = API_ENDPOINTS.map((e) => e.id);
