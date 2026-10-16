@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 import { getPgPool } from "../db/database.js";
 import { createCommand, createSocialPost, getCommand, getCommandsBySubBot, getDb, getSubBot, getSubBotsByUser, updateCommand, updateSubBot } from "../db/database.js";
-import { isAuthenticated } from "../middleware/auth.js";
+import { isAdmin, isAuthenticated } from "../middleware/auth.js";
 
 const router: any = Router();
 const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
@@ -52,7 +52,7 @@ const publicBase = (req: any) => {
   return configured || `${req.protocol}://${req.get("host")}`;
 };
 
-router.get("/", isAuthenticated, async (req: any, res: any) => {
+router.get("/", isAuthenticated, isAdmin, async (req: any, res: any) => {
   try {
     const pool = await getTokenDb();
     const result = await pool.query(`
@@ -74,7 +74,7 @@ router.get("/", isAuthenticated, async (req: any, res: any) => {
   }
 });
 
-router.post("/connections/:clientId/revoke", isAuthenticated, async (req: any, res: any) => {
+router.post("/connections/:clientId/revoke", isAuthenticated, isAdmin, async (req: any, res: any) => {
   try {
     const pool = await getTokenDb();
     await pool.query("UPDATE asta_mcp_oauth_tokens SET revoked_at = now() WHERE client_id = $1 AND user_id = $2 AND revoked_at IS NULL", [String(req.params.clientId), String(req.user.id)]);
