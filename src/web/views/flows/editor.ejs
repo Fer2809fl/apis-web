@@ -1044,6 +1044,11 @@ function insertVarById(id, key, varName) {
 }
 
 function deleteNode(id) {
+  // Quitar inmediatamente todas las conexiones del nodo, incluso durante la animación.
+  const previousEdgeCount = edges.length;
+  edges = edges.filter(e => e.from !== id && e.to !== id);
+  if (edges.length !== previousEdgeCount) renderConnections();
+
   const el = document.getElementById(id);
   if (el) {
     el.classList.add('node-leave');
