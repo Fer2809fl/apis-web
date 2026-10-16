@@ -41,9 +41,15 @@ async function getCommandCatalog(subbotId: string): Promise<{ commands: any[]; b
   let botOnline = false;
   try {
     const response = await callBot("commands:list", [], 12000);
-    runtimeCommands = (Array.isArray(response) ? response : []).filter(isPublicCommand);
+    const received = Array.isArray(response) ? response.filter(isPublicCommand) : [];
     botOnline = true;
-    await saveCommandCatalogCache(subbotId, runtimeCommands);
+    if (received.length > 0) {
+      runtimeCommands = received;
+      await saveCommandCatalogCache(subbotId, runtimeCommands);
+    } else {
+      const cached = await getCommandCatalogCache(subbotId);
+      runtimeCommands = (cached?.commands || []).filter(isPublicCommand);
+    }
   } catch {
     const cached = await getCommandCatalogCache(subbotId);
     runtimeCommands = (cached?.commands || []).filter(isPublicCommand);
@@ -80,8 +86,14 @@ router.get("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
   const savedStyles = await getCommandStylesCache(req.params.subbotId);
   try {
     const response = await callBot("commands:list", [], 12000);
-    liveCommands = (Array.isArray(response) ? response : []).filter(isPublicCommand);
-    await saveCommandCatalogCache(req.params.subbotId, liveCommands);
+    const received = (Array.isArray(response) ? response : []).filter(isPublicCommand);
+    if (received.length > 0) {
+      liveCommands = received;
+      await saveCommandCatalogCache(req.params.subbotId, liveCommands);
+    } else {
+      const cached = await getCommandCatalogCache(req.params.subbotId);
+      liveCommands = (cached?.commands || []).filter(isPublicCommand);
+    }
     try {
       const scope = subbot.phone_number || subbot.session_id || "main";
       const remoteStyles = await callBot("commands:styles:get", [scope], 12000) || {};
