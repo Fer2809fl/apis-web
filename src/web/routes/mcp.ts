@@ -305,7 +305,7 @@ router.post("/server", async (req: any, res: any) => {
         targets = ownedSubbots;
       } else if (target === "main") {
         if (!ownedSubbots.length) throw new Error("Primero crea un Sub-Bot principal desde la web.");
-        targets = [ownedSubbots[ownedSubbots.length - 1]];
+        targets = [ownedSubbots[0]];
       } else if (target === "subbot") {
         const subbotId = String(args.subbotId || "");
         const selected = ownedSubbots.find((sb: any) => String(sb.id) === subbotId);
