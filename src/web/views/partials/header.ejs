@@ -126,6 +126,10 @@
         <div class="sidebar-link-icon"><i class="fas fa-bolt"></i></div>
         <span>Flujos</span>
       </a>
+      <a href="/commands" class="sidebar-link <%= path?.startsWith('/commands') ? 'active' : '' %>">
+        <div class="sidebar-link-icon"><i class="fas fa-terminal"></i></div>
+        <span>Comandos</span>
+      </a>
       <a href="/commands/marketplace" class="sidebar-link <%= path?.startsWith('/commands/marketplace') ? 'active' : '' %>">
         <div class="sidebar-link-icon"><i class="fas fa-store"></i></div>
         <span>Marketplace</span>
