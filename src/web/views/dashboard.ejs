@@ -337,60 +337,70 @@
   </div>
 </div>
 
-<!-- Story Creator Modal -->
+<!-- Story Creator: redesigned from scratch -->
 <div class="modal-overlay" id="storyModal" style="display:none" onclick="if(event.target===this)closeStoryCreator()">
-  <div class="modal-card" style="max-width:420px" onclick="event.stopPropagation()">
-    <div class="modal-header">
-      <h3><i class="fas fa-history" style="color:var(--accent)"></i> Crear Historia</h3>
-      <button class="modal-close" onclick="closeStoryCreator()">&times;</button>
+  <section class="story-composer-v3" role="dialog" aria-modal="true" aria-labelledby="storyComposerTitle" onclick="event.stopPropagation()">
+    <header class="story-composer-head">
+      <div class="story-composer-heading">
+        <span class="story-composer-kicker">ASTA SOCIAL · MOMENTOS</span>
+        <h3 id="storyComposerTitle">Crear historia</h3>
+        <p>Comparte algo de tu día con tus amigos.</p>
+      </div>
+      <button class="story-composer-close" type="button" onclick="closeStoryCreator()" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+    </header>
+    <div class="story-composer-layout">
+      <div class="story-stage-column">
+        <div class="story-stage-label"><span>VISTA PREVIA</span><span class="story-live-dot">EN VIVO</span></div>
+        <div class="sc-preview story-stage-v3" id="scPreview" style="background:linear-gradient(145deg,#6d5dfc,#b04bdb)">
+          <span class="story-stage-hint" id="storyStageHint"><i class="fas fa-sparkles"></i> Tu momento empieza aquí</span>
+          <span class="sc-preview-text" id="scPreviewText">¿Qué estás pensando?</span>
+          <span class="story-stage-footer"><i class="fas fa-clock"></i> Desaparece en 24 horas</span>
+        </div>
+        <div class="story-stage-tip"><i class="fas fa-lightbulb"></i><span>Consejo: usa una foto o un video para darle vida a tu historia.</span></div>
+      </div>
+      <div class="story-editor-column">
+        <div class="story-editor-section">
+          <label class="story-field-label" for="storyContent">Escribe algo</label>
+          <textarea id="storyContent" rows="3" maxlength="500" placeholder="Comparte tu momento..." oninput="updateStoryPreview()"></textarea>
+          <div class="story-input-footer"><span>Tu texto aparece en la vista previa</span><span id="storyCharCount">0 / 500</span></div>
+          <div class="sc-emoji-bar story-emoji-v3" id="emojiBar">
+            <button class="sc-emoji-btn" type="button" onclick="addEmoji('✨')" aria-label="Añadir destellos">✨</button>
+            <button class="sc-emoji-btn" type="button" onclick="addEmoji('❤️')" aria-label="Añadir corazón">❤️</button>
+            <button class="sc-emoji-btn" type="button" onclick="addEmoji('🔥')" aria-label="Añadir fuego">🔥</button>
+            <button class="sc-emoji-btn" type="button" onclick="addEmoji('😂')" aria-label="Añadir risa">😂</button>
+            <button class="sc-emoji-btn" type="button" onclick="addEmoji('🌙')" aria-label="Añadir luna">🌙</button>
+            <button class="sc-emoji-btn" type="button" onclick="addEmoji('🎉')" aria-label="Añadir celebración">🎉</button>
+          </div>
+        </div>
+        <div class="story-editor-section">
+          <div class="story-field-label">Añade una foto o video</div>
+          <label class="story-upload-tile" for="storyImage" id="storyUploadTile">
+            <span class="story-upload-icon"><i class="fas fa-cloud-arrow-up"></i></span>
+            <span class="story-upload-copy"><strong>Elige desde tu dispositivo</strong><small>Fotos y videos · toca para seleccionar</small></span>
+            <i class="fas fa-chevron-right story-upload-chevron"></i>
+          </label>
+          <input type="file" id="storyImage" accept="image/*,video/mp4,video/webm,video/quicktime" onchange="previewStoryImage(this)" class="story-file-input">
+          <div id="storyMediaName" class="story-media-name" aria-live="polite"></div>
+          <button type="button" id="removeStoryMediaBtn" class="story-remove-media" style="display:none" onclick="removeStoryMedia()"><i class="fas fa-trash-can"></i> Quitar archivo</button>
+        </div>
+        <div class="story-editor-section story-background-section">
+          <div class="story-field-label">Elige un fondo</div>
+          <div class="sc-bg-options story-swatches-v3" id="bgOptions">
+            <button class="sc-bg-opt active" type="button" aria-label="Violeta" data-bg="linear-gradient(145deg,#6d5dfc,#b04bdb)" style="background:linear-gradient(145deg,#6d5dfc,#b04bdb)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+            <button class="sc-bg-opt" type="button" aria-label="Azul" data-bg="linear-gradient(145deg,#1687ff,#35d0dc)" style="background:linear-gradient(145deg,#1687ff,#35d0dc)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+            <button class="sc-bg-opt" type="button" aria-label="Rosa" data-bg="linear-gradient(145deg,#ff5f9e,#8b5cf6)" style="background:linear-gradient(145deg,#ff5f9e,#8b5cf6)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+            <button class="sc-bg-opt" type="button" aria-label="Atardecer" data-bg="linear-gradient(145deg,#ff9f43,#ee4266)" style="background:linear-gradient(145deg,#ff9f43,#ee4266)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+            <button class="sc-bg-opt" type="button" aria-label="Verde" data-bg="linear-gradient(145deg,#00b894,#00cec9)" style="background:linear-gradient(145deg,#00b894,#00cec9)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+            <button class="sc-bg-opt" type="button" aria-label="Noche" data-bg="linear-gradient(145deg,#22243b,#10121d)" style="background:linear-gradient(145deg,#22243b,#10121d)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
+          </div>
+        </div>
+        <div class="story-composer-actions">
+          <button type="button" class="story-cancel-btn" onclick="closeStoryCreator()">Cancelar</button>
+          <button type="button" id="publishStoryBtn" class="story-publish-btn" onclick="publishStory()"><i class="fas fa-paper-plane"></i><span>Compartir historia</span></button>
+        </div>
+      </div>
     </div>
-    <div class="modal-body">
-      <div class="sc-preview" id="scPreview" style="background: linear-gradient(135deg, #3b82f6, #8b5cf6)">
-        <span class="sc-preview-text" id="scPreviewText">¡Texto con brillo ✨</span>
-      </div>
-      <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">💡 Brillo del texto</label>
-      <div class="sc-bg-options" id="glowOptions">
-        <button class="sc-bg-opt active" data-glow="multi" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6,#ec4899)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-glow="white" style="background:linear-gradient(135deg,#fff,#ccc)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-glow="cyan" style="background:linear-gradient(135deg,#06b6d4,#0891b2)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-glow="purple" style="background:linear-gradient(135deg,#a855f7,#7c3aed)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-glow="pink" style="background:linear-gradient(135deg,#ec4899,#db2777)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-glow="gold" style="background:linear-gradient(135deg,#f59e0b,#d97706)" onclick="selectStoryGlow(this)"><span class="check">✓</span></button>
-      </div>
-      <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">🎨 Fondo de historia</label>
-      <div class="sc-bg-options" id="bgOptions">
-        <button class="sc-bg-opt active" data-bg="linear-gradient(135deg, #3b82f6, #8b5cf6)" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #06b6d4, #6366f1)" style="background:linear-gradient(135deg,#06b6d4,#6366f1)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #ec4899, #a855f7)" style="background:linear-gradient(135deg,#ec4899,#a855f7)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #f59e0b, #ef4444)" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #22c55e, #06b6d4)" style="background:linear-gradient(135deg,#22c55e,#06b6d4)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-        <button class="sc-bg-opt" data-bg="linear-gradient(135deg, #1e1e2a, #0a0a0f)" style="background:linear-gradient(135deg,#1e1e2a,#0a0a0f);border:1px solid #333" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-      </div>
-      <label style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">😊 Emojis rápidos</label>
-      <div class="sc-emoji-bar" id="emojiBar">
-        <button class="sc-emoji-btn" onclick="addEmoji('🔥')">🔥</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('✨')">✨</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('💫')">💫</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('⭐')">⭐</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('❤️')">❤️</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('💜')">💜</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('🎉')">🎉</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('🎊')">🎊</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('🌸')">🌸</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('🌙')">🌙</button>
-        <button class="sc-emoji-btn" onclick="addEmoji('⚡')">⚡</button>
-      </div>
-      <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">📷 Imagen (opcional)</label>
-      <input type="file" id="storyImage" accept="image/*,video/mp4,video/webm,video/quicktime" onchange="previewStoryImage(this)" style="margin-bottom:12px">
-      <div id="storyMediaName" class="story-media-name" aria-live="polite"></div>
-      <button type="button" id="removeStoryMediaBtn" class="btn btn-sm" style="display:none;margin:0 0 12px" onclick="removeStoryMedia()"><i class="fas fa-times"></i> Quitar foto/video</button>
-      <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">💬 Texto</label>
-      <textarea id="storyContent" rows="2" placeholder="¿Qué está pasando?" style="margin-bottom:14px" oninput="updateStoryPreview()"></textarea>
-      <button class="btn btn-glow btn-block" onclick="publishStory()">
-        <i class="fas fa-history"></i> Publicar Historia ✨
-      </button>
-    </div>
-  </div>
+  </section>
 </div>
 
 <style>
@@ -948,26 +958,34 @@ function previewStoryImage(input) {
 
 function updateStoryPreview() {
   const preview = document.getElementById('scPreview');
-  const text = document.getElementById('storyContent').value.trim() || '¡Texto con brillo ✨';
+  const textarea = document.getElementById('storyContent');
+  const text = textarea.value.trim() || '¿Qué estás pensando?';
   const previewText = document.getElementById('scPreviewText');
+  const count = document.getElementById('storyCharCount');
+  const hint = document.getElementById('storyStageHint');
   previewText.textContent = text;
+  if (count) count.textContent = textarea.value.length + ' / 500';
+  if (hint) hint.style.display = storyPreviewFile ? 'none' : 'flex';
   const glowClassMap = { 'multi': 'neon-glow-multi', 'white': 'neon-glow', 'cyan': 'neon-glow-cyan', 'purple': 'neon-glow-purple', 'pink': 'neon-glow-pink', 'gold': 'neon-glow-gold' };
   previewText.className = 'sc-preview-text ' + (glowClassMap[storyGlow] || 'neon-glow-multi');
   if (!preview.classList.contains('has-image')) preview.style.background = storyBg;
 }
-
 function publishStory() {
   const content = document.getElementById('storyContent').value.trim();
   const file = document.getElementById('storyImage')?.files?.[0];
   if (!content && !file) { showToast('Agrega texto o una foto/video.', 'error'); return; }
+  const button = document.getElementById('publishStoryBtn');
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Publicando...</span>'; }
   const formData = new FormData();
   formData.append('content', content);
   if (file) formData.append('media', file);
   fetch('/social/stories', { method: 'POST', body: formData })
     .then(r => { if (!r.ok) throw new Error('No se pudo publicar'); location.reload(); })
-    .catch(() => showToast('❌ No se pudo publicar la historia. Revisa el archivo.', 'error'));
+    .catch(() => {
+      if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-paper-plane"></i><span>Compartir historia</span>'; }
+      showToast('No se pudo publicar la historia. Revisa el archivo e inténtalo otra vez.', 'error');
+    });
 }
-
 // ─── STORY VIEWER ───
 let storyViewerData = [];
 let storyViewerCurrent = { userIdx: 0, storyIdx: 0 };
