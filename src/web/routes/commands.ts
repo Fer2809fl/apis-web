@@ -22,6 +22,11 @@ import { isAuthenticated } from "../middleware/auth.js";
 
 const router: any = Router();
 
+router.get("/", isAuthenticated, async (req: any, res: any) => {
+  const subbots = await getSubBotsByUser((req.user as any).id);
+  res.render("commands/index", { title: "Comandos", subbots });
+});
+
 router.get("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
   const subbot = await getSubBot(req.params.subbotId);
   if (!subbot) return res.status(404).render("error", { title: "No Encontrado", error: "Sub-Bot no encontrado.", user: req.user });
