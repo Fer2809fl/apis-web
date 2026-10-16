@@ -30,5 +30,20 @@
     </div>
     <p class="mcp-muted" style="margin-top:14px">Cada autorización se vincula con tu usuario. La IA no recibe tu contraseña ni las credenciales de WhatsApp, y estas herramientas no permiten borrar o desvincular Sub-Bots.</p>
   </section>
+  <section class="mcp-card">
+    <h2><i class="fas fa-shield-halved"></i> Aplicaciones autorizadas</h2>
+    <% if (!connections || !connections.length) { %>
+      <p class="mcp-muted">Todavía no has autorizado ninguna aplicación. Cuando conectes Claude u otro cliente, aparecerá aquí.</p>
+    <% } else { %>
+      <div style="display:grid;gap:10px;margin-top:14px">
+        <% connections.forEach(function(connection){ %>
+          <div class="mcp-item" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div><strong><%= connection.client_name %></strong><div class="mcp-muted">Conectada: <%= new Date(connection.connected_at).toLocaleString("es-MX") %> · <%= connection.last_used_at ? "Último uso: "+new Date(connection.last_used_at).toLocaleString("es-MX") : "Aún no usada" %></div></div>
+            <form method="post" action="/mcp/connections/<%= encodeURIComponent(connection.client_id) %>/revoke" onsubmit="return confirm('¿Revocar el acceso de esta aplicación? Tendrás que autorizarla otra vez para reconectarla.')"><button type="submit" class="mcp-btn" style="background:transparent;color:var(--danger,#ef4444);border:1px solid var(--border-light)"><i class="fas fa-ban"></i> Revocar acceso</button></form>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+  </section>
 </div>
 <%- include("../partials/footer") %>
