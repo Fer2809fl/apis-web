@@ -99,10 +99,13 @@
                placeholder="Comparte algo con la comunidad..." 
                onkeydown="if(event.key==='Enter')submitPost()">
       </div>
-      <button class="quick-post-btn" onclick="submitPost()">
+      <button type="button" class="quick-post-btn" onclick="document.getElementById('postImageInput').click()" title="Añadir foto o video" aria-label="Añadir foto o video">
+        <i class="fas fa-photo-video"></i>
+      </button>
+      <button type="button" class="quick-post-btn" onclick="submitPost()" title="Publicar" aria-label="Publicar">
         <i class="fas fa-paper-plane"></i>
       </button>
-      <input type="file" id="postImageInput" accept="image/*" style="display:none" onchange="uploadPostImage(this)">
+      <input type="file" id="postImageInput" accept="image/*,video/mp4,video/webm,video/quicktime" style="display:none" onchange="uploadPostImage(this)">
     </div>
 
     <!-- Feed -->
@@ -374,7 +377,7 @@
         <button class="sc-emoji-btn" onclick="addEmoji('⚡')">⚡</button>
       </div>
       <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">📷 Imagen (opcional)</label>
-      <input type="file" id="storyImage" accept="image/*" onchange="previewStoryImage(this)" style="margin-bottom:12px">
+      <input type="file" id="storyImage" accept="image/*,video/mp4,video/webm,video/quicktime" onchange="previewStoryImage(this)" style="margin-bottom:12px">
       <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">💬 Texto</label>
       <textarea id="storyContent" rows="2" placeholder="¿Qué está pasando?" style="margin-bottom:14px" oninput="updateStoryPreview()"></textarea>
       <button class="btn btn-glow btn-block" onclick="publishStory()">
@@ -416,45 +419,20 @@ function scrollToPost(postId) {
 // ─── POST FUNCTIONS ───
 function submitPost() {
   const input = document.getElementById('postInput');
+  const fileInput = document.getElementById('postImageInput');
   const content = input.value.trim();
-  if (!content) return;
-  fetch('/api/social/post', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content })
-  })
-  .then(r => r.json())
-  .then(res => {
-    if (res.success) {
-      input.value = '';
-      showToast('✅ Publicado', 'success');
-      setTimeout(() => location.reload(), 500);
-    } else {
-      showToast('❌ ' + (res.error || 'Error'), 'error');
-    }
-  })
-  .catch(() => showToast('❌ Error de conexión', 'error'));
+  const file = fileInput?.files?.[0];
+  if (!content && !file) { showToast('Escribe algo o adjunta una foto/video.', 'error'); return; }
+  const formData = new FormData();
+  formData.append('content', content);
+  if (file) formData.append('media', file);
+  fetch('/social/posts', { method: 'POST', body: formData })
+    .then(r => { if (!r.ok) throw new Error('No se pudo publicar'); location.reload(); })
+    .catch(() => showToast('❌ No se pudo publicar. Revisa el archivo e inténtalo otra vez.', 'error'));
 }
 
 function uploadPostImage(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const formData = new FormData();
-  formData.append('image', file);
-  formData.append('content', document.getElementById('postInput').value.trim() || '📷 Foto');
-  fetch('/api/social/post-with-image', { method: 'POST', body: formData })
-  .then(r => r.json())
-  .then(res => {
-    if (res.success) {
-      document.getElementById('postInput').value = '';
-      showToast('✅ Publicado con foto', 'success');
-      setTimeout(() => location.reload(), 500);
-    } else {
-      showToast('❌ ' + (res.error || 'Error'), 'error');
-    }
-  })
-  .catch(() => showToast('❌ Error', 'error'));
-  input.value = '';
+  if (input.files?.[0]) showToast('Archivo seleccionado: ' + input.files[0].name, 'info');
 }
 
 function toggleLike(postId, btn) {
@@ -945,19 +923,14 @@ function updateStoryPreview() {
 
 function publishStory() {
   const content = document.getElementById('storyContent').value.trim();
-  const imageInput = document.getElementById('storyImage');
-  const file = imageInput?.files?.[0];
-  if (!content && !file) { showToast('⚠️ Agrega texto o imagen', 'error'); return; }
+  const file = document.getElementById('storyImage')?.files?.[0];
+  if (!content && !file) { showToast('Agrega texto o una foto/video.', 'error'); return; }
   const formData = new FormData();
-  if (file) formData.append('image', file);
-  formData.append('content', content || '✨');
-  fetch('/api/social/story', { method: 'POST', body: formData })
-  .then(r => r.json())
-  .then(res => {
-    if (res.success) { closeStoryCreator(); showToast('✅ Historia publicada ✨', 'success'); setTimeout(() => location.reload(), 800); }
-    else { showToast('❌ ' + (res.error || 'Error'), 'error'); }
-  })
-  .catch(() => showToast('❌ Error', 'error'));
+  formData.append('content', content);
+  if (file) formData.append('media', file);
+  fetch('/social/stories', { method: 'POST', body: formData })
+    .then(r => { if (!r.ok) throw new Error('No se pudo publicar'); location.reload(); })
+    .catch(() => showToast('❌ No se pudo publicar la historia. Revisa el archivo.', 'error'));
 }
 
 // ─── STORY VIEWER ───
