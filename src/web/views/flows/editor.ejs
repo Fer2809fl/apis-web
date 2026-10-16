@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<link rel="stylesheet" href="/css/flow-editor.css?v=3">
+<link rel="stylesheet" href="/css/flow-editor.css?v=4">
 
 <div class="editor-wrap">
   <!-- Topbar -->
@@ -632,7 +632,7 @@ function renderNodes() {
         <div class="node-body-content">${getNodeSummary(node)}</div>
       </div>
       <div class="node-port node-port-input" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','input')"></div>
-      <button type="button" class="node-port node-port-output" title="Conectar con otro bloque" aria-label="Conectar con otro bloque" onclick="event.stopPropagation();startConnectFromButton('${node.id}')"><i class="fas fa-link" aria-hidden="true"></i></button>
+      <div class="node-port node-port-output" title="Conectar con otro bloque" aria-label="Conectar con otro bloque" role="button" tabindex="0" onclick="event.stopPropagation();startConnectFromButton('${node.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();startConnectFromButton('${node.id}')}"></div>
       <button class="node-delete-btn" aria-label="Eliminar nodo" onclick="deleteNode('${node.id}')"><i class="fas fa-xmark"></i></button>`;
 
     canvasInner.appendChild(el);
@@ -1958,8 +1958,9 @@ function tutSpeakCurrentLesson() {
     if (!textToSpeak) return;
     const utterance = new SpeechSynthesisUtterance(textToSpeak);
     utterance.lang = "es-MX";
-    utterance.rate = 0.94;
-    utterance.pitch = 1.02;
+    utterance.rate = 1.18;
+    utterance.pitch = 1;
+    utterance.volume = 1;
     utterance.onstart = () => document.querySelector("#tutorial-overlay .tut-avatar-face")?.classList.add("tut-speaking");
     utterance.onend = utterance.onerror = () => document.querySelector("#tutorial-overlay .tut-avatar-face")?.classList.remove("tut-speaking");
     window.speechSynthesis.speak(utterance);
