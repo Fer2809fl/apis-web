@@ -24,12 +24,12 @@ async function getTokenDb() {
     )
   `).then(async () => {
     await pool.query("ALTER TABLE asta_mcp_tokens ENABLE ROW LEVEL SECURITY");
-    try {
-      await pool.query(`DO $ BEGIN
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN REVOKE ALL ON TABLE asta_mcp_tokens FROM anon; END IF;
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN REVOKE ALL ON TABLE asta_mcp_tokens FROM authenticated; END IF;
-      END $;`);
-    } catch {}
+    const roles = await pool.query("SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')");
+    for (const row of roles.rows) {
+      if (row.rolname === "anon" || row.rolname === "authenticated") {
+        await pool.query(`REVOKE ALL ON TABLE asta_mcp_tokens FROM ${row.rolname}`);
+      }
+    }
   }).catch((e: any) => { schemaReady = null; throw e; });
   await schemaReady;
   return pool;
