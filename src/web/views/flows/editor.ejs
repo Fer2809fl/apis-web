@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<link rel="stylesheet" href="/css/flow-editor.css?v=2">
+<link rel="stylesheet" href="/css/flow-editor.css?v=3">
 
 <div class="editor-wrap">
   <!-- Topbar -->
@@ -632,8 +632,7 @@ function renderNodes() {
         <div class="node-body-content">${getNodeSummary(node)}</div>
       </div>
       <div class="node-port node-port-input" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','input')"></div>
-      <div class="node-port node-port-output" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','output')"></div>
-      <button type="button" class="node-connect-btn" title="Conectar a otro bloque" aria-label="Conectar" onclick="event.stopPropagation(); startConnectFromButton('${node.id}')"><i class="fas fa-link" aria-hidden="true"></i></button>
+      <button type="button" class="node-port node-port-output" title="Conectar con otro bloque" aria-label="Conectar con otro bloque" onclick="event.stopPropagation();startConnectFromButton('${node.id}')"><i class="fas fa-link" aria-hidden="true"></i></button>
       <button class="node-delete-btn" aria-label="Eliminar nodo" onclick="deleteNode('${node.id}')"><i class="fas fa-xmark"></i></button>`;
 
     canvasInner.appendChild(el);
@@ -1735,7 +1734,7 @@ const TUTORIAL_LESSONS = [
     id: "connect",
     title: "Conectar bloques",
     chapter: "Lienzo",
-    msg: "Para unir bloques: pulsa el botón <b>🔗</b> de un bloque y luego toca el <b>destino</b>. También puedes arrastrar desde el punto de abajo (salida) al de arriba (entrada).",
+    msg: "Para conectar, toca el único botón morado con el símbolo de enlace en la parte inferior del bloque de origen. Después toca el bloque de destino. Asta te lo explica con voz y puedes pausar, repetir o avanzar como en un video.",
     el: ".canvas-wrap",
     demo: "connect_basic",
     tip: "Si te equivocas, usa Escape o el botón Cancelar del aviso verde."
@@ -1945,6 +1944,37 @@ function tutClearAuto() {
   }
 }
 
+let _tutVoiceEnabled = true;
+function tutSpeakCurrentLesson() {
+  if (!("speechSynthesis" in window) || !_tutVoiceEnabled || _tut.paused) return;
+  try {
+    window.speechSynthesis.cancel();
+    const lesson = TUTORIAL_LESSONS[_tut.index];
+    if (!lesson) return;
+    const plain = (node) => node ? node.textContent : "";
+    const msg = document.createElement("div");
+    msg.innerHTML = (lesson.msg || "") + " " + (lesson.tip || "");
+    const textToSpeak = [lesson.title, plain(msg)].filter(Boolean).join(". ").replace(/\s+/g, " ").trim();
+    if (!textToSpeak) return;
+    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+    utterance.lang = "es-MX";
+    utterance.rate = 0.94;
+    utterance.pitch = 1.02;
+    utterance.onstart = () => document.querySelector("#tutorial-overlay .tut-avatar-face")?.classList.add("tut-speaking");
+    utterance.onend = utterance.onerror = () => document.querySelector("#tutorial-overlay .tut-avatar-face")?.classList.remove("tut-speaking");
+    window.speechSynthesis.speak(utterance);
+  } catch (_) {}
+}
+window.tutToggleVoice = function () {
+  _tutVoiceEnabled = !_tutVoiceEnabled;
+  const icon = document.getElementById("tut-voice-icon");
+  const btn = document.getElementById("tut-voice");
+  if (icon) icon.className = _tutVoiceEnabled ? "fas fa-volume-high" : "fas fa-volume-xmark";
+  if (btn) btn.setAttribute("aria-label", _tutVoiceEnabled ? "Desactivar voz" : "Activar voz");
+  if (!_tutVoiceEnabled) window.speechSynthesis?.cancel();
+  else tutSpeakCurrentLesson();
+};
+
 function startTutorial() {
   document.getElementById("tutorial-overlay")?.remove();
   tutClearAuto();
@@ -1978,6 +2008,7 @@ function startTutorial() {
       <div class="tut-controls">
         <button type="button" class="tut-ctrl" id="tut-prev" onclick="tutPrev()" title="Anterior"><i class="fas fa-step-backward"></i></button>
         <button type="button" class="tut-ctrl tut-ctrl-main" id="tut-pause" onclick="tutTogglePause()" title="Pausa / Continuar"><i class="fas fa-pause" id="tut-pause-icon"></i></button>
+        <button type="button" class="tut-ctrl" id="tut-voice" onclick="tutToggleVoice()" title="Activar o desactivar la voz" aria-label="Activar o desactivar la voz"><i class="fas fa-volume-high" id="tut-voice-icon"></i></button>
         <button type="button" class="tut-ctrl" id="tut-repeat" onclick="tutRepeat()" title="Repetir paso"><i class="fas fa-redo"></i></button>
         <button type="button" class="tut-ctrl tut-ctrl-next" id="tut-next" onclick="tutNext()" title="Siguiente"><i class="fas fa-play"></i> <span>Siguiente</span></button>
       </div>
@@ -2022,7 +2053,7 @@ function startTutorial() {
     _tut.paused = !_tut.paused;
     const icon = document.getElementById("tut-pause-icon");
     if (icon) icon.className = _tut.paused ? "fas fa-play" : "fas fa-pause";
-    if (_tut.paused) tutClearAuto();
+    if (_tut.paused) { tutClearAuto(); window.speechSynthesis?.pause(); }\n    else { window.speechSynthesis?.resume(); if (!window.speechSynthesis?.speaking) tutSpeakCurrentLesson(); }
   };
   window.startStep = window.tutGo;
   tutRenderStep();
