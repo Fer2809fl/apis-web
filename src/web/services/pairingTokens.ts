@@ -12,6 +12,7 @@ type PairingRequest = {
 
 const requests = new Map<string, PairingRequest>();
 const TTL_MS = 5 * 60_000;
+const MAX_ACCOUNTS_PER_BOT = 5;
 
 function cleanPhone(value: unknown): string {
   return String(value || "").replace(/\D/g, "").slice(0, 20);
@@ -56,12 +57,18 @@ export async function claimActiveBotToken(tokenValue: string, subbotPhone: strin
 
   try {
     const all = await getAllSubBots();
-    const existing = all.find((sb: any) => cleanPhone(sb.phone_number || sb.session_id) === phone);
-    if (existing) {
+    const sameBot = all.filter((sb: any) => cleanPhone(sb.phone_number || sb.session_id) === phone);
+    const existingForUser = sameBot.find((sb: any) => String(sb.user_id) === String(item.userId));
+    if (existingForUser) {
       item.status = "pending";
-      return { ok: false, error: existing.user_id === item.userId
-        ? "Este bot ya está vinculado a tu cuenta."
-        : "Este bot ya está vinculado a otra cuenta." };
+      return { ok: false, error: "Este bot ya está vinculado a tu cuenta. No necesitas vincularlo otra vez." };
+    }
+
+    // Un mismo número puede estar vinculado a un máximo de cinco cuentas diferentes.
+    const linkedAccounts = new Set(sameBot.filter((sb: any) => sb.is_linked || sb.is_active).map((sb: any) => String(sb.user_id)));
+    if (linkedAccounts.size >= MAX_ACCOUNTS_PER_BOT) {
+      item.status = "pending";
+      return { ok: false, error: "Este bot ya alcanzó el límite de 5 cuentas vinculadas." };
     }
 
     const id = `subbot-${uuidv4().slice(0, 8)}`;
