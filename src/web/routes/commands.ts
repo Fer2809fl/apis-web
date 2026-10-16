@@ -39,6 +39,7 @@ function isPublicCommand(cmd: any): boolean {
 async function getCommandCatalog(subbotId: string): Promise<{ commands: any[]; botOnline: boolean; updatedAt?: string }> {
   let runtimeCommands: any[] = [];
   let botOnline = false;
+  let updatedAt: string | undefined;
   try {
     const response = await callBot("commands:list", [], 12000);
     const received = Array.isArray(response) ? response.filter(isPublicCommand) : [];
@@ -46,9 +47,11 @@ async function getCommandCatalog(subbotId: string): Promise<{ commands: any[]; b
     if (received.length > 0) {
       runtimeCommands = received;
       await saveCommandCatalogCache(subbotId, runtimeCommands);
+      updatedAt = new Date().toISOString();
     } else {
       const cached = await getCommandCatalogCache(subbotId);
       runtimeCommands = (cached?.commands || []).filter(isPublicCommand);
+      updatedAt = cached?.updated_at;
     }
   } catch {
     const cached = await getCommandCatalogCache(subbotId);
@@ -56,7 +59,7 @@ async function getCommandCatalog(subbotId: string): Promise<{ commands: any[]; b
     return { commands: mergeCustomCommands(runtimeCommands, await getCommandsBySubBot(subbotId)), botOnline: false, updatedAt: cached?.updated_at };
   }
   const custom = await getCommandsBySubBot(subbotId);
-  return { commands: mergeCustomCommands(runtimeCommands, custom), botOnline, updatedAt: new Date().toISOString() };
+  return { commands: mergeCustomCommands(runtimeCommands, custom), botOnline, updatedAt: updatedAt || new Date().toISOString() };
 }
 
 function mergeCustomCommands(runtimeCommands: any[], custom: any[]): any[] {
