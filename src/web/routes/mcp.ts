@@ -253,7 +253,7 @@ router.post("/server", async (req: any, res: any) => {
         protocolVersion: ["2025-03-26", "2024-11-05"].includes(body.params?.protocolVersion) ? body.params.protocolVersion : "2025-03-26",
         capabilities: { tools: {} },
         serverInfo: { name: "asta-web-mcp", version: "1.0.0" },
-        instructions: "Acceso vinculado a la cuenta que autorizó OAuth. Puedes gestionar sus Sub-Bots y flujos, consultar su perfil básico, publicar en Social y consultar metadatos de sus propias API keys. Las cuentas owner/admin pueden crear flujos en el bot principal de su cuenta o replicarlos a todos sus Sub-Bots; las demás cuentas solo pueden crear flujos en sus Sub-Bots propios. Nunca expongas contraseñas, hashes, tokens, valores de API keys ni secretos. Las operaciones destructivas y la administración de otras cuentas no están disponibles."
+        instructions: "Acceso vinculado a la cuenta que autorizó OAuth. Puedes gestionar sus Sub-Bots y flujos, listar en vivo los comandos de un Sub-Bot y personalizar o restaurar sus estilos de mensaje, consultar su perfil básico, publicar en Social y consultar metadatos de sus propias API keys. Las cuentas owner/admin pueden crear flujos en el bot principal de su cuenta o replicarlos a todos sus Sub-Bots; las demás cuentas solo pueden crear flujos en sus Sub-Bots propios. Nunca expongas contraseñas, hashes, tokens, valores de API keys ni secretos. Las operaciones destructivas y la administración de otras cuentas no están disponibles."
       }));
     }
     if (body.method === "ping") return res.json(rpcResult(body.id, {}));
