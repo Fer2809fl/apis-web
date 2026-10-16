@@ -570,6 +570,12 @@ function initSchema(database: SqlJsDatabase): void {
     "ALTER TABLE api_keys ADD COLUMN daily_limit INTEGER DEFAULT 50",
     "ALTER TABLE api_keys ADD COLUMN uses_today INTEGER DEFAULT 0",
     "ALTER TABLE api_keys ADD COLUMN usage_date TEXT",
+    "ALTER TABLE social_posts ADD COLUMN media_type TEXT DEFAULT 'image'",
+    "ALTER TABLE social_posts ADD COLUMN is_hidden INTEGER DEFAULT 0",
+    "ALTER TABLE social_posts ADD COLUMN hidden_reason TEXT",
+    "ALTER TABLE user_stories ADD COLUMN media_type TEXT DEFAULT 'image'",
+    "ALTER TABLE post_comments ADD COLUMN is_hidden INTEGER DEFAULT 0",
+    "ALTER TABLE post_comments ADD COLUMN hidden_reason TEXT",
     "ALTER TABLE api_keys ADD COLUMN regenerated_at DATETIME",
     "ALTER TABLE api_keys ADD COLUMN endpoint_limits TEXT",
     "ALTER TABLE api_keys ADD COLUMN endpoint_usage TEXT",
@@ -1288,6 +1294,7 @@ export async function getSocialFeed(userId: string, limit = 20): Promise<any[]> 
     SELECT p.*, u.username as author_name, u.avatar_url as author_avatar, u.is_admin as author_is_admin
     FROM social_posts p
     LEFT JOIN users u ON p.author_id = u.id
+    WHERE COALESCE(p.is_hidden, 0) = 0
     ORDER BY p.is_pinned DESC, p.created_at DESC
     LIMIT ?
   `, [limit]);

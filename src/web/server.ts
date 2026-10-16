@@ -29,6 +29,7 @@ import newsRoutes from "./routes/news.js";
 import profileRoutes from "./routes/profile.js";
 import publicApiV1Routes from "./routes/publicApi.js";
 import subbotRoutes from "./routes/subbots.js";
+import socialRoutes from "./routes/social.js";
 import { initSocketIO } from "./socket.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -180,6 +181,7 @@ app.use("/api", apiRoutes);
 app.use("/apis", apisRoutes);
 app.use("/api/v1", publicApiV1Routes);
 app.use("/profile", profileRoutes);
+app.use("/social", socialRoutes);
 app.use("/admin", adminRoutes);
 app.use("/news", newsRoutes);
 app.use("/minecraft", minecraftRoutes);
