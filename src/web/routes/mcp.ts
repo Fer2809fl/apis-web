@@ -213,7 +213,7 @@ const tools = [
   { name: "update_subbot", description: "Actualiza el nombre o prefijo de un Sub-Bot propio. No cambia credenciales ni vinculación.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", maxLength: 80 }, prefix: { type: "string", maxLength: 8 } }, required: ["subbotId"], additionalProperties: false } },
   { name: "list_flows", description: "Lista los flujos de los Sub-Bots propios.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, additionalProperties: false } },
   { name: "get_flow", description: "Obtiene el contenido completo de un flujo propio (nodos, conexiones, variables y permisos).", inputSchema: { type: "object", properties: { flowId: { type: "string" } }, required: ["flowId"], additionalProperties: false } },
-  { name: "create_flow", description: "Crea un flujo visual en un Sub-Bot propio. nodes y edges son arrays del editor de flujos.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["subbotId", "name", "nodes"], additionalProperties: false } },
+  { name: "create_flow", description: "Crea un flujo en un Sub-Bot propio, en el bot principal de la cuenta o lo replica a todos los Sub-Bots propios. target: subbot (requiere subbotId), main o all. La opción all solo actúa sobre bots que pertenecen a la cuenta autorizada.", inputSchema: { type: "object", properties: { target: { type: "string", enum: ["subbot", "main", "all"] }, subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["name", "nodes"], additionalProperties: false } },
   { name: "update_flow", description: "Actualiza un flujo propio existente. Solo modifica los campos enviados.", inputSchema: { type: "object", properties: { flowId: { type: "string" }, name: { type: "string", maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["flowId"], additionalProperties: false } },
   { name: "get_my_account", description: "Consulta el perfil básico de la cuenta autorizada sin exponer contraseñas, hashes ni credenciales.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "list_social_posts", description: "Lista las publicaciones propias del usuario conectado, con estado de moderación y tipo de contenido.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false } },
@@ -297,16 +297,35 @@ router.post("/server", async (req: any, res: any) => {
       try { flowData = JSON.parse(flow.response_content || "{}"); } catch { throw new Error("El contenido del flujo no es JSON válido."); }
       output = { id: flow.id, subbotId: flow.subbot_id, name: flow.name, description: flow.description, ...flowData };
     } else if (name === "create_flow") {
-      const subbotId = String(args.subbotId || "");
-      if (!ownedIds.has(subbotId)) throw new Error("Sub-Bot no encontrado o sin permiso.");
+      const target = String(args.target || (args.subbotId ? "subbot" : "main"));
+      const ownedSubbots = await getSubBotsByUser(token.userId);
+      let targets: any[] = [];
+      if (target === "all") {
+        if (!ownedSubbots.length) throw new Error("La cuenta no tiene Sub-Bots propios para replicar el flujo.");
+        targets = ownedSubbots;
+      } else if (target === "main") {
+        if (!ownedSubbots.length) throw new Error("Primero crea un Sub-Bot principal desde la web.");
+        targets = [ownedSubbots[ownedSubbots.length - 1]];
+      } else if (target === "subbot") {
+        const subbotId = String(args.subbotId || "");
+        const selected = ownedSubbots.find((sb: any) => String(sb.id) === subbotId);
+        if (!selected || !ownedIds.has(subbotId)) throw new Error("Sub-Bot no encontrado o sin permiso.");
+        targets = [selected];
+      } else {
+        throw new Error("target debe ser subbot, main o all.");
+      }
       if (!Array.isArray(args.nodes) || args.nodes.length < 1 || args.nodes.length > 100) throw new Error("El flujo debe tener entre 1 y 100 nodos.");
       const cleanName = String(args.name || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 50);
       if (!cleanName) throw new Error("El nombre debe contener letras, números o guion bajo.");
-      const id = `flow-${uuidv4().slice(0, 8)}`;
       const flowData = { nodes: args.nodes, edges: Array.isArray(args.edges) ? args.edges.slice(0, 200) : [], permissions: args.permissions || "all", scope: args.scope || "both", variables: args.variables && typeof args.variables === "object" ? args.variables : {}, version: "2.0" };
-      const ok = await createCommand({ id, subbot_id: subbotId, user_id: token.userId, name: cleanName, description: String(args.description || "").slice(0, 500), response_type: "flow", response_content: JSON.stringify(flowData) });
-      if (!ok) throw new Error("No se pudo guardar el flujo.");
-      output = { id, subbotId, name: cleanName, created: true };
+      const created: any[] = [];
+      for (const sb of targets) {
+        const id = `flow-${uuidv4().slice(0, 8)}`;
+        const ok = await createCommand({ id, subbot_id: String(sb.id), user_id: token.userId, name: cleanName, description: String(args.description || "").slice(0, 500), response_type: "flow", response_content: JSON.stringify(flowData) });
+        if (!ok) throw new Error(`No se pudo guardar el flujo en ${String(sb.name || sb.id)}.`);
+        created.push({ id, subbotId: String(sb.id), subbotName: String(sb.name || ""), name: cleanName });
+      }
+      output = { created: true, target, count: created.length, flows: created };
     } else if (name === "update_flow") {
       const flow = await getCommand(String(args.flowId || ""));
       if (!flow || flow.response_type !== "flow" || String(flow.user_id) !== token.userId || !ownedIds.has(String(flow.subbot_id))) throw new Error("Flujo no encontrado o sin permiso.");
