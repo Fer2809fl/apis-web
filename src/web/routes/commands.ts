@@ -5,6 +5,8 @@ import { callBot, generateAndInstall } from "../../bridge/botBridge.js";
 import {
 getCommandCatalogCache,
 saveCommandCatalogCache,
+getCommandStylesCache,
+saveCommandStyleCache,
 createCommand,
 deleteCommand,
 getCommand,
@@ -75,17 +77,31 @@ router.get("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
   let commandStyles: Record<string, string> = {};
   let botOnline = false;
   let updatedAt: string | undefined;
+  const savedStyles = await getCommandStylesCache(req.params.subbotId);
   try {
     const response = await callBot("commands:list", [], 12000);
     liveCommands = (Array.isArray(response) ? response : []).filter(isPublicCommand);
     await saveCommandCatalogCache(req.params.subbotId, liveCommands);
-    try { commandStyles = await callBot("commands:styles:get", [subbot.phone_number || subbot.session_id || "main"], 12000); } catch {}
+    try {
+      const scope = subbot.phone_number || subbot.session_id || "main";
+      const remoteStyles = await callBot("commands:styles:get", [scope], 12000) || {};
+      commandStyles = { ...remoteStyles };
+      for (const [styleName, template] of Object.entries(savedStyles?.styles || {})) {
+        if (String(commandStyles[styleName] || "") !== String(template || "")) {
+          await callBot("commands:styles:set", [styleName, template, scope], 12000);
+        }
+      }
+      commandStyles = { ...commandStyles, ...(savedStyles?.styles || {}) };
+    } catch {
+      commandStyles = { ...(savedStyles?.styles || {}) };
+    }
     botOnline = true;
     updatedAt = new Date().toISOString();
   } catch {
     const cached = await getCommandCatalogCache(req.params.subbotId);
     liveCommands = (cached?.commands || []).filter(isPublicCommand);
-    updatedAt = cached?.updated_at;
+    commandStyles = { ...(savedStyles?.styles || {}) };
+    updatedAt = cached?.updated_at || savedStyles?.updated_at;
   }
   const selectedCommand = String(req.query.command || "").trim().toLowerCase();
   res.render("commands/style", { title: `Estilos de comandos: ${subbot.name}`, subbot, commands, liveCommands, commandStyles, botOnline, updatedAt, selectedCommand });
@@ -97,11 +113,17 @@ router.post("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
     if (!subbot) return res.status(404).json({ success: false, error: "Sub-Bot no encontrado." });
     if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) return res.status(403).json({ success: false, error: "No tienes permiso." });
     const name = String(req.body?.name || "").trim().toLowerCase();
+    if (!name) return res.status(400).json({ success: false, error: "Selecciona un comando antes de guardar." });
     const template = String(req.body?.template || "").slice(0, 6000);
-    const styles = await callBot("commands:styles:set", [name, template, subbot.phone_number || subbot.session_id || "main"], 12000);
-    res.json({ success: true, styles });
+    const savedStyles = await saveCommandStyleCache(subbot.id, name, template);
+    try {
+      const styles = await callBot("commands:styles:set", [name, template, subbot.phone_number || subbot.session_id || "main"], 12000);
+      return res.json({ success: true, pending: false, styles });
+    } catch {
+      return res.json({ success: true, pending: true, styles: savedStyles, message: "El estilo quedó guardado y se aplicará cuando el bot vuelva a conectarse." });
+    }
   } catch (e: any) {
-    res.status(503).json({ success: false, error: e?.message || "No se pudo guardar el estilo. Comprueba que el bot esté conectado." });
+    res.status(503).json({ success: false, error: e?.message || "No se pudo guardar el estilo." });
   }
 });
 
