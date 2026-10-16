@@ -1083,3 +1083,51 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0 8px 0 0; accent-co
   #tutorial-overlay .tut-avatar { display: none !important; }
   #tutorial-overlay .tut-controls { gap: 5px !important; padding: 8px !important; }
 }
+
+
+/* Ajustes de usabilidad: voz más ágil, tutorial sin oscurecer el lienzo y puerto discreto */
+#tutorial-overlay.tut-overlay { background: transparent !important; }
+#tutorial-overlay .tut-spot {
+  box-shadow: 0 0 0 2px var(--accent) !important;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+#tutorial-overlay .tut-panel {
+  top: 86px !important; right: 14px !important; bottom: auto !important; left: auto !important;
+  width: min(350px, calc(100vw - 28px)) !important;
+  max-height: min(42dvh, 360px) !important; gap: 0 !important;
+  background: rgba(17,24,39,.97) !important; backdrop-filter: blur(12px) !important;
+}
+#tutorial-overlay .tut-panel-top { padding: 9px 11px 7px !important; }
+#tutorial-overlay .tut-avatar, #tutorial-overlay .tut-avatar-face { width: 34px !important; height: 34px !important; }
+#tutorial-overlay .tut-body { padding: 9px 12px 5px !important; }
+#tutorial-overlay .tut-body p { font-size: .86rem !important; line-height: 1.4 !important; margin: 0 0 5px !important; }
+#tutorial-overlay .tut-tip { font-size: .8rem !important; padding: 7px 9px !important; }
+#tutorial-overlay .tut-controls { padding: 7px 9px 3px !important; gap: 5px !important; }
+#tutorial-overlay .tut-ctrl { min-height: 36px !important; height: 36px !important; border-radius: 10px !important; }
+#tutorial-overlay .tut-footer { padding: 4px 12px 8px !important; }
+.node-port-output {
+  display: block !important; width: 12px !important; height: 12px !important;
+  min-width: 12px !important; min-height: 12px !important; padding: 0 !important;
+  border: 2px solid var(--node-cat-color, #818cf8) !important;
+  border-radius: 50% !important; background: var(--node-cat-color, #818cf8) !important;
+  color: transparent !important; box-shadow: none !important; font-size: 0 !important;
+  cursor: crosshair !important; touch-action: manipulation !important;
+}
+.node-port-output:hover, .node-port-output:focus-visible {
+  transform: scale(1.18) !important; outline: 2px solid rgba(165,180,252,.75) !important;
+  outline-offset: 3px !important; box-shadow: none !important;
+}
+.node-port-output::before, .node-port-output::after { content: none !important; }
+.node-port-output i { display: none !important; }
+.node-connect-btn { display: none !important; }
+@media (max-width: 900px) {
+  #tutorial-overlay .tut-panel { top: 78px !important; right: 8px !important; left: auto !important; bottom: auto !important; width: min(310px, calc(100vw - 16px)) !important; max-height: 36dvh !important; }
+  #tutorial-overlay .tut-avatar { display: none !important; }
+  #tutorial-overlay .tut-body p { font-size: .82rem !important; }
+  #tutorial-overlay .tut-controls { flex-wrap: wrap !important; }
+}
+@media (max-width: 380px) {
+  #tutorial-overlay .tut-panel { width: min(285px, calc(100vw - 16px)) !important; max-height: 32dvh !important; }
+  #tutorial-overlay .tut-ctrl { min-width: 32px !important; padding: 0 7px !important; }
+}
