@@ -7,6 +7,10 @@ import { isAuthenticated } from "../middleware/auth.js";
 
 const router: any = Router();
 
+function canAccessResource(resource: any, user: any): boolean {
+  return !!resource && (String(resource.user_id) === String(user?.id) || !!user?.is_admin);
+}
+
 router.get("/workspace", isAuthenticated, async (req: any, res: any) => {
   const virtualSubbot = {
     id: "standalone",
@@ -43,14 +47,14 @@ router.get("/create/:subbotId", isAuthenticated, async (req: any, res: any) => {
   if (!subbot) {
     return res.status(404).render("error", { title: "No Encontrado", error: "Sub-Bot no encontrado.", user: req.user });
   }
+  if (!canAccessResource(subbot, req.user)) return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para editar este Sub-Bot.", user: req.user });
   res.render("flows/editor", { title: "Creador de Flujos", subbot, flow: null, editMode: false, standalone: false });
 });
 
 router.get("/edit/:id", isAuthenticated, async (req: any, res: any) => {
   const flow = await getCommand(req.params.id);
-  if (!flow) {
-    return res.status(404).render("error", { title: "No Encontrado", error: "Flujo no encontrado.", user: req.user });
-  }
+  if (!flow || flow.response_type !== "flow") return res.status(404).render("error", { title: "No Encontrado", error: "Flujo no encontrado.", user: req.user });
+  if (!canAccessResource(flow, req.user)) return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para editar este flujo.", user: req.user });
   const subbot = await getSubBot(flow.subbot_id);
   if (!subbot) {
     const virtualSubbot = {
@@ -85,6 +89,12 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
       return res.status(400).json({ success: false, error: "Nombre y nodos son obligatorios" });
     }
 
+    if (flowId) {
+      const existing = await getCommand(String(flowId));
+      if (!existing || existing.response_type !== "flow") return res.status(404).json({ success: false, error: "Flujo no encontrado." });
+      if (!canAccessResource(existing, req.user)) return res.status(403).json({ success: false, error: "No tienes permiso para modificar este flujo." });
+    }
+
     const flowContent = JSON.stringify({ 
       nodes,
       edges,
@@ -105,6 +115,11 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
     }
 
     let targetSubbotId = subbotId;
+    if (!targetSubbotId || typeof targetSubbotId !== "string") return res.status(400).json({ success: false, error: "Sub-Bot no válido." });
+    if (subbotId !== "standalone") {
+      const targetSubbot = await getSubBot(String(subbotId));
+      if (!targetSubbot || !canAccessResource(targetSubbot, req.user)) return res.status(403).json({ success: false, error: "No tienes permiso para crear flujos en este Sub-Bot." });
+    }
     if (subbotId === "standalone") {
       const userSubBots = await getSubBotsByUser((req.user as any).id);
       if (userSubBots.length > 0) {
@@ -140,9 +155,18 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
 });
 
 router.post("/:id/delete", isAuthenticated, async (req: any, res: any) => {
-  await deleteCommand(req.params.id);
-  req.session.success = "Flujo eliminado.";
-  res.redirect("/flows");
+  try {
+    const flow = await getCommand(String(req.params.id));
+    if (!flow || flow.response_type !== "flow") { req.session.error = "Flujo no encontrado."; return res.redirect("/flows"); }
+    if (!canAccessResource(flow, req.user)) return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para eliminar este flujo.", user: req.user });
+    await deleteCommand(req.params.id);
+    req.session.success = "Flujo eliminado.";
+    return res.redirect("/flows");
+  } catch (err: any) {
+    console.error("[Flows] Delete error:", err);
+    req.session.error = "No se pudo eliminar el flujo.";
+    return res.redirect("/flows");
+  }
 });
 
 router.get("/link/:id", isAuthenticated, async (req: any, res: any) => {
@@ -271,6 +295,7 @@ router.post("/:id/publish", isAuthenticated, async (req: any, res: any) => {
       return res.redirect("/flows");
     }
 
+    if (!canAccessResource(flow, req.user)) { req.session.error = "No tienes permiso para publicar este flujo."; return res.redirect("/flows"); }
     if (flow.is_published) {
       req.session.error = "Este flujo ya está publicado en el Marketplace.";
       return res.redirect("/flows");
@@ -376,9 +401,8 @@ router.post("/quick-command/create", isAuthenticated, async (req: any, res: any)
 router.post("/:id/generate-plugin", isAuthenticated, async (req: any, res: any) => {
   try {
     const flow = await getCommand(req.params.id);
-    if (!flow || flow.response_type !== "flow") {
-      return res.status(404).json({ success: false, error: "Flujo no encontrado" });
-    }
+    if (!flow || flow.response_type !== "flow") return res.status(404).json({ success: false, error: "Flujo no encontrado" });
+    if (!canAccessResource(flow, req.user)) return res.status(403).json({ success: false, error: "No tienes permiso para instalar este flujo en el bot." });
 
     const { generatePluginFromFlow } = await import("../../services/botServices.js");
     const flowData = JSON.parse(flow.response_content);
@@ -505,9 +529,8 @@ router.post("/test", isAuthenticated, async (req: any, res: any) => {
 router.post("/:id/test", isAuthenticated, async (req: any, res: any) => {
   try {
     const flow = await getCommand(req.params.id);
-    if (!flow) {
-      return res.status(404).json({ success: false, error: "Flujo no encontrado" });
-    }
+    if (!flow || flow.response_type !== "flow") return res.status(404).json({ success: false, error: "Flujo no encontrado" });
+    if (!canAccessResource(flow, req.user)) return res.status(403).json({ success: false, error: "No tienes permiso para probar este flujo." });
 
     const flowData = JSON.parse(flow.response_content);
     const nodes = flowData.nodes || [];
