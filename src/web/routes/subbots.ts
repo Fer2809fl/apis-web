@@ -10,6 +10,8 @@ import {
 createSubBot,
 deleteSubBot,
 getCommandsBySubBot,
+getCommandCatalogCache,
+saveCommandCatalogCache,
 getSubBot,
 getSubBotStats,
 getSubBotsByUser,
@@ -18,7 +20,6 @@ updateSubBot
 } from "../db/database.js";
 import { isAuthenticated } from "../middleware/auth.js";
 import { issueActiveBotToken, getActiveBotTokenStatus } from "../services/pairingTokens.js";
-import { getCommandCatalogCache, saveCommandCatalogCache } from "../db/database.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
@@ -102,7 +103,7 @@ router.get("/:id", isAuthenticated, async (req: any, res: any) => {
         const category = String(cmd.category || cmd.group || "").toLowerCase();
         const permissions = Array.isArray(cmd.permissions) ? cmd.permissions.map((x: any) => String(x).toLowerCase()) : [];
         if (cmd.ownerOnly || cmd.devOnly || cmd.developerOnly || cmd.adminOnly || cmd.isPrivate || cmd.private || cmd.isOwnerOnly) return false;
-        if (/(^|[\\s_-])(owner|dev|developer|desarrollador|admin|administrator|privado|private|interno|propietario)([\\s_-]|$)/i.test(category)) return false;
+        if (/(^|[\s_-])(owner|dev|developer|desarrollador|admin|administrator|privado|private|interno|propietario)([\s_-]|$)/i.test(category)) return false;
         if (permissions.some((p: string) => /owner|dev|developer|admin|private|privado|desarrollador|propietario/.test(p))) return false;
         return true;
       });
@@ -111,7 +112,15 @@ router.get("/:id", isAuthenticated, async (req: any, res: any) => {
   } catch {}
   if (!publicCommands.length) {
     const cached = await getCommandCatalogCache(subbot.id);
-    publicCommands = (cached?.commands || []).filter((cmd: any) => String(cmd.name || "").trim());
+    publicCommands = (cached?.commands || []).filter((cmd: any) => {
+      if (!cmd || !String(cmd.name || "").trim()) return false;
+      const category = String(cmd.category || cmd.group || "").toLowerCase();
+      const permissions = Array.isArray(cmd.permissions) ? cmd.permissions.map((x: any) => String(x).toLowerCase()) : [];
+      if (cmd.ownerOnly || cmd.devOnly || cmd.developerOnly || cmd.adminOnly || cmd.isPrivate || cmd.private || cmd.isOwnerOnly) return false;
+      if (/(^|[\s_-])(owner|dev|developer|desarrollador|admin|administrator|privado|private|interno|propietario)([\s_-]|$)/i.test(category)) return false;
+      if (permissions.some((p: string) => /owner|dev|developer|admin|private|privado|desarrollador|propietario/.test(p))) return false;
+      return true;
+    });
   }
   const seenPublic = new Set(publicCommands.map((cmd: any) => String(cmd.name || "").toLowerCase()));
   const customOnly = customCommands.filter((cmd: any) => !seenPublic.has(String(cmd.name || "").toLowerCase())).map((cmd: any) => ({
