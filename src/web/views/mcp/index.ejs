@@ -1,0 +1,67 @@
+<%- include("../partials/header") %>
+<style>
+.mcp-page{max-width:1000px;margin:0 auto;padding:8px 0 48px}.mcp-hero{padding:28px;border:1px solid var(--border-light);border-radius:24px;background:radial-gradient(circle at 90% 0,rgba(124,92,255,.18),transparent 40%),var(--bg-card);margin-bottom:22px}.mcp-kicker{font-size:.76rem;letter-spacing:.13em;color:var(--primary);font-weight:800}.mcp-hero h1{font-size:clamp(1.65rem,5vw,2.3rem);margin:8px 0}.mcp-hero p{color:var(--text-secondary);max-width:680px;line-height:1.65}.mcp-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.mcp-card{background:var(--bg-card);border:1px solid var(--border-light);border-radius:20px;padding:22px;min-width:0}.mcp-card h2{font-size:1.08rem;margin:0 0 8px}.mcp-muted{color:var(--text-secondary);font-size:.9rem;line-height:1.55}.mcp-field{display:flex;flex-direction:column;gap:7px;margin:15px 0}.mcp-field input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--border-light);background:var(--bg-primary);color:var(--text-primary);font:inherit}.mcp-btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;border:0;border-radius:12px;padding:12px 16px;background:var(--primary);color:#fff;font-weight:750;text-decoration:none;cursor:pointer}.mcp-token{padding:14px;border:1px solid var(--success,#36b37e);border-radius:14px;margin:0 0 18px;overflow-wrap:anywhere}.mcp-token code,.mcp-code{font-family:'JetBrains Mono',monospace;font-size:.84rem;overflow-wrap:anywhere}.mcp-token button{margin-top:10px}.mcp-list{display:flex;flex-direction:column;gap:10px;margin-top:16px}.mcp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid var(--border-light);border-radius:14px}.mcp-row form{margin:0}.mcp-revoke{background:transparent;color:var(--danger,#ef4444);border:1px solid var(--border-light);padding:8px 10px;border-radius:10px;cursor:pointer}.mcp-status{font-size:.76rem;color:var(--success,#36b37e)}.mcp-status.off{color:var(--text-secondary)}.mcp-steps{padding-left:20px;line-height:1.8}.mcp-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.mcp-tools code{border:1px solid var(--border-light);border-radius:9px;padding:7px 9px}.mcp-wide{grid-column:1/-1}@media(max-width:700px){.mcp-grid{grid-template-columns:1fr}.mcp-hero,.mcp-card{padding:18px;border-radius:17px}.mcp-row{align-items:flex-start}.mcp-wide{grid-column:auto}}
+</style>
+<div class="mcp-page">
+  <section class="mcp-hero">
+    <div class="mcp-kicker">MODEL CONTEXT PROTOCOL</div>
+    <h1><i class="fas fa-plug"></i> Conexiones MCP</h1>
+    <p>Conecta aplicaciones e inteligencias artificiales compatibles con MCP para consultar tus Sub-Bots, cambiar su nombre o prefijo y crear o editar flujos usando herramientas autorizadas. Cada conexión tiene su propio token revocable.</p>
+  </section>
+  <% if (freshToken) { %>
+    <section class="mcp-token">
+      <strong><i class="fas fa-key"></i> Copia tu token ahora</strong>
+      <p class="mcp-muted">Solo se muestra esta vez. Trátalo como una contraseña y no lo compartas públicamente.</p>
+      <code id="freshMcpToken"><%= freshToken %></code><br>
+      <button type="button" class="mcp-btn" onclick="navigator.clipboard.writeText(document.getElementById('freshMcpToken').textContent).then(()=>this.innerHTML='<i class=&quot;fas fa-check&quot;></i> Copiado')"><i class="fas fa-copy"></i> Copiar token</button>
+    </section>
+  <% } %>
+  <div class="mcp-grid">
+    <section class="mcp-card">
+      <h2><i class="fas fa-link"></i> Crear conexión</h2>
+      <p class="mcp-muted">Genera un token exclusivo para una app o IA. Puedes revocarlo cuando quieras.</p>
+      <form method="POST" action="/mcp/tokens">
+        <label class="mcp-field"><span>Nombre de la conexión</span><input name="name" maxlength="60" placeholder="Ej. Claude, ChatGPT o editor local" required></label>
+        <button class="mcp-btn" type="submit"><i class="fas fa-plus"></i> Generar token seguro</button>
+      </form>
+    </section>
+    <section class="mcp-card">
+      <h2><i class="fas fa-server"></i> Datos del servidor</h2>
+      <p class="mcp-muted">Endpoint MCP (Streamable HTTP)</p>
+      <div class="mcp-code" id="mcpEndpoint"><%= mcpEndpoint %></div>
+      <button type="button" class="mcp-btn" style="margin-top:12px" onclick="navigator.clipboard.writeText(document.getElementById('mcpEndpoint').textContent.trim()).then(()=>this.innerHTML='<i class=&quot;fas fa-check&quot;></i> Copiado')"><i class="fas fa-copy"></i> Copiar endpoint</button>
+      <p class="mcp-muted" style="margin-top:12px">Autenticación: <code>Authorization: Bearer TU_TOKEN</code></p>
+    </section>
+    <section class="mcp-card mcp-wide">
+      <h2><i class="fas fa-toolbox"></i> Herramientas disponibles</h2>
+      <div class="mcp-tools">
+        <% ["list_subbots","get_subbot","update_subbot","list_flows","create_flow","update_flow"].forEach(function(t){ %><code><%= t %></code><% }); %>
+      </div>
+      <p class="mcp-muted" style="margin-top:12px">La IA solo puede acceder a tus propios Sub-Bots y flujos. No se exponen contraseñas, credenciales de WhatsApp ni tokens de sesión; tampoco se permite eliminar o desvincular Sub-Bots desde MCP.</p>
+    </section>
+  </div>
+  <section class="mcp-card" style="margin-top:18px">
+    <h2><i class="fas fa-shield-halved"></i> Tus conexiones</h2>
+    <% if (!tokens.length) { %><p class="mcp-muted">Todavía no has creado conexiones MCP.</p><% } else { %>
+      <div class="mcp-list">
+      <% tokens.forEach(function(t){ %>
+        <div class="mcp-row">
+          <div><strong><%= t.name %></strong><div class="mcp-muted"><%= new Date(t.created_at).toLocaleString("es-MX") %> · <%= t.last_used_at ? "Usado: "+new Date(t.last_used_at).toLocaleString("es-MX") : "Aún no usado" %></div><div class="mcp-status <%= t.revoked_at ? 'off' : '' %>"><%= t.revoked_at ? "Revocado" : "Activo" %></div></div>
+          <% if (!t.revoked_at) { %><form method="POST" action="/mcp/tokens/<%= t.id %>/revoke" onsubmit="return confirm('¿Revocar esta conexión? La app dejará de acceder inmediatamente.')"><button class="mcp-revoke" type="submit"><i class="fas fa-ban"></i> Revocar</button></form><% } %>
+        </div>
+      <% }); %>
+      </div>
+    <% } %>
+  </section>
+  <section class="mcp-card" style="margin-top:18px">
+    <h2><i class="fas fa-book-open"></i> Cómo conectarlo</h2>
+    <ol class="mcp-steps">
+      <li>Genera un token para cada aplicación o IA.</li>
+      <li>En el cliente MCP, configura el endpoint mostrado arriba como servidor remoto Streamable HTTP.</li>
+      <li>Configura el encabezado <code>Authorization</code> con el valor <code>Bearer TU_TOKEN</code>.</li>
+      <li>Autoriza solo clientes de confianza y revoca los tokens que ya no uses.</li>
+    </ol>
+    <p class="mcp-muted">La compatibilidad y los campos exactos dependen del cliente MCP que utilices. Este servidor no incluye ni paga por un modelo de IA; permite que clientes compatibles usen herramientas de Asta Bot.</p>
+  </section>
+</div>
+<%- include("../partials/footer") %>
