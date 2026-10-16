@@ -4004,3 +4004,79 @@ body {
   letter-spacing: .02em;
 }
 @keyframes astaLoadSpin { to { transform: rotate(360deg); } }
+
+
+/* Social media composer: responsive previews, removable attachments and smooth motion */
+.post-media-preview {
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 10px;
+  width: 100%;
+  padding: 12px 0 2px;
+  animation: socialPreviewIn .24s ease both;
+}
+.post-media-thumb {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 22px rgba(0,0,0,.14);
+  animation: socialThumbIn .22s ease both;
+}
+.post-media-thumb img, .post-media-thumb video {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+.post-media-thumb button {
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border: 1px solid rgba(255,255,255,.28); border-radius: 50%;
+  background: rgba(12,15,24,.82); color: #fff; cursor: pointer;
+  transition: transform .18s ease, background .18s ease;
+}
+.post-media-thumb button:hover { transform: scale(1.1); background: #dc2626; }
+.post-media-thumb span {
+  position: absolute; inset: auto 0 0; padding: 18px 7px 6px;
+  overflow: hidden; color: #fff; font-size: .66rem; text-overflow: ellipsis;
+  white-space: nowrap; background: linear-gradient(transparent,rgba(0,0,0,.82));
+}
+.story-media-name {
+  min-height: 0; margin: -4px 0 10px; color: var(--text-secondary);
+  font-size: .76rem; overflow-wrap: anywhere;
+}
+.sc-preview { overflow: hidden; isolation: isolate; transition: background .25s ease, transform .25s ease; }
+.sc-preview-video {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  object-fit: cover; border-radius: inherit;
+}
+.stories-bar .story-btn { transition: transform .2s ease, filter .2s ease; }
+.stories-bar .story-btn:hover { transform: translateY(-3px); filter: brightness(1.08); }
+.story-avatar { transition: box-shadow .25s ease, transform .25s ease; }
+.stories-bar .story-btn:hover .story-avatar { box-shadow: 0 0 0 3px rgba(139,92,246,.35); transform: scale(1.025); }
+.feed-post { animation: socialPostIn .32s ease both; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.feed-post:hover { box-shadow: 0 12px 32px rgba(0,0,0,.12); }
+.feed-post-image { max-width: 100%; height: auto; border-radius: 12px; }
+.sv-overlay { animation: socialFadeIn .2s ease both; backdrop-filter: blur(10px); }
+.sv-container { animation: socialStoryIn .28s cubic-bezier(.2,.75,.25,1) both; }
+.sv-image { animation: socialMediaIn .28s ease both; }
+.sv-video { width: 100%; max-height: 78vh; object-fit: contain; background: #050505; }
+.quick-post-btn { transition: transform .18s ease, filter .18s ease, opacity .18s ease; }
+.quick-post-btn:hover { transform: translateY(-2px); filter: brightness(1.12); }
+.quick-post-btn:disabled { opacity: .55; cursor: wait; }
+@keyframes socialPreviewIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes socialThumbIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+@keyframes socialPostIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes socialFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes socialStoryIn { from { opacity: 0; transform: scale(.975) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes socialMediaIn { from { opacity: 0; transform: scale(1.015); } to { opacity: 1; transform: scale(1); } }
+@media (max-width: 600px) {
+  .post-media-preview { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .post-media-thumb { border-radius: 10px; }
+  .post-media-thumb button { width: 26px; height: 26px; top: 4px; right: 4px; }
+  .sv-video { max-height: 70vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-media-preview, .post-media-thumb, .feed-post, .sv-overlay, .sv-container, .sv-image { animation: none !important; }
+  .stories-bar .story-btn, .story-avatar, .quick-post-btn, .post-media-thumb button { transition: none !important; }
+}
