@@ -242,6 +242,31 @@
   background: rgba(239,68,68,0.1);
   color: var(--error);
 }
+
+/* Móvil: accesos y conexión del bot activos, con botones completos y fáciles de tocar. */
+@media(max-width:600px){
+  .page-header{align-items:stretch;gap:12px}
+  .page-header>div:first-child{width:100%;min-width:0}
+  .page-header .header-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px!important}
+  .page-header .header-actions .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:9px 7px;white-space:normal;text-align:center;line-height:1.2;font-size:.82rem}
+  .subbots-cards-grid{grid-template-columns:minmax(0,1fr)}
+  .subbot-card-footer{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px}
+  .subbot-card-action{width:100%;min-width:0;min-height:42px;height:auto;padding:7px;box-sizing:border-box}
+  .connect-existing-action{grid-column:span 2}
+  .connect-modal{padding:10px}
+  .connect-active-card{width:100%;max-height:calc(100dvh - 20px);overflow:auto;display:block;padding:20px 16px}
+  .connect-active-icon{margin-bottom:12px}
+  .connect-active-copy{padding-right:0!important;min-width:0}
+  .connect-active-form{display:flex;flex-direction:column;gap:10px}
+  .connect-active-form label,.connect-active-form input,.connect-active-form .btn{width:100%;min-width:0;box-sizing:border-box}
+  .connect-active-form .btn{min-height:44px}
+  .active-token-result code{font-size:1.05rem;letter-spacing:.1em;overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+  .page-header .header-actions{grid-template-columns:1fr}
+  .subbot-card-footer{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 </style>
 
 
