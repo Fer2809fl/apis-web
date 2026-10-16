@@ -126,4 +126,18 @@ router.post("/admin/stories/:id/delete", isAuthenticated, isAdmin, async (req: a
   const ok = await deleteStory(String(req.params.id), uid(req), true);
   req.session.success = ok ? "Historia retirada por moderación." : "No se pudo retirar la historia."; res.redirect("/social#moderacion");
 });
+router.post("/admin/bulk-censor", isAuthenticated, isAdmin, async (req: any, res: any) => {
+  try {
+    const target = req.body?.target === "comments" ? "comments" : "posts";
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((v: any) => String(v)).filter((v: string) => v.length > 0 && v.length < 180))].slice(0, 100);
+    const hidden = req.body?.hidden === false || req.body?.hidden === "false" ? 0 : 1;
+    if (!ids.length) return res.status(400).json({ ok: false, error: "Selecciona al menos un elemento." });
+    const db = await getDb();
+    const table = target === "comments" ? "post_comments" : "social_posts";
+    for (const id of ids) db.run("UPDATE " + table + " SET is_hidden = ?, hidden_reason = ? WHERE id = ?", [hidden, hidden ? "Ocultado por moderación en lote" : null, id]);
+    await saveNow();
+    return res.json({ ok: true, changed: ids.length, hidden });
+  } catch (e) { console.error("[Social] bulk moderation:", e); return res.status(500).json({ ok: false, error: "No se pudo completar la moderación por lote." }); }
+});
+
 export default router;
