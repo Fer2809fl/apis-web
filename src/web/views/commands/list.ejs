@@ -62,7 +62,7 @@
                     <i class="fas fa-edit"></i>
                   </a>
                   <% if (cmd.is_published) { %>
-                    <form action="/commands/<%= cmd.id %>/unpublish" method="POST" style="display:inline"
+                    <form action="/commands/<%= cmd.id %>/unpublish" method="POST" class="command-unpublish-form"
                           onsubmit="return confirm('¿Retirar este comando del Marketplace?')">
                       <button type="submit" class="btn btn-sm btn-ghost" title="Retirar del Marketplace"
                               style="color:var(--warning);border-color:rgba(245,158,11,0.3)">
@@ -70,7 +70,7 @@
                       </button>
                     </form>
                   <% } %>
-                  <form action="/commands/<%= cmd.id %>/delete" method="POST" style="display:inline" 
+                  <form action="/commands/<%= cmd.id %>/delete" method="POST" class="command-delete-form" 
                         onsubmit="return confirm('Eliminar este comando?')">
                     <button type="submit" class="btn btn-sm btn-danger" title="Eliminar">
                       <i class="fas fa-trash"></i>
@@ -403,6 +403,44 @@
   color: var(--error, #ef4444);
   text-align: center;
 }
+
+/* Ajustes responsive para móviles: botones táctiles, sin desbordes ni iconos cortados. */
+.page-header,.header-actions,.command-header,.command-name,.command-actions,.command-footer,.publish-form{min-width:0;flex-wrap:wrap}
+.command-actions{display:flex;align-items:center;gap:7px}
+.command-actions>.btn,.command-actions form>.btn,.command-action-form>.btn{min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.command-card,.command-card *{box-sizing:border-box}
+.command-card{min-width:0;overflow:hidden}
+.command-body p,.command-name code{overflow-wrap:anywhere;word-break:break-word}
+.command-delete-form,.command-unpublish-form{display:inline-flex;margin:0}
+.command-delete-form button{color:#fff;background:#dc2626;border:1px solid #dc2626}
+.command-delete-form button:hover{background:#b91c1c}
+@media(max-width:600px){
+  .page-header{align-items:stretch;gap:12px}
+  .page-header>div:first-child{width:100%;min-width:0}
+  .page-header .header-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+  .page-header .header-actions>.btn{min-width:0;width:100%;min-height:44px;white-space:normal;line-height:1.2;text-align:center;justify-content:center;padding:9px 8px;font-size:.82rem}
+  .command-card{padding:12px}
+  .command-header{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  .command-name{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .command-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;width:100%}
+  .command-actions>.btn,.command-actions form,.command-actions form>.btn,.command-action-form>.btn{width:100%;min-width:0;min-height:44px;margin:0}
+  .command-actions>.btn,.command-actions form>.btn{padding:8px 4px}
+  .command-actions .btn i{margin:0}
+  .command-footer,.publish-form{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
+  .publish-form select,.publish-form button{width:100%;min-height:42px}
+  .command-meta{display:flex;flex-wrap:wrap;gap:7px}
+  .live-command-item{min-width:0}
+  .modal-container{width:calc(100% - 20px);max-width:none;max-height:calc(100dvh - 24px);overflow-y:auto}
+  .modal-header,.modal-body,.modal-footer{padding:14px}
+  .whatsapp-input-group{flex-wrap:wrap}
+  .whatsapp-input-group input{min-width:0;width:100%;min-height:42px}
+  .whatsapp-input-group .btn{width:100%;min-height:42px}
+}
+@media(max-width:360px){
+  .page-header .header-actions{grid-template-columns:1fr}
+  .command-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
 </style>
 
 <script>
