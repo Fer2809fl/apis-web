@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { v4 as uuidv4 } from "uuid";
-import { tryCallBot } from "../../bridge/botBridge.js";
+import { callBot, tryCallBot } from "../../bridge/botBridge.js";
 const syncConfigFromDb = (phone: string, sb: any) => tryCallBot("syncConfigFromDb", [phone, sb]);
 import {
 createSubBot,
@@ -162,7 +162,7 @@ router.post("/connect-active", isAuthenticated, async (req: any, res: any) => {
     return res.redirect("/subbots");
   }
   try {
-    const linked = await tryCallBot("web:pairing:consumeToken", [token], null, 12000) as any;
+    const linked = await callBot("web:pairing:consumeToken", [token], 12000) as any;
     if (!linked?.subbotPhone || linked.subbotPhone === "main") {
       req.session.error = "Token inválido, vencido o generado por el bot principal. Ejecuta .token desde el Sub-Bot activo y vuelve a intentarlo.";
       return res.redirect("/subbots");
