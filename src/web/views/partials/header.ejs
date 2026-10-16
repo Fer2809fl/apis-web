@@ -111,12 +111,13 @@
     </div>
 
     <nav class="sidebar-nav">
-      <div class="sidebar-section-label">Menú</div>
-      
+      <div class="sidebar-section-label">Inicio</div>
       <a href="/dashboard" class="sidebar-link <%= path === '/dashboard' ? 'active' : '' %>">
-        <div class="sidebar-link-icon"><i class="fas fa-home"></i></div>
-        <span>Inicio</span>
+        <div class="sidebar-link-icon"><i class="fas fa-house"></i></div>
+        <span>Panel principal</span>
       </a>
+
+      <div class="sidebar-section-label">Supbots</div>
       <a href="/subbots" class="sidebar-link <%= path?.startsWith('/subbots') ? 'active' : '' %>">
         <div class="sidebar-link-icon"><i class="fas fa-robot"></i></div>
         <span>Sub-Bots</span>
@@ -129,14 +130,8 @@
         <div class="sidebar-link-icon"><i class="fas fa-store"></i></div>
         <span>Marketplace</span>
       </a>
-      <a href="/apis" class="sidebar-link <%= path?.startsWith('/apis') ? 'active' : '' %>">
-        <div class="sidebar-link-icon"><i class="fas fa-plug"></i></div>
-        <span>APIs</span>
-      </a>
-      <a href="/mcp" class="sidebar-link <%= path?.startsWith('/mcp') ? 'active' : '' %>">
-        <div class="sidebar-link-icon"><i class="fas fa-diagram-project"></i></div>
-        <span>Integraciones MCP</span>
-      </a>
+
+      <div class="sidebar-section-label">Social</div>
       <a href="/chats" class="sidebar-link <%= path?.startsWith('/chats') ? 'active' : '' %>">
         <div class="sidebar-link-icon"><i class="fas fa-comments"></i></div>
         <span>Chats</span>
@@ -147,6 +142,28 @@
         <span>Noticias</span>
         <span class="sidebar-badge" id="sidebarNewsBadge" style="display:none">●</span>
       </a>
+      <a href="/profile" class="sidebar-link <%= path?.startsWith('/profile') ? 'active' : '' %>">
+        <div class="sidebar-link-icon"><i class="fas fa-user"></i></div>
+        <span>Mi Perfil</span>
+      </a>
+
+      <div class="sidebar-section-label">Sistemas</div>
+      <a href="/apis" class="sidebar-link <%= path?.startsWith('/apis') ? 'active' : '' %>">
+        <div class="sidebar-link-icon"><i class="fas fa-plug"></i></div>
+        <span>APIs</span>
+      </a>
+      <a href="/mcp" class="sidebar-link <%= path?.startsWith('/mcp') ? 'active' : '' %>">
+        <div class="sidebar-link-icon"><i class="fas fa-diagram-project"></i></div>
+        <span>Integraciones MCP</span>
+      </a>
+      <% if (user.is_admin) { %>
+      <a href="/admin" class="sidebar-link <%= path?.startsWith('/admin') ? 'active' : '' %>">
+        <div class="sidebar-link-icon"><i class="fas fa-shield-alt"></i></div>
+        <span>Panel Admin</span>
+      </a>
+      <% } %>
+
+      <div class="sidebar-section-label">Minecraft</div>
       <a href="/minecraft" class="sidebar-link <%= path === '/minecraft' ? 'active' : '' %>">
         <div class="sidebar-link-icon"><i class="fas fa-cube" style="color:#5b8731"></i></div>
         <span>Minecraft</span>
@@ -155,18 +172,6 @@
         <div class="sidebar-link-icon"><i class="fas fa-users" style="color:#5b8731;font-size:0.85em"></i></div>
         <span style="font-size:0.9em">Comunidad</span>
       </a>
-      <a href="/profile" class="sidebar-link <%= path?.startsWith('/profile') ? 'active' : '' %>">
-        <div class="sidebar-link-icon"><i class="fas fa-user"></i></div>
-        <span>Mi Perfil</span>
-      </a>
-      
-      <% if (user.is_admin) { %>
-      <div class="sidebar-section-label">Admin</div>
-      <a href="/admin" class="sidebar-link <%= path?.startsWith('/admin') ? 'active' : '' %>">
-        <div class="sidebar-link-icon"><i class="fas fa-shield-alt"></i></div>
-        <span>Panel Admin</span>
-      </a>
-      <% } %>
     </nav>
 
     <div class="sidebar-footer">
