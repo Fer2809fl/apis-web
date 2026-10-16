@@ -52,27 +52,30 @@ export async function claimActiveBotToken(
     return { ok: false, error: "Token inválido, vencido o ya utilizado. Genera otro desde la web." };
   }
 
+  // Bloquear el token antes de cualquier operación asíncrona para impedir doble uso concurrente.
+  item.status = "processing";
+
   // El dueño normal debe coincidir con el teléfono guardado en la cuenta web que creó el token.
   // El owner global se autoriza desde el bot y el puente entre bot y web está autenticado.
   if (!isGlobalOwner) {
     const sender = cleanPhone(senderNumber);
     if (!sender) {
+      item.status = "pending";
       return { ok: false, error: "No pude identificar tu número de WhatsApp." };
     }
     const account = await getUserById(item.userId).catch(() => null);
     const accountPhone = cleanPhone(account?.phone);
     if (!accountPhone || sender !== accountPhone) {
+      item.status = "pending";
       return {
         ok: false,
         error: accountPhone
           ? "Este token pertenece a otra cuenta web. Usa el WhatsApp registrado en esa cuenta o pide al owner global que lo vincule."
-          : "La cuenta web que generó el token no tiene un teléfono guardado en su perfil. Registra y verifica tu número y genera otro token.",
+          : "La cuenta web que generó el token no tiene un teléfono guardado en su perfil. Registra tu número en el perfil y genera otro token.",
       };
     }
   }
 
-  // Bloqueo inmediato para impedir que dos comandos consuman el mismo token a la vez.
-  item.status = "processing";
   const phone = cleanPhone(subbotPhone);
   if (phone.length < 8) {
     item.status = "pending";
