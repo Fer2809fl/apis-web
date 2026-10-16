@@ -3,6 +3,8 @@ import path from "node:path";
 import { v4 as uuidv4 } from "uuid";
 import { callBot, generateAndInstall } from "../../bridge/botBridge.js";
 import {
+getCommandCatalogCache,
+saveCommandCatalogCache,
 createCommand,
 deleteCommand,
 getCommand,
@@ -21,17 +23,41 @@ updateCommand
 import { isAuthenticated } from "../middleware/auth.js";
 
 const router: any = Router();
-async function getCommandCatalog(subbotId: string): Promise<{ commands: any[]; botOnline: boolean }> {
+
+function isPublicCommand(cmd: any): boolean {
+  if (!cmd || typeof cmd !== "object") return false;
+  const category = String(cmd.category || cmd.group || "").toLowerCase();
+  const permissions = Array.isArray(cmd.permissions) ? cmd.permissions.map((x: any) => String(x).toLowerCase()) : [];
+  if (cmd.ownerOnly || cmd.devOnly || cmd.developerOnly || cmd.adminOnly || cmd.isPrivate || cmd.private || cmd.isOwnerOnly) return false;
+  if (/(^|[\\s_-])(owner|dev|developer|desarrollador|admin|administrator|privado|private|interno|propietario)([\\s_-]|$)/i.test(category)) return false;
+  if (permissions.some((p: string) => /owner|dev|developer|admin|private|privado|desarrollador|propietario/.test(p))) return false;
+  return !!String(cmd.name || "").trim();
+}
+
+async function getCommandCatalog(subbotId: string): Promise<{ commands: any[]; botOnline: boolean; updatedAt?: string }> {
   let runtimeCommands: any[] = [];
   let botOnline = false;
-  try { runtimeCommands = await callBot("commands:list", [], 12000); botOnline = true; } catch {}
+  try {
+    const response = await callBot("commands:list", [], 12000);
+    runtimeCommands = (Array.isArray(response) ? response : []).filter(isPublicCommand);
+    botOnline = true;
+    await saveCommandCatalogCache(subbotId, runtimeCommands);
+  } catch {
+    const cached = await getCommandCatalogCache(subbotId);
+    runtimeCommands = (cached?.commands || []).filter(isPublicCommand);
+    return { commands: mergeCustomCommands(runtimeCommands, await getCommandsBySubBot(subbotId)), botOnline: false, updatedAt: cached?.updated_at };
+  }
   const custom = await getCommandsBySubBot(subbotId);
+  return { commands: mergeCustomCommands(runtimeCommands, custom), botOnline, updatedAt: new Date().toISOString() };
+}
+
+function mergeCustomCommands(runtimeCommands: any[], custom: any[]): any[] {
   const seen = new Set(runtimeCommands.map((c: any) => String(c.name || "").toLowerCase()));
   const customOnly = custom.filter((c: any) => !seen.has(String(c.name || "").toLowerCase())).map((c: any) => ({
     name: c.name, aliases: String(c.aliases || "").split(",").map((x: string) => x.trim()).filter(Boolean),
     description: c.description || "Comando personalizado", category: "personalizados", source: "web", id: c.id, response_type: c.response_type
   }));
-  return { commands: [...runtimeCommands, ...customOnly], botOnline };
+  return [...runtimeCommands, ...customOnly];
 }
 
 
@@ -48,8 +74,21 @@ router.get("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
   let liveCommands: any[] = [];
   let commandStyles: Record<string, string> = {};
   let botOnline = false;
-  try { liveCommands = await callBot("commands:list", [], 12000); commandStyles = await callBot("commands:styles:get", [subbot.phone_number || subbot.session_id || "main"], 12000); botOnline = true; } catch {}
-  res.render("commands/style", { title: `Estilos de comandos: ${subbot.name}`, subbot, commands, liveCommands, commandStyles, botOnline });
+  let updatedAt: string | undefined;
+  try {
+    const response = await callBot("commands:list", [], 12000);
+    liveCommands = (Array.isArray(response) ? response : []).filter(isPublicCommand);
+    await saveCommandCatalogCache(req.params.subbotId, liveCommands);
+    try { commandStyles = await callBot("commands:styles:get", [subbot.phone_number || subbot.session_id || "main"], 12000); } catch {}
+    botOnline = true;
+    updatedAt = new Date().toISOString();
+  } catch {
+    const cached = await getCommandCatalogCache(req.params.subbotId);
+    liveCommands = (cached?.commands || []).filter(isPublicCommand);
+    updatedAt = cached?.updated_at;
+  }
+  const selectedCommand = String(req.query.command || "").trim().toLowerCase();
+  res.render("commands/style", { title: `Estilos de comandos: ${subbot.name}`, subbot, commands, liveCommands, commandStyles, botOnline, updatedAt, selectedCommand });
 });
 
 router.post("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
