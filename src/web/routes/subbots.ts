@@ -154,6 +154,35 @@ router.post("/:id/delete", isAuthenticated, async (req: any, res: any) => {
   res.redirect("/subbots");
 });
 
+router.post("/connect-active", isAuthenticated, async (req: any, res: any) => {
+  const token = String(req.body?.token || "").trim();
+  const name = String(req.body?.name || "Bot conectado").trim().slice(0, 80) || "Bot conectado";
+  if (!token || token.length > 200) {
+    req.session.error = "Pega el token que generaste con el comando .token.";
+    return res.redirect("/subbots");
+  }
+  try {
+    const linked = await tryCallBot("web:pairing:consumeToken", [token], null, 12000) as any;
+    if (!linked?.subbotPhone || linked.subbotPhone === "main") {
+      req.session.error = "Token inválido, vencido o generado por el bot principal. Ejecuta .token desde el Sub-Bot activo y vuelve a intentarlo.";
+      return res.redirect("/subbots");
+    }
+    const id = `subbot-${uuidv4().slice(0, 8)}`;
+    const ok = await createSubBot({ id, user_id: (req.user as any).id, name, prefix: "." });
+    if (!ok) {
+      req.session.error = "No se pudo crear el registro del bot conectado.";
+      return res.redirect("/subbots");
+    }
+    await updateSubBot(id, { phone_number: linked.subbotPhone, session_id: linked.subbotPhone, is_linked: 1, is_active: 1 });
+    await syncConfigFromDb(linked.subbotPhone, { id, name, prefix: ".", phone_number: linked.subbotPhone, session_id: linked.subbotPhone, is_linked: 1 }).catch(() => {});
+    req.session.success = "Bot activo vinculado. Ya puedes abrir sus comandos.";
+    return res.redirect(`/commands/subbot/${id}`);
+  } catch (e: any) {
+    req.session.error = e?.message || "No se pudo validar el token. Comprueba que el bot esté conectado a la web.";
+    return res.redirect("/subbots");
+  }
+});
+
 router.post("/:id/pairing", isAuthenticated, async (req: any, res: any) => {
   const subbot = await getSubBot(req.params.id);
   if (!subbot) {
