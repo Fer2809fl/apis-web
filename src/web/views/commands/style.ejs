@@ -30,7 +30,7 @@
 <script>
 async function saveCommandStyle(name, button){
   const card=button.closest(".style-command-card"); const textarea=card.querySelector("textarea"); const state=card.querySelector(".style-save-state");
-  if(textarea.value.trim() && !textarea.value.includes("{respuesta}")){state.textContent="Incluye {respuesta} para conservar el resultado del comando.";return;}
+  if(textarea.value.trim() && !/{respuesta}/i.test(textarea.value)){state.textContent="Incluye {respuesta} para conservar el resultado del comando.";return;}
   button.disabled=true; state.textContent="Guardando…";
   try{const response=await fetch("/commands/style/<%= subbot.id %>",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,template:textarea.value})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"No se pudo guardar");state.textContent=textarea.value.trim()?"Estilo aplicado en el bot.":"Estilo original restaurado.";const badge=card.querySelector(".style-badge");badge.textContent=textarea.value.trim()?"Personalizado":"Original";}
   catch(error){state.textContent=error.message||"Error al guardar";}finally{button.disabled=false;}
