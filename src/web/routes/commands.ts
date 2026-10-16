@@ -132,7 +132,7 @@ router.get("/subbot/:subbotId/live", isAuthenticated, async (req: any, res: any)
   if (!subbot || (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin)) return res.status(403).json({ success: false, error: "No tienes permiso." });
   try {
     const catalog = await getCommandCatalog(req.params.subbotId);
-    res.json({ success: true, commands: catalog.commands, botOnline: catalog.botOnline, updatedAt: new Date().toISOString() });
+    res.json({ success: true, commands: catalog.commands, botOnline: catalog.botOnline, updatedAt: catalog.updatedAt || new Date().toISOString() });
   } catch (e: any) { res.status(503).json({ success: false, error: e?.message || "No se pudo actualizar la lista." }); }
 });
 router.get("/subbot/:subbotId", isAuthenticated, async (req: any, res: any) => {
@@ -146,7 +146,7 @@ router.get("/subbot/:subbotId", isAuthenticated, async (req: any, res: any) => {
   const commands = await getCommandsBySubBot(req.params.subbotId);
   const installed = await getInstalledCommands(req.params.subbotId);
   const catalog = await getCommandCatalog(req.params.subbotId);
-  res.render("commands/list", { title: `Comandos: ${subbot.name}`, subbot, commands, installed, liveCommands: catalog.commands, botOnline: catalog.botOnline });
+  res.render("commands/list", { title: `Comandos: ${subbot.name}`, subbot, commands, installed, liveCommands: catalog.commands, botOnline: catalog.botOnline, catalogUpdatedAt: catalog.updatedAt });
 });
 
 router.get("/subbot/:subbotId/create", isAuthenticated, async (req: any, res: any) => {
