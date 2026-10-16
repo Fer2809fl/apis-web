@@ -394,15 +394,55 @@ body.is-connecting .canvas-node:hover { border-color: var(--success); }
 .canvas-node:hover .node-delete-btn, .canvas-node.selected .node-delete-btn { display: flex; }
 
 .node-connect-btn {
-  position: absolute; top: -9px; right: 16px;
-  width: 22px; height: 22px; display: none; align-items: center; justify-content: center;
-  border: 2px solid var(--bg-canvas); border-radius: 50%;
-  background: var(--accent-2, #3b82f6); color: #fff; font-size: .55rem; cursor: pointer; z-index: 20;
-  transition: transform .2s var(--spring);
+  position: absolute; top: -10px; right: 18px;
+  width: 26px; height: 26px; display: none; align-items: center; justify-content: center;
+  border: 1.5px solid rgba(91, 140, 255, .45);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(30, 41, 59, .95), rgba(15, 23, 42, .98));
+  color: #93c5fd;
+  font-size: .72rem;
+  cursor: pointer;
+  z-index: 20;
+  box-shadow:
+    0 4px 12px -4px rgba(0, 0, 0, .65),
+    0 0 0 1px rgba(255, 255, 255, .04) inset,
+    0 0 14px -6px rgba(59, 130, 246, .35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform .2s var(--spring), background .2s, border-color .2s, color .2s, box-shadow .2s;
 }
-.node-connect-btn:hover { transform: scale(1.2); background: #2563eb; }
-.canvas-node:hover .node-connect-btn, .canvas-node.selected .node-connect-btn { display: flex; }
-body.is-connecting .canvas-node.connect-target { outline: 2px dashed var(--success); outline-offset: 2px; }
+.node-connect-btn i { pointer-events: none; line-height: 1; }
+.node-connect-btn:hover {
+  transform: scale(1.12);
+  color: #fff;
+  border-color: rgba(96, 165, 250, .8);
+  background: linear-gradient(145deg, #3b82f6, #2563eb);
+  box-shadow: 0 6px 18px -4px rgba(59, 130, 246, .55), 0 0 0 1px rgba(255,255,255,.1) inset;
+}
+.node-connect-btn:active { transform: scale(.96); }
+.canvas-node:hover .node-connect-btn,
+.canvas-node.selected .node-connect-btn { display: flex; }
+
+/* Estado activo: este nodo es el origen de la conexión */
+body.is-connecting .canvas-node.is-connect-source .node-connect-btn {
+  display: flex;
+  color: #fff;
+  border-color: rgba(52, 211, 153, .7);
+  background: linear-gradient(145deg, #10b981, #059669);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, .25), 0 6px 16px -4px rgba(16, 185, 129, .5);
+  animation: connectBtnPulse 1.2s ease-out infinite;
+}
+@keyframes connectBtnPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(52, 211, 153, .25), 0 6px 16px -4px rgba(16, 185, 129, .45); }
+  50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, .12), 0 6px 20px -4px rgba(16, 185, 129, .6); }
+}
+
+body.is-connecting .canvas-node.connect-target {
+  outline: 2px dashed rgba(52, 211, 153, .7);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, .08);
+}
+body.is-connecting .canvas-node.connect-target .node-connect-btn { display: none; }
 
 /* Conexiones */
 .edge { fill: none; stroke-width: 2.6; stroke-linecap: round; opacity: .85; transition: opacity .2s, stroke-width .2s; }
@@ -558,24 +598,124 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0 8px 0 0; accent-co
 .toast.error::before { content: "\f071"; background: rgba(248, 113, 113, .15); color: var(--error); }
 .toast.is-leaving { animation: toastOut .28s ease forwards; }
 
-/* ─── Tutorial guiado ─── */
-.tut-overlay { position: fixed; inset: 0; z-index: 9999; }
-.tut-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(3, 6, 12, .72), 0 0 0 2px var(--accent); transition: all .4s var(--ease); pointer-events: none; }
-.tut-spot.is-none { box-shadow: 0 0 0 9999px rgba(3, 6, 12, .72); }
+/* ─── Tutorial interactivo (asistente virtual) ─── */
+.tut-overlay { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
+.tut-overlay.tut-v2 { pointer-events: none; }
+.tut-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(3, 6, 12, .55), 0 0 0 2px var(--accent); transition: all .4s var(--ease); pointer-events: none; z-index: 1; }
+.tut-spot.is-none { box-shadow: 0 0 0 9999px rgba(3, 6, 12, .35); }
+.tut-panel {
+  pointer-events: auto;
+  position: fixed; right: 20px; bottom: 20px; z-index: 2;
+  width: min(400px, calc(100vw - 24px));
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(18,24,38,.98), rgba(12,16,28,.98));
+  border: 1px solid rgba(91,140,255,.35);
+  box-shadow: 0 28px 60px -18px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.04) inset;
+  animation: floatIn .4s var(--ease) both;
+  overflow: hidden;
+}
+.tut-panel-top { display: flex; align-items: center; gap: 12px; padding: 14px 14px 10px; }
+.tut-avatar { position: relative; width: 48px; height: 48px; flex-shrink: 0; }
+.tut-avatar-face {
+  width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), #8b5cf6);
+  color: #fff; font-size: 1.15rem;
+  box-shadow: 0 8px 20px -6px rgba(91,140,255,.7);
+}
+.tut-avatar-face.tut-talk { animation: tutTalk .9s ease; }
+@keyframes tutTalk {
+  0%,100% { transform: scale(1); }
+  30% { transform: scale(1.08); }
+  60% { transform: scale(0.96); }
+}
+.tut-avatar-pulse {
+  position: absolute; inset: -3px; border-radius: 50%;
+  border: 2px solid rgba(91,140,255,.5);
+  animation: tutPulse 2s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes tutPulse {
+  0% { transform: scale(1); opacity: .7; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+.tut-panel-meta { flex: 1; min-width: 0; }
+.tut-chapter { font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-2, #8b5cf6); }
+.tut-title { font-size: 1.05rem; font-weight: 800; color: var(--text-primary); line-height: 1.25; }
+.tut-close-x {
+  width: 34px; height: 34px; border: 0; border-radius: 10px;
+  background: var(--bg-item); color: var(--text-secondary); cursor: pointer;
+  display: grid; place-items: center;
+}
+.tut-close-x:hover { color: var(--text-primary); background: rgba(255,255,255,.08); }
+.tut-progress { height: 3px; background: rgba(255,255,255,.06); }
+.tut-progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #8b5cf6); transition: width .35s var(--ease); }
+.tut-body { padding: 14px 16px 8px; }
+.tut-body p { margin: 0 0 10px; font-size: .9rem; line-height: 1.55; color: var(--text-primary); font-weight: 500; }
+.tut-body p b { color: #fff; font-weight: 800; }
+.tut-body p code { font-family: var(--font-mono, monospace); font-size: .82em; padding: 1px 6px; border-radius: 6px; background: rgba(91,140,255,.15); color: #93c5fd; }
+.tut-tip {
+  font-size: .78rem; color: var(--text-secondary); line-height: 1.4;
+  padding: 8px 10px; border-radius: 10px;
+  background: rgba(234,179,8,.08); border: 1px solid rgba(234,179,8,.2);
+  display: flex; gap: 8px; align-items: flex-start;
+}
+.tut-tip i { color: #eab308; margin-top: 2px; }
+.tut-demo-badge {
+  margin-top: 10px; display: flex; align-items: center; gap: 8px;
+  font-size: .76rem; font-weight: 700; color: #34d399;
+  padding: 7px 10px; border-radius: 10px;
+  background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.25);
+}
+.tut-controls {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px 6px;
+}
+.tut-ctrl {
+  height: 40px; min-width: 40px; padding: 0 12px;
+  border: 0; border-radius: 12px;
+  background: var(--bg-item); color: var(--text-secondary);
+  font-size: .85rem; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background .15s, color .15s, transform .15s;
+}
+.tut-ctrl:hover { background: rgba(255,255,255,.1); color: #fff; }
+.tut-ctrl:active { transform: scale(.95); }
+.tut-ctrl:disabled { opacity: .35; pointer-events: none; }
+.tut-ctrl-main {
+  background: rgba(91,140,255,.2); color: #93c5fd;
+}
+.tut-ctrl-next {
+  flex: 1;
+  background: linear-gradient(135deg, var(--accent), #6366f1);
+  color: #fff;
+}
+.tut-ctrl-next:hover { filter: brightness(1.08); color: #fff; }
+.tut-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 16px 14px;
+}
+.tut-step-label { font-size: .72rem; font-weight: 700; color: var(--text-muted); }
+.tut-skip {
+  border: 0; background: transparent; color: var(--text-muted);
+  font-size: .74rem; font-weight: 600; cursor: pointer; text-decoration: underline;
+}
+.tut-skip:hover { color: var(--text-secondary); }
+@media (max-width: 900px) {
+  .tut-panel { right: 12px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; }
+}
+
+/* compat legacy */
 .tut-card {
   position: fixed; width: min(360px, calc(100vw - 32px));
   padding: 20px; border-radius: var(--r-lg);
   background: var(--bg-card); border: 1px solid var(--border-light);
   box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .9);
-  transition: top .4s var(--ease), left .4s var(--ease);
-  animation: floatIn .35s var(--ease) both;
 }
-.tut-card p { margin: 0 0 16px; font-size: .94rem; line-height: 1.55; color: var(--text-primary); font-weight: 600; }
 .tut-row { display: flex; align-items: center; gap: 8px; }
-.tut-row .prop-btn { flex: 0 0 auto; }
 .tut-step { margin-left: auto; font-size: .74rem; font-weight: 700; color: var(--text-muted); }
 .tut-dots { display: flex; gap: 5px; margin-bottom: 14px; }
-.tut-dots span { height: 4px; flex: 1; border-radius: 4px; background: var(--border-light); transition: background .3s; }
+.tut-dots span { height: 4px; flex: 1; border-radius: 4px; background: var(--border-light); }
 .tut-dots span.on { background: var(--accent); }
 
 /* ─── Cajones (solo celular) ─── */
@@ -715,8 +855,12 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0 8px 0 0; accent-co
 
   .status-toast-container { left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); align-items: stretch; max-width: none; }
   .canvas-placeholder { width: 78%; }
-  .node-delete-btn { display: flex; width: 26px; height: 26px; top: -11px; right: -11px; font-size: .7rem; }
-  .node-connect-btn { display: flex; width: 26px; height: 26px; top: -11px; right: 20px; font-size: .7rem; }
+  .node-delete-btn { display: flex; width: 28px; height: 28px; top: -12px; right: -12px; font-size: .75rem; }
+  .node-connect-btn {
+    display: flex !important;
+    width: 30px; height: 30px; top: -12px; right: 22px;
+    font-size: .8rem; border-radius: 11px;
+  }
   .node-port { width: 16px; height: 16px; }
   .node-port-input { top: -9px; }
   .node-port-output { bottom: -9px; }
