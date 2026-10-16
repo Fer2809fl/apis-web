@@ -229,7 +229,7 @@
   <img src="<%= brandLogo %>" alt="ASTA BOT" class="app-icon-preview" onerror="this.style.display='none'">
   <h1>📱 ASTA BOT Mobile</h1>
   <p id="platform-status" style="margin-bottom:12px">🔍 Detectando plataforma...</p>
-  <p>Instala ASTA BOT como una aplicación nativa en tu dispositivo móvil. Accede rápidamente a tu dashboard, gestiona tus Sub-Bots y automatizaciones desde cualquier lugar.</p>
+  <p>Instala ASTA BOT como una app web desde tu navegador, sin descargar un APK. Accede rápidamente a tu dashboard, gestiona tus Sub-Bots y automatizaciones desde tu móvil.</p>
   <button id="install-pwa-btn" class="download-btn download-btn-success" style="display:none;margin-top:10px">
     <i class="fas fa-download"></i> Instalar App
   </button>
@@ -240,7 +240,7 @@
   </div>
 </div>
 
-<div class="steps-section">
+<div class="steps-section" id="install-guide">
     <div id="android-steps" style="display:none">
       <h3><i class="fab fa-android" style="color:#3ddc84"></i> Instalación en Android</h3>
       <div class="step-item">
@@ -308,12 +308,13 @@
 </div>
 
 <div class="apk-section">
-  <div class="apk-install-icon"><i class="fab fa-android" aria-hidden="true"></i></div>
-  <h3>Instalar APK</h3>
-  <p>Instala ASTA BOT en tu dispositivo Android.</p>
-  <a href="https://pwabuilder.com" target="_blank" rel="noopener noreferrer" class="download-btn download-btn-success apk-install-btn">
-    <i class="fas fa-download" aria-hidden="true"></i> Instalar
-  </a>
+  <div class="apk-install-icon"><i class="fas fa-mobile-alt" aria-hidden="true"></i></div>
+  <h3>Instalar ASTA BOT como app web</h3>
+  <p>No necesitas APK ni descargar una aplicación aparte. Usa la instalación de Chrome para añadir ASTA BOT a tu pantalla de inicio.</p>
+  <button id="install-pwa-section-btn" class="download-btn download-btn-success apk-install-btn" type="button">
+    <i class="fas fa-download" aria-hidden="true"></i> Instalar app web
+  </button>
+  <p id="pwa-install-help" style="margin:12px 0 0">Si no aparece la ventana de instalación, abre el menú ⋮ de Chrome y elige «Instalar aplicación» o «Agregar a pantalla de inicio».</p>
 </div>
 
 <div class="steps-section">
@@ -355,26 +356,33 @@
 <script>
 // ─── PWA Install Prompt ───
 let deferredPrompt = null;
+function setupPwaInstallButton(button) {
+  if (!button || button.dataset.pwaReady === 'true') return;
+  button.dataset.pwaReady = 'true';
+  button.addEventListener('click', async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const result = await deferredPrompt.userChoice;
+      if (result.outcome === 'accepted') {
+        deferredPrompt = null;
+        button.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> App web instalada';
+        button.disabled = true;
+      }
+    } else {
+      const help = document.getElementById('pwa-install-help');
+      if (help) help.textContent = 'Para instalarla, abre el menú ⋮ de Chrome y selecciona «Instalar aplicación» o «Agregar a pantalla de inicio».';
+    }
+  });
+}
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  // Show install button if user is on Android
   const installBtn = document.getElementById('install-pwa-btn');
-  if (installBtn) {
-    installBtn.style.display = 'inline-flex';
-    installBtn.addEventListener('click', async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const result = await deferredPrompt.userChoice;
-        if (result.outcome === 'accepted') {
-          deferredPrompt = null;
-          installBtn.textContent = '✅ Instalada';
-          installBtn.disabled = true;
-        }
-      }
-    });
-  }
+  if (installBtn) installBtn.style.display = 'inline-flex';
+  setupPwaInstallButton(installBtn);
+  setupPwaInstallButton(document.getElementById('install-pwa-section-btn'));
 });
+setupPwaInstallButton(document.getElementById('install-pwa-section-btn'));
 
 // ─── Mobile Detection ───
 function detectPlatform() {
