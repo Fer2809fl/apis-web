@@ -18,6 +18,7 @@ updateSubBot
 } from "../db/database.js";
 import { isAuthenticated } from "../middleware/auth.js";
 import { issueActiveBotToken, getActiveBotTokenStatus } from "../services/pairingTokens.js";
+import { getCommandCatalogCache, saveCommandCatalogCache } from "../db/database.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
@@ -91,7 +92,32 @@ router.get("/:id", isAuthenticated, async (req: any, res: any) => {
   if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) {
     return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para ver este Sub-Bot.", user: req.user });
   }
-  const commands = await getCommandsBySubBot(subbot.id);
+  const customCommands = await getCommandsBySubBot(subbot.id);
+  let publicCommands: any[] = [];
+  try {
+    const live = await tryCallBot("commands:list", []);
+    if (Array.isArray(live)) {
+      publicCommands = live.filter((cmd: any) => {
+        if (!cmd || typeof cmd !== "object" || !String(cmd.name || "").trim()) return false;
+        const category = String(cmd.category || cmd.group || "").toLowerCase();
+        const permissions = Array.isArray(cmd.permissions) ? cmd.permissions.map((x: any) => String(x).toLowerCase()) : [];
+        if (cmd.ownerOnly || cmd.devOnly || cmd.developerOnly || cmd.adminOnly || cmd.isPrivate || cmd.private || cmd.isOwnerOnly) return false;
+        if (/(^|[\\s_-])(owner|dev|developer|desarrollador|admin|administrator|privado|private|interno|propietario)([\\s_-]|$)/i.test(category)) return false;
+        if (permissions.some((p: string) => /owner|dev|developer|admin|private|privado|desarrollador|propietario/.test(p))) return false;
+        return true;
+      });
+      await saveCommandCatalogCache(subbot.id, publicCommands);
+    }
+  } catch {}
+  if (!publicCommands.length) {
+    const cached = await getCommandCatalogCache(subbot.id);
+    publicCommands = (cached?.commands || []).filter((cmd: any) => String(cmd.name || "").trim());
+  }
+  const seenPublic = new Set(publicCommands.map((cmd: any) => String(cmd.name || "").toLowerCase()));
+  const customOnly = customCommands.filter((cmd: any) => !seenPublic.has(String(cmd.name || "").toLowerCase())).map((cmd: any) => ({
+    ...cmd, category: "personalizados", source: "web"
+  }));
+  const commands = [...publicCommands, ...customOnly];
   let stats = null;
   try {
     stats = await getSubBotStats(subbot.id);
