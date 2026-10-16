@@ -615,7 +615,7 @@ export function convertToESM(code: string): string {
 }
 
 export function generatePluginFromFlow(
-  flowData: FlowData,
+  flowData: FlowData & { scope?: string },
   commandName: string,
   prefix: string,
   subbotSessionId: string,
@@ -624,6 +624,7 @@ export function generatePluginFromFlow(
   variables: Record<string, string>,
 ): GeneratedPlugin {
   const { nodes, edges } = flowData;
+  const scope = flowData.scope || "both";
 
   const executionOrder = buildExecutionOrder(nodes, edges);
 
@@ -635,6 +636,7 @@ export function generatePluginFromFlow(
     permissions,
     description,
     variables,
+    scope,
   );
 
   const fileName = `${commandName}.js`;
@@ -682,9 +684,15 @@ export function deletePlugin(pluginsDir: string, fileName: string): boolean {
 
 function buildExecutionOrder(
   nodes: FlowNode[],
-  edges: FlowEdge[],
+  edges: any[],
 ): FlowNode[] {
-  const targets = new Set(edges.map((e) => e.target));
+  // Normalize edges: support both {source,target} and {from,to}
+  const normEdges = edges.map(e => ({
+    source: e.source || e.from,
+    target: e.target || e.to
+  })).filter(e => e.source && e.target);
+
+  const targets = new Set(normEdges.map((e) => e.target));
   const roots = nodes.filter((n) => !targets.has(n.id));
 
   const visited = new Set<string>();
@@ -697,7 +705,7 @@ function buildExecutionOrder(
     const node = nodes.find((n) => n.id === nodeId);
     if (node) order.push(node);
 
-    const children = edges
+    const children = normEdges
       .filter((e) => e.source === nodeId)
       .map((e) => e.target);
     for (const childId of children) {
@@ -726,10 +734,12 @@ function generateCommandCode(
   permissions: { level: "all" | "premium" | "owner"; premium: boolean },
   description: string,
   variables: Record<string, string>,
+  scope: string = "both",
 ): string {
   const bodyLines = generateBodyCode(executionOrder, allNodes, variables);
 
   const permChecks = buildPermissionChecks(permissions);
+  const scopeCheck = buildScopeCheck(scope);
 
   const bodyWithESM = convertToESM(
     `// ─── Plugin generado automáticamente por Asta Bot Web ───
@@ -750,6 +760,7 @@ export default {
     m = m || msg || message;
     try {
       ${permChecks}
+      ${scopeCheck}
 
       // ─── Variables del comando ───
       const vars = {
@@ -815,6 +826,28 @@ function buildPermissionChecks(permissions: {
   }
 
   return checks.join("\n");
+}
+
+function buildScopeCheck(scope: string): string {
+  if (scope === "group") {
+    return `
+      // Solo en grupos
+      if (!m?.key?.remoteJid?.endsWith("@g.us")) {
+        return await sock.sendMessage(m.key.remoteJid, {
+          text: "❌ *Este comando solo funciona en grupos.*"
+        });
+      }`;
+  }
+  if (scope === "private") {
+    return `
+      // Solo en chats privados
+      if (m?.key?.remoteJid?.endsWith("@g.us")) {
+        return await sock.sendMessage(m.key.remoteJid, {
+          text: "❌ *Este comando solo funciona en chats privados.*"
+        });
+      }`;
+  }
+  return ""; // both
 }
 
 function generateBodyCode(
