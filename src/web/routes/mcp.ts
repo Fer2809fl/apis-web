@@ -213,7 +213,7 @@ const tools = [
   { name: "update_subbot", description: "Actualiza el nombre o prefijo de un Sub-Bot propio. No cambia credenciales ni vinculación.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", maxLength: 80 }, prefix: { type: "string", maxLength: 8 } }, required: ["subbotId"], additionalProperties: false } },
   { name: "list_flows", description: "Lista los flujos de los Sub-Bots propios.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, additionalProperties: false } },
   { name: "get_flow", description: "Obtiene el contenido completo de un flujo propio (nodos, conexiones, variables y permisos).", inputSchema: { type: "object", properties: { flowId: { type: "string" } }, required: ["flowId"], additionalProperties: false } },
-  { name: "create_flow", description: "Crea un flujo en un Sub-Bot propio, en el bot principal de la cuenta o lo replica a todos los Sub-Bots propios. target: subbot (requiere subbotId), main o all. La opción all solo actúa sobre bots que pertenecen a la cuenta autorizada.", inputSchema: { type: "object", properties: { target: { type: "string", enum: ["subbot", "main", "all"] }, subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["name", "nodes"], additionalProperties: false } },
+  { name: "create_flow", description: "Crea un flujo en un Sub-Bot propio, en el bot principal de la cuenta o lo replica a todos los Sub-Bots propios. target: subbot (requiere subbotId), main o all. main y all requieren una cuenta owner/admin; all solo actúa sobre Sub-Bots de esa cuenta.", inputSchema: { type: "object", properties: { target: { type: "string", enum: ["subbot", "main", "all"] }, subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["name", "nodes"], additionalProperties: false } },
   { name: "update_flow", description: "Actualiza un flujo propio existente. Solo modifica los campos enviados.", inputSchema: { type: "object", properties: { flowId: { type: "string" }, name: { type: "string", maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["flowId"], additionalProperties: false } },
   { name: "get_my_account", description: "Consulta el perfil básico de la cuenta autorizada sin exponer contraseñas, hashes ni credenciales.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "list_social_posts", description: "Lista las publicaciones propias del usuario conectado, con estado de moderación y tipo de contenido.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false } },
@@ -249,7 +249,7 @@ router.post("/server", async (req: any, res: any) => {
         protocolVersion: ["2025-03-26", "2024-11-05"].includes(body.params?.protocolVersion) ? body.params.protocolVersion : "2025-03-26",
         capabilities: { tools: {} },
         serverInfo: { name: "asta-web-mcp", version: "1.0.0" },
-        instructions: "Acceso vinculado a la cuenta que autorizó OAuth. Puedes gestionar sus Sub-Bots y flujos, consultar su perfil básico, publicar en Social y consultar metadatos de sus propias API keys. Nunca expongas contraseñas, hashes, tokens, valores de API keys ni secretos. Las operaciones destructivas y la administración de otras cuentas no están disponibles."
+        instructions: "Acceso vinculado a la cuenta que autorizó OAuth. Puedes gestionar sus Sub-Bots y flujos, consultar su perfil básico, publicar en Social y consultar metadatos de sus propias API keys. Las cuentas owner/admin pueden crear flujos en el bot principal de su cuenta o replicarlos a todos sus Sub-Bots; las demás cuentas solo pueden crear flujos en sus Sub-Bots propios. Nunca expongas contraseñas, hashes, tokens, valores de API keys ni secretos. Las operaciones destructivas y la administración de otras cuentas no están disponibles."
       }));
     }
     if (body.method === "ping") return res.json(rpcResult(body.id, {}));
@@ -299,11 +299,16 @@ router.post("/server", async (req: any, res: any) => {
     } else if (name === "create_flow") {
       const target = String(args.target || (args.subbotId ? "subbot" : "main"));
       const ownedSubbots = await getSubBotsByUser(token.userId);
+      const accountDb = await getDb();
+      const accountResult = accountDb.exec("SELECT is_admin FROM users WHERE id = ?", [token.userId]);
+      const isOwnerAccount = !!(accountResult.length && accountResult[0].values.length && Number(accountResult[0].values[0][0]) === 1);
       let targets: any[] = [];
       if (target === "all") {
+        if (!isOwnerAccount) throw new Error("Solo una cuenta owner/admin puede instalar un flujo en todos sus Sub-Bots.");
         if (!ownedSubbots.length) throw new Error("La cuenta no tiene Sub-Bots propios para replicar el flujo.");
         targets = ownedSubbots;
       } else if (target === "main") {
+        if (!isOwnerAccount) throw new Error("Solo una cuenta owner/admin puede instalar un flujo en el bot principal. Usa target=subbot para un Sub-Bot propio.");
         if (!ownedSubbots.length) throw new Error("Primero crea un Sub-Bot principal desde la web.");
         targets = [ownedSubbots[0]];
       } else if (target === "subbot") {
