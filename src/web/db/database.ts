@@ -277,6 +277,14 @@ function initSchema(database: SqlJsDatabase): void {
   `);
 
   database.run(`
+    CREATE TABLE IF NOT EXISTS command_catalog_cache (
+      subbot_id TEXT PRIMARY KEY,
+      commands_json TEXT NOT NULL DEFAULT '[]',
+      updated_at DATETIME DEFAULT (datetime('now'))
+    )
+  `);
+
+  database.run(`
     CREATE TABLE IF NOT EXISTS custom_commands (
       id TEXT PRIMARY KEY,
       subbot_id TEXT NOT NULL,
@@ -2270,4 +2278,26 @@ export async function deleteVerificationCode(key: string): Promise<void> {
   const database = await getDb();
   database.run("DELETE FROM verification_codes WHERE k = ?", [key]);
   save();
+}
+
+// Catálogo público más reciente del bot: la web puede mostrarlo también si el bot está desconectado.
+export async function getCommandCatalogCache(subbotId: string): Promise<{ commands: any[]; updated_at?: string } | null> {
+  const database = await getDb();
+  try {
+    const result = database.exec("SELECT commands_json, updated_at FROM command_catalog_cache WHERE subbot_id = ?", [subbotId]);
+    if (!result.length || !result[0].values.length) return null;
+    const row = rowToObj(result[0].columns, result[0].values[0]);
+    const commands = JSON.parse(String(row.commands_json || "[]"));
+    return { commands: Array.isArray(commands) ? commands : [], updated_at: row.updated_at ? String(row.updated_at) : undefined };
+  } catch { return null; }
+}
+
+export async function saveCommandCatalogCache(subbotId: string, commands: any[]): Promise<void> {
+  const database = await getDb();
+  const safeCommands = Array.isArray(commands) ? commands.slice(0, 2000) : [];
+  database.run(
+    "INSERT INTO command_catalog_cache (subbot_id, commands_json, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(subbot_id) DO UPDATE SET commands_json = excluded.commands_json, updated_at = datetime('now')",
+    [subbotId, JSON.stringify(safeCommands)]
+  );
+  await saveNow();
 }
