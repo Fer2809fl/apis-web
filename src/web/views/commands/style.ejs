@@ -36,5 +36,6 @@ async function saveCommandStyle(name, button){
   catch(error){state.textContent=error.message||"Error al guardar";}finally{button.disabled=false;}
 }
 function resetCommandStyle(name, button){const card=button.closest(".style-command-card");card.querySelector("textarea").value="";saveCommandStyle(name,button);}
+(function(){const name=new URLSearchParams(location.search).get("command");if(!name)return;const target=document.getElementById("style-"+name.toLowerCase());if(target){const card=target.closest(".style-command-card");card.scrollIntoView({behavior:"smooth",block:"center"});target.focus({preventScroll:true});card.style.outline="2px solid var(--primary)";setTimeout(()=>card.style.outline="",1800);}})();
 </script>
 <%- include('../partials/footer') %>
