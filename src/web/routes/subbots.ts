@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { v4 as uuidv4 } from "uuid";
-import { callBot, tryCallBot } from "../../bridge/botBridge.js";
+import { tryCallBot } from "../../bridge/botBridge.js";
 const syncConfigFromDb = (phone: string, sb: any) => tryCallBot("syncConfigFromDb", [phone, sb]);
 import {
 createSubBot,
