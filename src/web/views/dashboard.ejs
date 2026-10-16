@@ -380,6 +380,7 @@
       <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">📷 Imagen (opcional)</label>
       <input type="file" id="storyImage" accept="image/*,video/mp4,video/webm,video/quicktime" onchange="previewStoryImage(this)" style="margin-bottom:12px">
       <div id="storyMediaName" class="story-media-name" aria-live="polite"></div>
+      <button type="button" id="removeStoryMediaBtn" class="btn btn-sm" style="display:none;margin:0 0 12px" onclick="removeStoryMedia()"><i class="fas fa-times"></i> Quitar foto/video</button>
       <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">💬 Texto</label>
       <textarea id="storyContent" rows="2" placeholder="¿Qué está pasando?" style="margin-bottom:14px" oninput="updateStoryPreview()"></textarea>
       <button class="btn btn-glow btn-block" onclick="publishStory()">
@@ -919,13 +920,20 @@ function addEmoji(emoji) {
   updateStoryPreview();
 }
 
+function removeStoryMedia() {
+  const input = document.getElementById('storyImage');
+  input.value = '';
+  previewStoryImage(input);
+}
+
 function previewStoryImage(input) {
   const file = input.files && input.files[0];
   const preview = document.getElementById('scPreview');
   const name = document.getElementById('storyMediaName');
+  const removeBtn = document.getElementById('removeStoryMediaBtn');
   preview.querySelectorAll('video.sc-preview-video').forEach(el => el.remove());
-  if (!file) { storyPreviewFile = null; if (name) name.textContent = ''; preview.classList.remove('has-image'); preview.style.background = storyBg; updateStoryPreview(); return; }
-  storyPreviewFile = file; if (name) name.textContent = file.name;
+  if (!file) { storyPreviewFile = null; if (name) name.textContent = ''; if (removeBtn) removeBtn.style.display = 'none'; preview.classList.remove('has-image'); preview.style.background = storyBg; updateStoryPreview(); return; }
+  storyPreviewFile = file; if (name) name.textContent = file.name; if (removeBtn) removeBtn.style.display = 'inline-flex';
   if (file.type.startsWith('video/')) {
     preview.style.background = 'linear-gradient(135deg,#111827,#312e81)'; preview.classList.add('has-image');
     const video = document.createElement('video'); video.className = 'sc-preview-video'; video.src = URL.createObjectURL(file);
