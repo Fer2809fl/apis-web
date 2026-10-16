@@ -191,6 +191,30 @@ app.use("/social", socialRoutes);
 app.use("/admin", adminRoutes);
 app.use("/news", newsRoutes);
 app.use("/minecraft", minecraftRoutes);
+const mcpIssuer = () => String(process.env.BASE_URL || "").trim().replace(/\\/+$/, "");
+app.get("/.well-known/oauth-authorization-server", (req: any, res: any) => {
+  const issuer = mcpIssuer() || `${req.protocol}://${req.get("host")}`;
+  res.json({
+    issuer,
+    authorization_endpoint: `${issuer}/mcp/authorize`,
+    token_endpoint: `${issuer}/mcp/token`,
+    registration_endpoint: `${issuer}/mcp/register`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none"],
+    scopes_supported: ["mcp"]
+  });
+});
+app.get("/.well-known/oauth-protected-resource/mcp/server", (req: any, res: any) => {
+  const issuer = mcpIssuer() || `${req.protocol}://${req.get("host")}`;
+  res.json({
+    resource: `${issuer}/mcp/server`,
+    authorization_servers: [issuer],
+    bearer_methods_supported: ["header"],
+    scopes_supported: ["mcp"]
+  });
+});
 app.use("/mcp", mcpRoutes);
 
 app.use((_req: any, res: any) => {
