@@ -342,8 +342,9 @@
       const response = await fetch("/subbots/connect-active/token/" + encodeURIComponent(activeToken) + "/status", { credentials: "same-origin" });
       const data = await response.json();
       if (data.status === "claimed" && data.redirect) {
-        status.textContent = "¡Bot vinculado! Abriendo sus comandos...";
-        window.location.href = data.redirect;
+        status.textContent = "¡Bot vinculado correctamente! Abriendo sus comandos...";
+        closeModal();
+        window.location.replace(data.redirect);
         return;
       }
       if (data.status === "expired" || data.status === "invalid") {
