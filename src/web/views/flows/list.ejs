@@ -1,7 +1,13 @@
 <%- include("../partials/header") %>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/flows.css?v=3">
+<link rel="stylesheet" href="/css/flows.css?v=4">
+<style>
+.fl-sync-form{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px;border:1px solid var(--fl-border,rgba(148,163,184,.2));border-radius:10px}
+.fl-sync-label{font-size:.78rem;font-weight:700;white-space:nowrap}
+.fl-sync-select{min-width:150px;max-width:220px;flex:1;padding:8px 10px}
+@media(max-width:560px){.fl-sync-form{width:100%;align-items:stretch}.fl-sync-label,.fl-sync-select,.fl-sync-form button{width:100%;max-width:none;box-sizing:border-box}}
+</style>
 
 <%
   var _flows = (typeof flows !== "undefined" && flows) ? flows : [];
@@ -70,8 +76,15 @@
               <a href="/flows/edit/<%= flow.id %>" class="fl-btn fl-btn-primary fl-btn-sm" title="Editar flujo">
                 <i class="fas fa-pen-to-square"></i> Editar
               </a>
-              <form action="/flows/<%= flow.id %>/sync" method="POST" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerHTML='<i class=&quot;fas fa-spinner fa-spin&quot;></i> Sincronizando…'">
-                <button type="submit" class="fl-btn fl-btn-soft fl-btn-sm" title="Enviar este flujo al bot sin duplicarlo">
+              <form action="/flows/<%= flow.id %>/sync" method="POST" class="fl-sync-form" onsubmit="const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.innerHTML='<i class=&quot;fas fa-spinner fa-spin&quot;></i> Sincronizando…'}">
+                <label class="fl-sync-label" for="sync-target-<%= flow.id %>"><i class="fas fa-robot"></i> Sincronizar en:</label>
+                <select id="sync-target-<%= flow.id %>" name="subbotId" class="fl-input fl-sync-select" required aria-label="Bot de destino">
+                  <option value="">Elegir bot de destino…</option>
+                  <% _subbots.forEach(function (sb) { %>
+                    <option value="<%= sb.id %>" <%= String(sb.id) === String(flow.subbot_id) ? "selected" : "" %>><%= sb.name %> (<%= sb.prefix || "." %>)</option>
+                  <% }); %>
+                </select>
+                <button type="submit" class="fl-btn fl-btn-soft fl-btn-sm" title="Enviar este flujo al bot seleccionado sin duplicarlo">
                   <i class="fas fa-rotate"></i> Sincronizar bot
                 </button>
               </form>
