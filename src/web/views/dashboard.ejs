@@ -105,7 +105,8 @@
       <button type="button" class="quick-post-btn" onclick="submitPost()" title="Publicar" aria-label="Publicar">
         <i class="fas fa-paper-plane"></i>
       </button>
-      <input type="file" id="postImageInput" accept="image/*,video/mp4,video/webm,video/quicktime" style="display:none" onchange="uploadPostImage(this)">
+      <input type="file" id="postImageInput" accept="image/*,video/mp4,video/webm,video/quicktime" multiple style="display:none" onchange="uploadPostImage(this)">
+      <div id="postMediaPreview" class="post-media-preview" style="display:none" aria-live="polite"></div>
     </div>
 
     <!-- Feed -->
