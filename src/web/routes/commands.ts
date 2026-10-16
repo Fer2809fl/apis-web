@@ -53,6 +53,14 @@ router.post("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
   }
 });
 
+router.get("/subbot/:subbotId/live", isAuthenticated, async (req: any, res: any) => {
+  const subbot = await getSubBot(req.params.subbotId);
+  if (!subbot || (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin)) return res.status(403).json({ success: false, error: "No tienes permiso." });
+  try {
+    const commands = await callBot("commands:list", [], 12000);
+    res.json({ success: true, commands, updatedAt: new Date().toISOString() });
+  } catch (e: any) { res.status(503).json({ success: false, error: e?.message || "El bot está desconectado." }); }
+});
 router.get("/subbot/:subbotId", isAuthenticated, async (req: any, res: any) => {
   const subbot = await getSubBot(req.params.subbotId);
   if (!subbot) {
