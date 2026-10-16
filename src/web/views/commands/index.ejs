@@ -1,0 +1,21 @@
+<%- include('../partials/header') %>
+<div class="page">
+  <div class="page-header"><div><h1><i class="fas fa-terminal"></i> Comandos</h1><p>Explora los comandos disponibles por Sub-Bot y personaliza los mensajes que envían.</p></div></div>
+  <div class="commands-home-grid">
+    <% if (subbots && subbots.length) { %>
+      <% subbots.forEach(function(sb) { %>
+        <article class="commands-home-card">
+          <div class="commands-home-icon"><i class="fas fa-robot"></i></div>
+          <div class="commands-home-info"><h2><%= sb.name %></h2><p>Prefijo: <code><%= sb.prefix || "." %></code></p><small><%= sb.is_linked ? "Vinculado" : "No vinculado" %></small></div>
+          <div class="commands-home-actions"><a class="btn btn-primary" href="/commands/subbot/<%= sb.id %>">Ver comandos</a><a class="btn btn-ghost" href="/commands/style/<%= sb.id %>">Nuevo estilo</a></div>
+        </article>
+      <% }); %>
+    <% } else { %>
+      <div class="empty-state"><i class="fas fa-robot"></i><h3>Aún no tienes Sub-Bots</h3><p>Crea o vincula un Sub-Bot para consultar sus comandos.</p><a href="/subbots" class="btn btn-primary">Ir a Sub-Bots</a></div>
+    <% } %>
+  </div>
+</div>
+<style>
+.commands-home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.commands-home-card{display:flex;align-items:center;gap:14px;padding:20px;border:1px solid var(--border-color);border-radius:18px;background:var(--bg-card);min-width:0}.commands-home-icon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(124,92,255,.15);color:var(--primary);font-size:1.25rem;flex-shrink:0}.commands-home-info{min-width:0;flex:1}.commands-home-info h2{font-size:1.05rem;margin:0 0 5px}.commands-home-info p{margin:0 0 4px;color:var(--text-secondary)}.commands-home-info small{color:var(--text-muted)}.commands-home-actions{display:flex;flex-wrap:wrap;gap:8px}@media(max-width:560px){.commands-home-card{align-items:flex-start;flex-wrap:wrap}.commands-home-actions{width:100%}.commands-home-actions a{flex:1;text-align:center}}
+</style>
+<%- include('../partials/footer') %>
