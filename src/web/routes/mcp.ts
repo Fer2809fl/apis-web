@@ -92,6 +92,7 @@ const tools = [
   { name: "get_subbot", description: "Obtiene los detalles básicos de un Sub-Bot propio por ID.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, required: ["subbotId"], additionalProperties: false } },
   { name: "update_subbot", description: "Actualiza el nombre o prefijo de un Sub-Bot propio. No cambia credenciales ni vinculación.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", maxLength: 80 }, prefix: { type: "string", maxLength: 8 } }, required: ["subbotId"], additionalProperties: false } },
   { name: "list_flows", description: "Lista los flujos de los Sub-Bots propios.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, additionalProperties: false } },
+  { name: "get_flow", description: "Obtiene el contenido completo de un flujo propio (nodos, conexiones, variables y permisos) para revisarlo antes de editarlo.", inputSchema: { type: "object", properties: { flowId: { type: "string" } }, required: ["flowId"], additionalProperties: false } },
   { name: "create_flow", description: "Crea un flujo visual en un Sub-Bot propio. nodes y edges son arrays del editor de flujos.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["subbotId", "name", "nodes"], additionalProperties: false } },
   { name: "update_flow", description: "Actualiza un flujo propio existente. Solo modifica los campos enviados.", inputSchema: { type: "object", properties: { flowId: { type: "string" }, name: { type: "string", maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["flowId"], additionalProperties: false } }
 ];
@@ -161,6 +162,12 @@ router.post("/server", async (req: any, res: any) => {
         }
       }
       output = flows;
+    } else if (name === "get_flow") {
+      const flow = await getCommand(String(args.flowId || ""));
+      if (!flow || flow.response_type !== "flow" || String(flow.user_id) !== token.userId || !ownedIds.has(String(flow.subbot_id))) throw new Error("Flujo no encontrado o sin permiso.");
+      let flowData: any = {};
+      try { flowData = JSON.parse(flow.response_content || "{}"); } catch { throw new Error("El contenido del flujo no es JSON válido."); }
+      output = { id: flow.id, subbotId: flow.subbot_id, name: flow.name, description: flow.description, ...flowData };
     } else if (name === "create_flow") {
       const subbotId = String(args.subbotId || "");
       if (!ownedIds.has(subbotId)) throw new Error("Sub-Bot no encontrado o sin permiso.");
