@@ -46,7 +46,6 @@ router.post("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
     if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) return res.status(403).json({ success: false, error: "No tienes permiso." });
     const name = String(req.body?.name || "").trim().toLowerCase();
     const template = String(req.body?.template || "").slice(0, 6000);
-    const subbot = await getSubBot(req.params.subbotId);
     const styles = await callBot("commands:styles:set", [name, template, subbot.session_id || subbot.phone_number || "main"], 12000);
     res.json({ success: true, styles });
   } catch (e: any) {
