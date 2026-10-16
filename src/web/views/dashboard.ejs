@@ -379,6 +379,7 @@
       </div>
       <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">📷 Imagen (opcional)</label>
       <input type="file" id="storyImage" accept="image/*,video/mp4,video/webm,video/quicktime" onchange="previewStoryImage(this)" style="margin-bottom:12px">
+      <div id="storyMediaName" class="story-media-name" aria-live="polite"></div>
       <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">💬 Texto</label>
       <textarea id="storyContent" rows="2" placeholder="¿Qué está pasando?" style="margin-bottom:14px" oninput="updateStoryPreview()"></textarea>
       <button class="btn btn-glow btn-block" onclick="publishStory()">
@@ -887,6 +888,11 @@ function closeStoryCreator() {
   document.getElementById('storyModal').style.display = 'none';
   document.getElementById('storyImage').value = '';
   storyPreviewFile = null;
+  const preview = document.getElementById('scPreview');
+  preview.querySelectorAll('video.sc-preview-video').forEach(el => el.remove());
+  preview.classList.remove('has-image'); preview.style.background = storyBg;
+  const name = document.getElementById('storyMediaName'); if (name) name.textContent = '';
+  updateStoryPreview();
 }
 
 function selectStoryGlow(btn) {
@@ -914,21 +920,18 @@ function addEmoji(emoji) {
 }
 
 function previewStoryImage(input) {
-  const file = input.files[0];
-  if (file) {
-    storyPreviewFile = file;
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const preview = document.getElementById('scPreview');
-      preview.style.background = `url(${e.target.result}) center/cover no-repeat`;
-      preview.classList.add('has-image');
-      updateStoryPreview();
-    };
-    reader.readAsDataURL(file);
+  const file = input.files && input.files[0];
+  const preview = document.getElementById('scPreview');
+  const name = document.getElementById('storyMediaName');
+  preview.querySelectorAll('video.sc-preview-video').forEach(el => el.remove());
+  if (!file) { storyPreviewFile = null; if (name) name.textContent = ''; preview.classList.remove('has-image'); preview.style.background = storyBg; updateStoryPreview(); return; }
+  storyPreviewFile = file; if (name) name.textContent = file.name;
+  if (file.type.startsWith('video/')) {
+    preview.style.background = 'linear-gradient(135deg,#111827,#312e81)'; preview.classList.add('has-image');
+    const video = document.createElement('video'); video.className = 'sc-preview-video'; video.src = URL.createObjectURL(file);
+    video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true; preview.prepend(video); updateStoryPreview();
   } else {
-    storyPreviewFile = null;
-    document.getElementById('scPreview').classList.remove('has-image');
-    updateStoryPreview();
+    const reader = new FileReader(); reader.onload = function(e) { preview.style.background = 'url(' + e.target.result + ') center/cover no-repeat'; preview.classList.add('has-image'); updateStoryPreview(); }; reader.readAsDataURL(file);
   }
 }
 
@@ -1025,8 +1028,11 @@ function renderStoryViewer() {
   }
   document.getElementById('sv-progress-bar').innerHTML = progressHtml;
   const contentEl = document.getElementById('sv-content');
-  if (story.image_url) { contentEl.innerHTML = `<img src="${story.image_url}" class="sv-image" alt="">`; }
+  if (story.image_url && (story.media_type === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(story.image_url))) {
+    contentEl.innerHTML = '<video src="' + escapeHtml(story.image_url) + '" class="sv-image sv-video" controls autoplay playsinline preload="metadata"></video>';
+  } else if (story.image_url) { contentEl.innerHTML = '<img src="' + escapeHtml(story.image_url) + '" class="sv-image" alt="">'; }
   else { contentEl.innerHTML = ''; }
+
   const textEl = document.getElementById('sv-text');
   if (story.content) {
     const glowClasses = ['glow-multi', 'glow-white', 'glow-cyan', 'glow-purple', 'glow-pink', 'glow-gold'];
