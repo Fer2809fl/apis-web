@@ -633,7 +633,7 @@ function renderNodes() {
       </div>
       <div class="node-port node-port-input" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','input')"></div>
       <div class="node-port node-port-output" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','output')"></div>
-      <button class="node-connect-btn" title="Conectar a otro bloque" onclick="event.stopPropagation(); startConnectFromButton('${node.id}')"><i class="fas fa-link"></i></button>
+      <button type="button" class="node-connect-btn" title="Conectar a otro bloque" aria-label="Conectar" onclick="event.stopPropagation(); startConnectFromButton('${node.id}')"><i class="fas fa-link" aria-hidden="true"></i></button>
       <button class="node-delete-btn" aria-label="Eliminar nodo" onclick="deleteNode('${node.id}')"><i class="fas fa-xmark"></i></button>`;
 
     canvasInner.appendChild(el);
@@ -1212,6 +1212,7 @@ function startConnectFromButton(nodeId) {
   connectSource = { nodeId, type: "output" };
   document.querySelectorAll(".canvas-node").forEach(n => {
     n.classList.toggle("connect-target", n.id !== nodeId);
+    n.classList.toggle("is-connect-source", n.id === nodeId);
   });
   syncConnectUI();
   showToast("Ahora toca el bloque destino para conectar", "info");
@@ -1289,7 +1290,9 @@ function cancelConnection() {
     p.style.cursor = "crosshair";
     p.style.boxShadow = "";
   });
-  document.querySelectorAll(".canvas-node.connect-target").forEach(n => n.classList.remove("connect-target"));
+  document.querySelectorAll(".canvas-node.connect-target, .canvas-node.is-connect-source").forEach(n => {
+    n.classList.remove("connect-target", "is-connect-source");
+  });
   syncConnectUI();
 }
 
@@ -1687,76 +1690,409 @@ function importFlow(event) {
   event.target.value = "";
 }
 
-// ─── TUTORIAL WALKTHROUGH ───
+// ─── TUTORIAL INTERACTIVO (asistente virtual) ───
+// Tutorial tipo "video guiado": pasos, demos reales en el lienzo,
+// pausa / repetir / avanzar, y comandos de prueba por función.
+
+const TUTORIAL_LESSONS = [
+  {
+    id: "welcome",
+    title: "¡Hola! Soy Asta",
+    chapter: "Inicio",
+    msg: "Te voy a enseñar el Editor de Flujos paso a paso. Puedes <b>pausar</b>, <b>repetir</b> o <b>avanzar</b> cuando quieras. Al final de cada lección verás un <b>comando de prueba</b> real en el lienzo.",
+    el: null,
+    demo: null,
+    tip: "Usa los botones de abajo como un control de video."
+  },
+  {
+    id: "palette",
+    title: "Bloques",
+    chapter: "Lienzo",
+    msg: "A la izquierda están todos los <b>bloques</b> (eventos, acciones, economía, grupos…). En escritorio <b>arrástralos</b> al centro. En el celular, <b>tócalos</b> para agregarlos.",
+    el: ".left-panel",
+    demo: null,
+    tip: "Prueba buscar «texto» o «dinero» en el buscador de bloques."
+  },
+  {
+    id: "name",
+    title: "Nombre del comando",
+    chapter: "Lienzo",
+    msg: "Arriba escribes el <b>nombre del comando</b> (sin espacios, solo letras y números). Ese será el comando que se usará en WhatsApp, por ejemplo <code>.hola</code>.",
+    el: "#flow-name-input",
+    demo: null,
+    tip: "La descripción opcional ayuda a recordar para qué sirve."
+  },
+  {
+    id: "scope",
+    title: "Dónde funciona",
+    chapter: "Lienzo",
+    msg: "Con <b>Dónde funciona</b> defines si el flujo corre en <b>grupos</b>, <b>chats privados</b> o <b>ambos</b>. Ya no hay límites de premium ni de dueño.",
+    el: ".perms-bar",
+    demo: null,
+    tip: "Cambia a «Solo Grupos» si el comando es de bienvenida."
+  },
+  {
+    id: "connect",
+    title: "Conectar bloques",
+    chapter: "Lienzo",
+    msg: "Para unir bloques: pulsa el botón <b>🔗</b> de un bloque y luego toca el <b>destino</b>. También puedes arrastrar desde el punto de abajo (salida) al de arriba (entrada).",
+    el: ".canvas-wrap",
+    demo: "connect_basic",
+    tip: "Si te equivocas, usa Escape o el botón Cancelar del aviso verde."
+  },
+  {
+    id: "props",
+    title: "Configurar un bloque",
+    chapter: "Lienzo",
+    msg: "Al seleccionar un bloque, el panel derecho muestra su <b>configuración</b>: mensajes, cantidades, variables… Cambia el texto y verás el resumen en el nodo.",
+    el: ".right-panel",
+    demo: "connect_basic",
+    tip: "Variables útiles: {{usuario}}, {{mensaje}}, {{nombre}}."
+  },
+  {
+    id: "demo_hola",
+    title: "Comando: .hola",
+    chapter: "Práctica",
+    msg: "Demo lista: un <b>evento de comando</b> conectado a <b>enviar texto</b>. Así se arma el típico <code>.hola</code>. Revisa la conexión y el mensaje configurado.",
+    el: ".canvas-wrap",
+    demo: "hola",
+    tip: "Selecciona el bloque verde para editar el saludo."
+  },
+  {
+    id: "demo_economia",
+    title: "Comando: .premio",
+    chapter: "Práctica",
+    msg: "Economía real: al usar el comando se <b>agregan 100 monedas</b> (mínimo 100, máximo 3000) y se confirma con un mensaje. Perfecto para recompensas.",
+    el: ".canvas-wrap",
+    demo: "premio",
+    tip: "Abre el bloque «Agregar dinero» y prueba otra cantidad entre 100 y 3000."
+  },
+  {
+    id: "demo_condicion",
+    title: "Comando: .vip",
+    chapter: "Práctica",
+    msg: "Lógica: una <b>condición</b> decide el camino. Aquí, si el mensaje es «si», responde con acceso VIP; si no, pide la palabra correcta.",
+    el: ".canvas-wrap",
+    demo: "vip",
+    tip: "Las condiciones suelen ir después del evento y antes de las acciones."
+  },
+  {
+    id: "demo_bienvenida",
+    title: "Bienvenida al grupo",
+    chapter: "Práctica",
+    msg: "Cuando alguien <b>entra al grupo</b>, se dispara el evento y se envía la bienvenida. Ideal con alcance «Solo Grupos».",
+    el: ".canvas-wrap",
+    demo: "bienvenida",
+    tip: "Cambia el alcance a Solo Grupos en la barra superior."
+  },
+  {
+    id: "demo_delay",
+    title: "Comando: .espera",
+    chapter: "Práctica",
+    msg: "Con <b>Delay</b> el bot espera unos segundos y luego responde. Útil para dramatizar o evitar spam de mensajes seguidos.",
+    el: ".canvas-wrap",
+    demo: "espera",
+    tip: "Puedes poner varios delays entre acciones."
+  },
+  {
+    id: "save_test",
+    title: "Guardar y probar",
+    chapter: "Publicar",
+    msg: "Cuando el flujo esté listo: <b>Guardar</b> (Ctrl+S), luego <b>Probar</b> para validar nodos y conexiones, y <b>Publicar</b> para activarlo en el bot.",
+    el: "#saveFlowBtn",
+    demo: null,
+    tip: "Publicar convierte el flujo en un comando usable en WhatsApp."
+  },
+  {
+    id: "fin",
+    title: "¡Listo!",
+    chapter: "Fin",
+    msg: "Ya conoces lo esencial: bloques, conexiones, alcance, economía y lógica. Puedes volver a este tutorial cuando quieras con el botón <b>?</b> del zoom. ¡A crear automatizaciones!",
+    el: null,
+    demo: "hola",
+    tip: "Borra el lienzo y arma tu propio comando desde cero."
+  }
+];
+
+const TUTORIAL_DEMOS = {
+  connect_basic: {
+    name: "demo_conexion",
+    desc: "Demo de conexión entre bloques",
+    scope: "both",
+    nodes: [
+      { id: "n1", type: "event_command", x: 80, y: 80, config: { commandName: "demo", nodeName: "" } },
+      { id: "n2", type: "send_text", x: 80, y: 260, config: { message: "¡Conectado! 🔗", nodeName: "" } }
+    ],
+    edges: [{ from: "n1", to: "n2" }]
+  },
+  hola: {
+    name: "hola",
+    desc: "Saludo simple de prueba",
+    scope: "both",
+    nodes: [
+      { id: "n1", type: "event_command", x: 60, y: 60, config: { commandName: "hola", nodeName: "Trigger" } },
+      { id: "n2", type: "send_text", x: 60, y: 240, config: { message: "¡Hola {{usuario}}! 👋 Bienvenido al bot.", nodeName: "Saludo" } }
+    ],
+    edges: [{ from: "n1", to: "n2" }]
+  },
+  premio: {
+    name: "premio",
+    desc: "Recompensa de economía (100-3000)",
+    scope: "both",
+    nodes: [
+      { id: "n1", type: "event_command", x: 40, y: 40, config: { commandName: "premio", nodeName: "Trigger" } },
+      { id: "n2", type: "economy_add", x: 40, y: 200, config: { userId: "{{usuario}}", amount: 100, reason: "Premio tutorial", nodeName: "Premio" } },
+      { id: "n3", type: "send_text", x: 40, y: 380, config: { message: "🎁 ¡{{usuario}} recibió 100 monedas!", nodeName: "Confirmación" } }
+    ],
+    edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }]
+  },
+  vip: {
+    name: "vip",
+    desc: "Condición según el mensaje",
+    scope: "both",
+    nodes: [
+      { id: "n1", type: "event_command", x: 40, y: 40, config: { commandName: "vip", nodeName: "Trigger" } },
+      { id: "n2", type: "condition", x: 40, y: 200, config: { variable: "{{mensaje}}", operator: "equals", value: "si", nodeName: "¿Dijo si?" } },
+      { id: "n3", type: "send_text", x: 40, y: 380, config: { message: "⭐ Acceso VIP concedido a {{usuario}}", nodeName: "OK" } },
+      { id: "n4", type: "send_text", x: 280, y: 380, config: { message: "Escribe .vip si para intentar de nuevo.", nodeName: "No" } }
+    ],
+    edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }, { from: "n2", to: "n4" }]
+  },
+  bienvenida: {
+    name: "bienvenida",
+    desc: "Saludo al entrar al grupo",
+    scope: "group",
+    nodes: [
+      { id: "n1", type: "event_group_join", x: 60, y: 60, config: { nodeName: "Alguien entra" } },
+      { id: "n2", type: "group_welcome", x: 60, y: 240, config: { message: "¡Bienvenido {{usuario}} al grupo! 🎉", nodeName: "Mensaje" } }
+    ],
+    edges: [{ from: "n1", to: "n2" }]
+  },
+  espera: {
+    name: "espera",
+    desc: "Delay + respuesta",
+    scope: "both",
+    nodes: [
+      { id: "n1", type: "event_command", x: 60, y: 40, config: { commandName: "espera", nodeName: "Trigger" } },
+      { id: "n2", type: "send_text", x: 60, y: 200, config: { message: "⏳ Espera un momento...", nodeName: "Inicio" } },
+      { id: "n3", type: "delay", x: 60, y: 360, config: { seconds: 3, nodeName: "3 segundos" } },
+      { id: "n4", type: "send_text", x: 60, y: 520, config: { message: "✅ ¡Listo, {{usuario}}!", nodeName: "Final" } }
+    ],
+    edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }, { from: "n3", to: "n4" }]
+  }
+};
+
+let _tut = {
+  index: 0,
+  paused: false,
+  autoTimer: null,
+  autoMs: 0,
+  backup: null
+};
+
+function tutBackupCanvas() {
+  _tut.backup = {
+    nodes: JSON.parse(JSON.stringify(nodes)),
+    edges: JSON.parse(JSON.stringify(edges)),
+    name: document.getElementById("flow-name-input")?.value || "",
+    desc: document.getElementById("flow-desc-input")?.value || "",
+    scope: currentScope,
+    counter: nodeIdCounter
+  };
+}
+
+function tutRestoreCanvas() {
+  if (!_tut.backup) return;
+  nodes = _tut.backup.nodes;
+  edges = _tut.backup.edges;
+  nodeIdCounter = _tut.backup.counter;
+  currentScope = _tut.backup.scope || "both";
+  document.getElementById("flow-name-input").value = _tut.backup.name;
+  document.getElementById("flow-desc-input").value = _tut.backup.desc;
+  document.querySelectorAll(".perm-badge").forEach(b => b.classList.toggle("active", b.dataset.perm === currentScope));
+  if (nodes.length) {
+    document.getElementById("canvas-placeholder")?.remove();
+    renderNodes();
+    updateNodeCount();
+    fitAll();
+  } else {
+    renderNodes();
+    updateNodeCount();
+  }
+}
+
+function tutLoadDemo(key) {
+  const demo = TUTORIAL_DEMOS[key];
+  if (!demo) return;
+  nodes = JSON.parse(JSON.stringify(demo.nodes));
+  edges = JSON.parse(JSON.stringify(demo.edges));
+  nodeIdCounter = nodes.length;
+  currentScope = demo.scope || "both";
+  document.getElementById("flow-name-input").value = demo.name;
+  document.getElementById("flow-desc-input").value = demo.desc || "";
+  document.querySelectorAll(".perm-badge").forEach(b => b.classList.toggle("active", b.dataset.perm === currentScope));
+  document.getElementById("canvas-placeholder")?.remove();
+  renderNodes();
+  updateNodeCount();
+  setTimeout(() => { try { fitAll(); } catch(e) {} }, 50);
+  if (typeof showToast === "function") showToast("🎬 Demo: " + demo.name, "info");
+}
+
+function tutClearAuto() {
+  if (_tut.autoTimer) {
+    clearTimeout(_tut.autoTimer);
+    _tut.autoTimer = null;
+  }
+}
+
 function startTutorial() {
   document.getElementById("tutorial-overlay")?.remove();
-  const mobile = window.matchMedia("(max-width: 900px)").matches;
-  const steps = mobile ? [
-    { el: ".fab-blocks", msg: "Toca «Bloques» para agregar nodos al lienzo." },
-    { el: ".canvas-wrap", msg: "Para conectar bloques: pulsa el botón 🔗 de un bloque y luego toca el bloque destino. También puedes arrastrar desde el punto inferior." },
-    { el: "#flow-name-input", msg: "Ponle un nombre a tu comando." },
-    { el: "#saveFlowBtn", msg: "Guarda tu flujo cuando termines." }
-  ] : [
-    { el: ".left-panel", msg: "Arrastra bloques desde este panel hacia el lienzo. También puedes buscarlos por nombre." },
-    { el: ".canvas-wrap", msg: "Une los bloques pulsando el botón 🔗 de uno y luego el destino. También puedes arrastrar desde el punto de salida (abajo). Atajos: F ver todo, Supr borrar, Ctrl+D duplicar, Ctrl+S guardar." },
-    { el: "#flow-name-input", msg: "Ponle un nombre a tu comando." },
-    { el: ".right-panel", msg: "Selecciona un nodo para configurarlo aquí." },
-    { el: "#saveFlowBtn", msg: "Guarda tu flujo cuando termines." }
-  ];
+  tutClearAuto();
+  _tut.index = 0;
+  _tut.paused = false;
+  tutBackupCanvas();
 
   const overlay = document.createElement("div");
   overlay.id = "tutorial-overlay";
-  overlay.className = "tut-overlay";
-  overlay.innerHTML = '<div class="tut-spot is-none"></div><div class="tut-card"></div>';
+  overlay.className = "tut-overlay tut-v2";
+  overlay.innerHTML = `
+    <div class="tut-spot is-none"></div>
+    <div class="tut-panel" role="dialog" aria-label="Tutorial interactivo">
+      <div class="tut-panel-top">
+        <div class="tut-avatar" aria-hidden="true">
+          <div class="tut-avatar-face"><i class="fas fa-robot"></i></div>
+          <span class="tut-avatar-pulse"></span>
+        </div>
+        <div class="tut-panel-meta">
+          <div class="tut-chapter" id="tut-chapter">Inicio</div>
+          <div class="tut-title" id="tut-title">Tutorial</div>
+        </div>
+        <button type="button" class="tut-close-x" onclick="tutClose(true)" title="Cerrar" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="tut-progress"><div class="tut-progress-bar" id="tut-progress-bar"></div></div>
+      <div class="tut-body">
+        <p id="tut-msg"></p>
+        <div class="tut-tip" id="tut-tip"></div>
+        <div class="tut-demo-badge" id="tut-demo-badge" style="display:none"><i class="fas fa-play-circle"></i> Demo cargada en el lienzo</div>
+      </div>
+      <div class="tut-controls">
+        <button type="button" class="tut-ctrl" id="tut-prev" onclick="tutPrev()" title="Anterior"><i class="fas fa-step-backward"></i></button>
+        <button type="button" class="tut-ctrl tut-ctrl-main" id="tut-pause" onclick="tutTogglePause()" title="Pausa / Continuar"><i class="fas fa-pause" id="tut-pause-icon"></i></button>
+        <button type="button" class="tut-ctrl" id="tut-repeat" onclick="tutRepeat()" title="Repetir paso"><i class="fas fa-redo"></i></button>
+        <button type="button" class="tut-ctrl tut-ctrl-next" id="tut-next" onclick="tutNext()" title="Siguiente"><i class="fas fa-play"></i> <span>Siguiente</span></button>
+      </div>
+      <div class="tut-footer">
+        <span class="tut-step-label" id="tut-step-label">1 / ${TUTORIAL_LESSONS.length}</span>
+        <button type="button" class="tut-skip" onclick="tutClose(true)">Saltar tutorial</button>
+      </div>
+    </div>`;
   document.body.appendChild(overlay);
-  const spot = overlay.querySelector(".tut-spot");
-  const card = overlay.querySelector(".tut-card");
 
-  window.tutClose = function () {
-    localStorage.setItem("flow_tutorial_done", "true");
-    overlay.remove();
+  window.tutClose = function (markDone) {
+    tutClearAuto();
+    if (markDone) localStorage.setItem("flow_tutorial_done", "true");
+    // Restaurar lienzo solo si el usuario no quiere quedarse con la demo
+    // Si termina en un demo útil, dejamos la demo; si cierra al inicio, restauramos
+    const lesson = TUTORIAL_LESSONS[_tut.index];
+    if (!lesson || !lesson.demo) tutRestoreCanvas();
+    document.getElementById("tutorial-overlay")?.remove();
   };
   window.tutGo = function (i) {
-    if (i < 0) return;
-    if (i >= steps.length) return window.tutClose();
-    const s = steps[i];
-    const target = document.querySelector(s.el);
-    const r = target ? target.getBoundingClientRect() : null;
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const visible = r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh;
-
-    card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
-    card.innerHTML = `
-      <div class="tut-dots">${steps.map((_, k) => `<span class="${k <= i ? 'on' : ''}"></span>`).join("")}</div>
-      <p>${s.msg}</p>
-      <div class="tut-row">
-        ${i > 0 ? `<button class="prop-btn prop-btn-ghost" onclick="tutGo(${i - 1})"><i class="fas fa-arrow-left"></i></button>` : ""}
-        <button class="prop-btn prop-btn-primary" onclick="tutGo(${i + 1})">${i < steps.length - 1 ? "Siguiente" : "Listo"}</button>
-        <button class="prop-btn prop-btn-ghost" onclick="tutClose()">Saltar</button>
-        <span class="tut-step">${i + 1}/${steps.length}</span>
-      </div>`;
-
-    const cw = card.offsetWidth, ch = card.offsetHeight;
-    let top, left;
-    if (visible) {
-      const pad = 6;
-      spot.classList.remove("is-none");
-      spot.style.top = (r.top - pad) + "px"; spot.style.left = (r.left - pad) + "px";
-      spot.style.width = (r.width + pad * 2) + "px"; spot.style.height = (r.height + pad * 2) + "px";
-      const big = r.width * r.height > vw * vh * 0.3;
-      if (big) { top = (vh - ch) / 2; left = (vw - cw) / 2; }
-      else if (r.bottom + 16 + ch < vh) { top = r.bottom + 16; left = r.left + r.width / 2 - cw / 2; }
-      else { top = Math.max(16, r.top - ch - 16); left = r.left + r.width / 2 - cw / 2; }
-    } else {
-      spot.classList.add("is-none");
-      spot.style.top = "50%"; spot.style.left = "50%"; spot.style.width = "0"; spot.style.height = "0";
-      top = (vh - ch) / 2; left = (vw - cw) / 2;
-    }
-    card.style.left = Math.max(16, Math.min(left, vw - cw - 16)) + "px";
-    card.style.top = Math.max(16, Math.min(top, vh - ch - 16)) + "px";
+    if (i < 0 || i >= TUTORIAL_LESSONS.length) return;
+    _tut.index = i;
+    tutRenderStep();
+  };
+  window.tutNext = function () {
+    if (_tut.index >= TUTORIAL_LESSONS.length - 1) return tutClose(true);
+    _tut.index++;
+    _tut.paused = false;
+    tutRenderStep();
+  };
+  window.tutPrev = function () {
+    if (_tut.index <= 0) return;
+    _tut.index--;
+    _tut.paused = false;
+    tutRenderStep();
+  };
+  window.tutRepeat = function () {
+    _tut.paused = false;
+    tutRenderStep(true);
+  };
+  window.tutTogglePause = function () {
+    _tut.paused = !_tut.paused;
+    const icon = document.getElementById("tut-pause-icon");
+    if (icon) icon.className = _tut.paused ? "fas fa-play" : "fas fa-pause";
+    if (_tut.paused) tutClearAuto();
   };
   window.startStep = window.tutGo;
-  window.tutGo(0);
+  tutRenderStep();
+}
+
+function tutRenderStep(forceReplay) {
+  const lesson = TUTORIAL_LESSONS[_tut.index];
+  if (!lesson) return;
+  const overlay = document.getElementById("tutorial-overlay");
+  if (!overlay) return;
+  const spot = overlay.querySelector(".tut-spot");
+  const total = TUTORIAL_LESSONS.length;
+  const i = _tut.index;
+
+  document.getElementById("tut-chapter").textContent = lesson.chapter || "";
+  document.getElementById("tut-title").textContent = lesson.title || "";
+  document.getElementById("tut-msg").innerHTML = lesson.msg || "";
+  document.getElementById("tut-tip").innerHTML = lesson.tip ? `<i class="fas fa-lightbulb"></i> ${lesson.tip}` : "";
+  document.getElementById("tut-step-label").textContent = `${i + 1} / ${total}`;
+  document.getElementById("tut-progress-bar").style.width = (((i + 1) / total) * 100) + "%";
+
+  const nextBtn = document.getElementById("tut-next");
+  if (nextBtn) {
+    if (i >= total - 1) {
+      nextBtn.innerHTML = '<i class="fas fa-check"></i> <span>Terminar</span>';
+    } else {
+      nextBtn.innerHTML = '<i class="fas fa-play"></i> <span>Siguiente</span>';
+    }
+  }
+  const prevBtn = document.getElementById("tut-prev");
+  if (prevBtn) prevBtn.disabled = i === 0;
+
+  const badge = document.getElementById("tut-demo-badge");
+  if (lesson.demo) {
+    tutLoadDemo(lesson.demo);
+    if (badge) badge.style.display = "flex";
+  } else if (badge) {
+    badge.style.display = "none";
+  }
+
+  // Spotlight
+  const target = lesson.el ? document.querySelector(lesson.el) : null;
+  const r = target ? target.getBoundingClientRect() : null;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const visible = r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh;
+  if (visible) {
+    const pad = 6;
+    spot.classList.remove("is-none");
+    spot.style.top = (r.top - pad) + "px";
+    spot.style.left = (r.left - pad) + "px";
+    spot.style.width = (r.width + pad * 2) + "px";
+    spot.style.height = (r.height + pad * 2) + "px";
+  } else {
+    spot.classList.add("is-none");
+    spot.style.top = "50%";
+    spot.style.left = "50%";
+    spot.style.width = "0";
+    spot.style.height = "0";
+  }
+
+  // Animación de habla del avatar
+  const face = overlay.querySelector(".tut-avatar-face");
+  if (face) {
+    face.classList.remove("tut-talk");
+    void face.offsetWidth;
+    face.classList.add("tut-talk");
+  }
+
+  const icon = document.getElementById("tut-pause-icon");
+  if (icon) icon.className = _tut.paused ? "fas fa-play" : "fas fa-pause";
 }
 
 async function generateAIFromFlow() {
