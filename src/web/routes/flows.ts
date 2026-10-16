@@ -42,14 +42,19 @@ router.get("/", isAuthenticated, async (req: any, res: any) => {
   const userId = (req.user as any).id;
   const subbots = await getSubBotsByUser(userId);
   const allFlows: any[] = [];
+  const allCommands: any[] = [];
 
   for (const sb of subbots) {
     const commands = await getCommandsBySubBot(sb.id);
-    const flows = commands.filter((c: any) => c.response_type === "flow");
-    allFlows.push(...flows.map((f: any) => ({ ...f, subbot_name: sb.name, subbot_prefix: sb.prefix })));
+    allFlows.push(...commands
+      .filter((c: any) => c.response_type === "flow")
+      .map((f: any) => ({ ...f, subbot_name: sb.name, subbot_prefix: sb.prefix })));
+    allCommands.push(...commands
+      .filter((c: any) => c.response_type !== "flow")
+      .map((cmd: any) => ({ ...cmd, subbot_name: sb.name, subbot_prefix: sb.prefix })));
   }
 
-  res.render("flows/list", { title: "Automatizaciones", flows: allFlows, subbots });
+  res.render("flows/list", { title: "Automatizaciones", flows: allFlows, commands: allCommands, subbots });
 });
 
 router.get("/create/:subbotId", isAuthenticated, async (req: any, res: any) => {
@@ -167,6 +172,29 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
   } catch (err: any) {
     console.error("[Flows] Save error:", err);
     return res.status(500).json({ success: false, error: err.message || "Error al guardar" });
+  }
+});
+
+
+/** Reinstala un flujo ya guardado en el runtime del bot sin crear un duplicado en la base de datos. */
+router.post("/:id/sync", isAuthenticated, async (req: any, res: any) => {
+  try {
+    const flow = await getCommand(String(req.params.id));
+    if (!flow || flow.response_type !== "flow") {
+      req.session.error = "No se encontró el flujo que quieres sincronizar.";
+      return res.redirect("/flows");
+    }
+    if (!canAccessResource(flow, req.user)) {
+      return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para sincronizar este flujo.", user: req.user });
+    }
+    const runtime = await installSavedFlow(String(flow.id));
+    if (runtime.live) req.session.success = `El flujo "${flow.name}" quedó instalado y activo en el bot.`;
+    else if (runtime.saved) req.session.error = "El flujo se guardó en el servidor del bot, pero no se pudo activar en caliente. Revisa los logs del bot.";
+    else req.session.error = "No se pudo sincronizar: comprueba que el bot esté conectado a la web.";
+    return res.redirect("/flows");
+  } catch (err: any) {
+    req.session.error = err?.message || "No se pudo sincronizar el flujo.";
+    return res.redirect("/flows");
   }
 });
 
