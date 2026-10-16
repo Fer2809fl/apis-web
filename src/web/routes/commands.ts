@@ -1,7 +1,7 @@
 import { Router } from "express";
 import path from "node:path";
 import { v4 as uuidv4 } from "uuid";
-import { generateAndInstall } from "../../bridge/botBridge.js";
+import { callBot, generateAndInstall } from "../../bridge/botBridge.js";
 import {
 createCommand,
 deleteCommand,
@@ -24,15 +24,28 @@ const router: any = Router();
 
 router.get("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
   const subbot = await getSubBot(req.params.subbotId);
-  if (!subbot) {
-    return res.status(404).render("error", { title: "No Encontrado", error: "Sub-Bot no encontrado.", user: req.user });
-  }
+  if (!subbot) return res.status(404).render("error", { title: "No Encontrado", error: "Sub-Bot no encontrado.", user: req.user });
+  if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso.", user: req.user });
   const commands = await getCommandsBySubBot(req.params.subbotId);
-  res.render("commands/style", {
-    title: `Diseño: ${subbot.name}`,
-    subbot,
-    commands,
-  });
+  let liveCommands: any[] = [];
+  let commandStyles: Record<string, string> = {};
+  let botOnline = false;
+  try { liveCommands = await callBot("commands:list", [], 12000); commandStyles = await callBot("commands:styles:get", [], 12000); botOnline = true; } catch {}
+  res.render("commands/style", { title: `Estilos de comandos: ${subbot.name}`, subbot, commands, liveCommands, commandStyles, botOnline });
+});
+
+router.post("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
+  try {
+    const subbot = await getSubBot(req.params.subbotId);
+    if (!subbot) return res.status(404).json({ success: false, error: "Sub-Bot no encontrado." });
+    if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) return res.status(403).json({ success: false, error: "No tienes permiso." });
+    const name = String(req.body?.name || "").trim().toLowerCase();
+    const template = String(req.body?.template || "").slice(0, 6000);
+    const styles = await callBot("commands:styles:set", [name, template], 12000);
+    res.json({ success: true, styles });
+  } catch (e: any) {
+    res.status(503).json({ success: false, error: e?.message || "No se pudo guardar el estilo. Comprueba que el bot esté conectado." });
+  }
 });
 
 router.get("/subbot/:subbotId", isAuthenticated, async (req: any, res: any) => {
@@ -40,15 +53,15 @@ router.get("/subbot/:subbotId", isAuthenticated, async (req: any, res: any) => {
   if (!subbot) {
     return res.status(404).render("error", { title: "No Encontrado", error: "Sub-Bot no encontrado.", user: req.user });
   }
+  if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) {
+    return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso.", user: req.user });
+  }
   const commands = await getCommandsBySubBot(req.params.subbotId);
   const installed = await getInstalledCommands(req.params.subbotId);
-  
-  res.render("commands/list", {
-    title: `Comandos: ${subbot.name}`,
-    subbot,
-    commands,
-    installed,
-  });
+  let liveCommands: any[] = [];
+  let botOnline = false;
+  try { liveCommands = await callBot("commands:list", [], 12000); botOnline = true; } catch {}
+  res.render("commands/list", { title: `Comandos: ${subbot.name}`, subbot, commands, installed, liveCommands, botOnline });
 });
 
 router.get("/subbot/:subbotId/create", isAuthenticated, async (req: any, res: any) => {
