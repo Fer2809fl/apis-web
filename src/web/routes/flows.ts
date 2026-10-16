@@ -180,22 +180,18 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
 router.post("/:id/sync", isAuthenticated, async (req: any, res: any) => {
   try {
     const flow = await getCommand(String(req.params.id));
-    if (!flow || flow.response_type !== "flow") {
-      req.session.error = "No se encontró el flujo que quieres sincronizar.";
-      return res.redirect("/flows");
-    }
-    if (!canAccessResource(flow, req.user)) {
-      return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para sincronizar este flujo.", user: req.user });
-    }
-    const runtime = await installSavedFlow(String(flow.id));
-    if (runtime.live) req.session.success = `El flujo "${flow.name}" quedó instalado y activo en el bot.`;
-    else if (runtime.saved) req.session.error = "El flujo se guardó en el servidor del bot, pero no se pudo activar en caliente. Revisa los logs del bot.";
-    else req.session.error = "No se pudo sincronizar: comprueba que el bot esté conectado a la web.";
+    if (!flow || flow.response_type !== "flow") { req.session.error = "No se encontró el flujo."; return res.redirect("/flows"); }
+    if (!canAccessResource(flow, req.user)) return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para sincronizar este flujo.", user: req.user });
+    const targetSubbotId = String(req.body.subbotId || "");
+    if (!targetSubbotId) { req.session.error = "Selecciona el bot donde quieres sincronizar este comando."; return res.redirect("/flows"); }
+    const targetSubbot = await getSubBot(targetSubbotId);
+    if (!targetSubbot || !canAccessResource(targetSubbot, req.user)) { req.session.error = "El bot seleccionado no existe o no pertenece a tu cuenta."; return res.redirect("/flows"); }
+    const runtime = await installSavedFlow(String(flow.id), targetSubbotId);
+    if (runtime.live) req.session.success = "El comando " + flow.name + " se sincronizó en " + targetSubbot.name + ".";
+    else if (runtime.saved) req.session.error = "El comando se guardó, pero " + targetSubbot.name + " no confirmó la activación en caliente. Revisa los logs del bot.";
+    else req.session.error = "No se pudo sincronizar en " + targetSubbot.name + ". Comprueba que el bot esté conectado a la web.";
     return res.redirect("/flows");
-  } catch (err: any) {
-    req.session.error = err?.message || "No se pudo sincronizar el flujo.";
-    return res.redirect("/flows");
-  }
+  } catch (err: any) { req.session.error = err && err.message ? err.message : "No se pudo sincronizar el flujo."; return res.redirect("/flows"); }
 });
 
 router.post("/:id/delete", isAuthenticated, async (req: any, res: any) => {
