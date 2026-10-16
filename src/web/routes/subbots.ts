@@ -97,7 +97,7 @@ router.get("/:id", isAuthenticated, async (req: any, res: any) => {
   let publicCommands: any[] = [];
   try {
     const live = await tryCallBot("commands:list", []);
-    if (Array.isArray(live)) {
+    if (Array.isArray(live) && live.length > 0) {
       publicCommands = live.filter((cmd: any) => {
         if (!cmd || typeof cmd !== "object" || !String(cmd.name || "").trim()) return false;
         const category = String(cmd.category || cmd.group || "").toLowerCase();
