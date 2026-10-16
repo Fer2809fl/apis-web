@@ -11,11 +11,11 @@ function canAccessResource(resource: any, user: any): boolean {
   return !!resource && (String(resource.user_id) === String(user?.id) || !!user?.is_admin);
 }
 
-async function installSavedFlow(flowId: string): Promise<{ saved: boolean; live: boolean; online: boolean }> {
+async function installSavedFlow(flowId: string, targetSubbotId?: string): Promise<{ saved: boolean; live: boolean; online: boolean }> {
   const flow = await getCommand(flowId);
   if (!flow || flow.response_type !== "flow") throw new Error("Flujo guardado no encontrado.");
   const flowData = JSON.parse(flow.response_content);
-  const subbot = await getSubBot(flow.subbot_id);
+  const subbot = await getSubBot(targetSubbotId || flow.subbot_id);
   const { generatePluginFromFlow } = await import("../../services/botServices.js");
   const plugin = generatePluginFromFlow(flowData, flow.name, subbot?.prefix || ".", subbot?.session_id || "", { level: flowData.permissions || "all", premium: false }, flow.description || "", flowData.variables || {});
   return installPlugin(plugin.fileName, plugin.code);
