@@ -21,6 +21,19 @@ updateCommand
 import { isAuthenticated } from "../middleware/auth.js";
 
 const router: any = Router();
+async function getCommandCatalog(subbotId: string): Promise<{ commands: any[]; botOnline: boolean }> {
+  let runtimeCommands: any[] = [];
+  let botOnline = false;
+  try { runtimeCommands = await callBot("commands:list", [], 12000); botOnline = true; } catch {}
+  const custom = await getCommandsBySubBot(subbotId);
+  const seen = new Set(runtimeCommands.map((c: any) => String(c.name || "").toLowerCase()));
+  const customOnly = custom.filter((c: any) => !seen.has(String(c.name || "").toLowerCase())).map((c: any) => ({
+    name: c.name, aliases: String(c.aliases || "").split(",").map((x: string) => x.trim()).filter(Boolean),
+    description: c.description || "Comando personalizado", category: "personalizados", source: "web", id: c.id, response_type: c.response_type
+  }));
+  return { commands: [...runtimeCommands, ...customOnly], botOnline };
+}
+
 
 router.get("/", isAuthenticated, async (req: any, res: any) => {
   const subbots = await getSubBotsByUser((req.user as any).id);
@@ -57,9 +70,9 @@ router.get("/subbot/:subbotId/live", isAuthenticated, async (req: any, res: any)
   const subbot = await getSubBot(req.params.subbotId);
   if (!subbot || (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin)) return res.status(403).json({ success: false, error: "No tienes permiso." });
   try {
-    const commands = await callBot("commands:list", [], 12000);
-    res.json({ success: true, commands, updatedAt: new Date().toISOString() });
-  } catch (e: any) { res.status(503).json({ success: false, error: e?.message || "El bot está desconectado." }); }
+    const catalog = await getCommandCatalog(req.params.subbotId);
+    res.json({ success: true, commands: catalog.commands, botOnline: catalog.botOnline, updatedAt: new Date().toISOString() });
+  } catch (e: any) { res.status(503).json({ success: false, error: e?.message || "No se pudo actualizar la lista." }); }
 });
 router.get("/subbot/:subbotId", isAuthenticated, async (req: any, res: any) => {
   const subbot = await getSubBot(req.params.subbotId);
@@ -71,10 +84,8 @@ router.get("/subbot/:subbotId", isAuthenticated, async (req: any, res: any) => {
   }
   const commands = await getCommandsBySubBot(req.params.subbotId);
   const installed = await getInstalledCommands(req.params.subbotId);
-  let liveCommands: any[] = [];
-  let botOnline = false;
-  try { liveCommands = await callBot("commands:list", [], 12000); botOnline = true; } catch {}
-  res.render("commands/list", { title: `Comandos: ${subbot.name}`, subbot, commands, installed, liveCommands, botOnline });
+  const catalog = await getCommandCatalog(req.params.subbotId);
+  res.render("commands/list", { title: `Comandos: ${subbot.name}`, subbot, commands, installed, liveCommands: catalog.commands, botOnline: catalog.botOnline });
 });
 
 router.get("/subbot/:subbotId/create", isAuthenticated, async (req: any, res: any) => {
