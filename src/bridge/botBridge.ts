@@ -19,7 +19,7 @@ import { setMainBotInfo } from "./mainBot.js";
 
 const DB_ALLOWED = new Set([
   "getAllSubBots", "getSubBot", "updateSubBot", "incrementSubBotStat",
-  "getCommandByName", "getCommandsBySubBot", "updateCommand", "logCommandAction",
+  "getCommandByName", "getCommandsBySubBot", "updateCommand", "logCommandAction", "claimActiveBotToken",
 ]);
 
 let botSocket: Socket | null = null;
@@ -55,8 +55,14 @@ export function initBotBridge(io: Server): void {
     socket.on("db", async (req: { fn: string; args?: any[] }, ack?: (r: any) => void) => {
       try {
         if (!DB_ALLOWED.has(req?.fn)) throw new Error(`Función no permitida: ${req?.fn}`);
-        const mod: any = await import("../web/db/database.js");
-        const out = await mod[req.fn](...(req.args || []));
+        let out: any;
+        if (req.fn === "claimActiveBotToken") {
+          const pairing: any = await import("../web/services/pairingTokens.js");
+          out = await pairing.claimActiveBotToken(...(req.args || []));
+        } else {
+          const mod: any = await import("../web/db/database.js");
+          out = await mod[req.fn](...(req.args || []));
+        }
         ack?.({ ok: true, data: out ?? null });
       } catch (e: any) {
         ack?.({ ok: false, error: e?.message || String(e) });
