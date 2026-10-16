@@ -11,88 +11,174 @@ let schemaReady: Promise<any> | null = null;
 
 async function getTokenDb() {
   const pool = await getPgPool();
-  if (!pool) throw new Error("MCP necesita la base PostgreSQL configurada para guardar las conexiones de forma segura.");
-  if (!schemaReady) schemaReady = pool.query(`
-    CREATE TABLE IF NOT EXISTS asta_mcp_tokens (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      token_hash TEXT NOT NULL UNIQUE,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      last_used_at TIMESTAMPTZ,
-      revoked_at TIMESTAMPTZ
-    )
-  `).then(async () => {
-    await pool.query("ALTER TABLE asta_mcp_tokens ENABLE ROW LEVEL SECURITY");
-    const roles = await pool.query("SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')");
-    for (const row of roles.rows) {
-      if (row.rolname === "anon" || row.rolname === "authenticated") {
-        await pool.query(`REVOKE ALL ON TABLE asta_mcp_tokens FROM ${row.rolname}`);
-      }
-    }
-  }).catch((e: any) => { schemaReady = null; throw e; });
+  if (!pool) throw new Error("MCP necesita la base PostgreSQL configurada.");
+  if (!schemaReady) schemaReady = (async () => {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS asta_mcp_oauth_clients (
+        client_id TEXT PRIMARY KEY,
+        client_name TEXT NOT NULL,
+        redirect_uris JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS asta_mcp_oauth_codes (
+        code_hash TEXT PRIMARY KEY,
+        client_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        redirect_uri TEXT NOT NULL,
+        code_challenge TEXT NOT NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS asta_mcp_oauth_tokens (
+        access_token_hash TEXT PRIMARY KEY,
+        refresh_token_hash TEXT UNIQUE,
+        client_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
+        revoked_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_used_at TIMESTAMPTZ
+      );
+    `);
+    await pool.query("CREATE INDEX IF NOT EXISTS asta_mcp_oauth_codes_expiry_idx ON asta_mcp_oauth_codes (expires_at)");
+    await pool.query("CREATE INDEX IF NOT EXISTS asta_mcp_oauth_tokens_user_idx ON asta_mcp_oauth_tokens (user_id)");
+  })().catch((e: any) => { schemaReady = null; throw e; });
   await schemaReady;
   return pool;
 }
 
+const publicBase = (req: any) => {
+  const configured = String(process.env.BASE_URL || "").trim().replace(/\\/+$/, "");
+  return configured || `${req.protocol}://${req.get("host")}`;
+};
+
 router.get("/", isAuthenticated, async (req: any, res: any) => {
+  res.render("mcp/index", {
+    title: "Conectar Claude y otras IA",
+    mcpEndpoint: `${publicBase(req)}/mcp/server`,
+    issuer: publicBase(req)
+  });
+});
+
+router.post("/register", async (req: any, res: any) => {
   try {
+    const clientName = String(req.body?.client_name || req.body?.clientName || "Cliente MCP").trim().slice(0, 100);
+    const redirectUris = req.body?.redirect_uris;
+    if (!clientName || !Array.isArray(redirectUris) || redirectUris.length < 1 || redirectUris.length > 20 ||
+        redirectUris.some((uri: any) => typeof uri !== "string" || uri.length > 2048 || !/^https:\/\//i.test(uri) && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\\//i.test(uri))) {
+      return res.status(400).json({ error: "invalid_client_metadata", error_description: "Se requiere client_name y redirect_uris HTTPS válidas (localhost se permite para desarrollo)." });
+    }
     const pool = await getTokenDb();
-    const result = await pool.query(
-      "SELECT id, name, created_at, last_used_at, revoked_at FROM asta_mcp_tokens WHERE user_id = $1 ORDER BY created_at DESC",
-      [String(req.user.id)]
-    );
-    res.render("mcp/index", { title: "Conexiones MCP", tokens: result.rows, freshToken: req.session.mcpFreshToken || null, mcpEndpoint: `${req.protocol}://${req.get("host")}/mcp/server` });
-    delete req.session.mcpFreshToken;
+    const clientId = crypto.randomBytes(24).toString("base64url");
+    await pool.query("INSERT INTO asta_mcp_oauth_clients (client_id, client_name, redirect_uris) VALUES ($1, $2, $3::jsonb)", [clientId, clientName, JSON.stringify([...new Set(redirectUris)])]);
+    return res.status(201).json({
+      client_id: clientId,
+      client_name: clientName,
+      redirect_uris: [...new Set(redirectUris)],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"]
+    });
   } catch (e: any) {
-    res.status(503).render("error", { title: "MCP no disponible", error: e?.message || "No se pudo preparar el sistema MCP.", user: req.user });
+    return res.status(503).json({ error: "server_error", error_description: e?.message || "No se pudo registrar el cliente OAuth." });
   }
 });
 
-router.post("/tokens", isAuthenticated, async (req: any, res: any) => {
+router.get("/authorize", async (req: any, res: any, next: any) => {
   try {
-    const name = String(req.body.name || "Mi conexión MCP").trim().slice(0, 60) || "Mi conexión MCP";
+    const clientId = String(req.query.client_id || "");
+    const redirectUri = String(req.query.redirect_uri || "");
+    const responseType = String(req.query.response_type || "");
+    const codeChallenge = String(req.query.code_challenge || "");
+    const challengeMethod = String(req.query.code_challenge_method || "");
+    const state = String(req.query.state || "");
+    if (responseType !== "code" || !clientId || !redirectUri || !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge) || challengeMethod !== "S256") {
+      return res.status(400).send("Solicitud OAuth inválida. Se requiere Authorization Code con PKCE S256.");
+    }
     const pool = await getTokenDb();
-    const token = "asta_mcp_" + crypto.randomBytes(32).toString("base64url");
-    await pool.query(
-      "INSERT INTO asta_mcp_tokens (id, user_id, name, token_hash) VALUES ($1, $2, $3, $4)",
-      [`mcp-${uuidv4()}`, String(req.user.id), name, hashToken(token)]
-    );
-    req.session.mcpFreshToken = token;
-    req.session.success = "Conexión MCP creada. Copia el token ahora; no se volverá a mostrar.";
-    res.redirect("/mcp");
+    const result = await pool.query("SELECT client_name, redirect_uris FROM asta_mcp_oauth_clients WHERE client_id = $1", [clientId]);
+    const client = result.rows[0];
+    const redirects = client?.redirect_uris;
+    if (!client || !Array.isArray(redirects) || !redirects.includes(redirectUri)) return res.status(400).send("Cliente OAuth o dirección de retorno no registrados.");
+    if (!req.isAuthenticated()) {
+      req.session.returnTo = req.originalUrl;
+      return res.redirect("/auth/login");
+    }
+    const csrf = crypto.randomBytes(24).toString("base64url");
+    req.session.mcpOAuthPending = { clientId, redirectUri, codeChallenge, state, clientName: client.client_name, csrf };
+    return res.send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autorizar conexión MCP</title><body style="margin:0;background:#0b1020;color:#eef2ff;font:16px system-ui;display:grid;min-height:100vh;place-items:center;padding:20px;box-sizing:border-box"><main style="max-width:480px;width:100%;box-sizing:border-box;background:#141b2d;border:1px solid #303a52;border-radius:22px;padding:26px"><p style="color:#a78bfa;font-weight:800;letter-spacing:.08em">AUTORIZACIÓN MCP</p><h1 style="font-size:26px">Conectar ${String(client.client_name).replace(/[&<>"']/g,(x:string)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]!))}</h1><p>La aplicación solicita permiso para utilizar herramientas de tu cuenta de Asta Bot, incluidos tus Sub-Bots y flujos.</p><p>Cuenta: <strong>${String(req.user.username).replace(/[&<>"]/g,(x:string)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]!))}</strong></p><p>Solo podrá acceder a los datos permitidos por las herramientas MCP. Puedes revocar el acceso cerrando la conexión desde la aplicación cliente o desde la configuración de MCP.</p><form method="post" action="/mcp/authorize/decision"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="approve" style="width:100%;padding:14px;border:0;border-radius:12px;background:#7c5cff;color:white;font-weight:800;font-size:16px">Autorizar conexión</button><button name="decision" value="deny" style="width:100%;padding:13px;margin-top:10px;border:1px solid #46516b;border-radius:12px;background:transparent;color:#eef2ff;font-weight:700">Cancelar</button></form></main></body></html>`);
+  } catch (e) { next(e); }
+});
+
+router.post("/authorize/decision", isAuthenticated, async (req: any, res: any) => {
+  try {
+    const pending = req.session.mcpOAuthPending;
+    if (!pending || !req.body?.csrf || !crypto.timingSafeEqual(Buffer.from(String(req.body.csrf)), Buffer.from(String(pending.csrf)))) return res.status(400).send("La autorización expiró. Vuelve a conectar desde Claude.");
+    delete req.session.mcpOAuthPending;
+    const pool = await getTokenDb();
+    const result = await pool.query("SELECT redirect_uris FROM asta_mcp_oauth_clients WHERE client_id = $1", [pending.clientId]);
+    if (!result.rows[0] || !result.rows[0].redirect_uris.includes(pending.redirectUri)) return res.status(400).send("Cliente OAuth inválido.");
+    if (req.body.decision !== "approve") {
+      const denied = new URL(pending.redirectUri);
+      denied.searchParams.set("error", "access_denied");
+      if (pending.state) denied.searchParams.set("state", pending.state);
+      return res.redirect(denied.toString());
+    }
+    const code = crypto.randomBytes(32).toString("base64url");
+    await pool.query("INSERT INTO asta_mcp_oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, expires_at) VALUES ($1,$2,$3,$4,$5,now()+interval '5 minutes')",
+      [hashToken(code), pending.clientId, String(req.user.id), pending.redirectUri, pending.codeChallenge]);
+    const target = new URL(pending.redirectUri);
+    target.searchParams.set("code", code);
+    if (pending.state) target.searchParams.set("state", pending.state);
+    return res.redirect(target.toString());
   } catch (e: any) {
-    req.session.error = e?.message || "No se pudo crear la conexión MCP.";
-    res.redirect("/mcp");
+    return res.status(500).send("No se pudo completar la autorización OAuth.");
   }
 });
 
-router.post("/tokens/:id/revoke", isAuthenticated, async (req: any, res: any) => {
+router.post("/token", async (req: any, res: any) => {
   try {
     const pool = await getTokenDb();
-    await pool.query(
-      "UPDATE asta_mcp_tokens SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL",
-      [String(req.params.id), String(req.user.id)]
-    );
-    req.session.success = "Token revocado.";
+    const grantType = String(req.body?.grant_type || "");
+    const clientId = String(req.body?.client_id || "");
+    if (grantType === "authorization_code") {
+      const code = String(req.body?.code || "");
+      const redirectUri = String(req.body?.redirect_uri || "");
+      const verifier = String(req.body?.code_verifier || "");
+      if (!clientId || !code || !redirectUri || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return res.status(400).json({ error: "invalid_request" });
+      const result = await pool.query("DELETE FROM asta_mcp_oauth_codes WHERE code_hash = $1 AND client_id = $2 AND redirect_uri = $3 AND expires_at > now() RETURNING *", [hashToken(code), clientId, redirectUri]);
+      const grant = result.rows[0];
+      const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+      if (!grant || grant.code_challenge !== challenge) return res.status(400).json({ error: "invalid_grant", error_description: "El código expiró o la verificación PKCE no coincide." });
+      const accessToken = crypto.randomBytes(32).toString("base64url");
+      const refreshToken = crypto.randomBytes(48).toString("base64url");
+      await pool.query("INSERT INTO asta_mcp_oauth_tokens (access_token_hash,refresh_token_hash,client_id,user_id,expires_at) VALUES ($1,$2,$3,$4,now()+interval '1 hour')", [hashToken(accessToken),hashToken(refreshToken),clientId,grant.user_id]);
+      return res.json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, refresh_token: refreshToken, scope: "mcp" });
+    }
+    if (grantType === "refresh_token") {
+      const refreshToken = String(req.body?.refresh_token || "");
+      const result = await pool.query("SELECT * FROM asta_mcp_oauth_tokens WHERE refresh_token_hash = $1 AND client_id = $2 AND revoked_at IS NULL LIMIT 1", [hashToken(refreshToken), clientId]);
+      const grant = result.rows[0];
+      if (!grant) return res.status(400).json({ error: "invalid_grant" });
+      const accessToken = crypto.randomBytes(32).toString("base64url");
+      await pool.query("UPDATE asta_mcp_oauth_tokens SET access_token_hash = $1, expires_at = now()+interval '1 hour' WHERE refresh_token_hash = $2", [hashToken(accessToken), hashToken(refreshToken)]);
+      return res.json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, refresh_token: refreshToken, scope: "mcp" });
+    }
+    return res.status(400).json({ error: "unsupported_grant_type" });
   } catch (e: any) {
-    req.session.error = e?.message || "No se pudo revocar el token.";
+    return res.status(503).json({ error: "server_error", error_description: e?.message || "El servicio OAuth no está disponible." });
   }
-  res.redirect("/mcp");
 });
 
 async function authenticate(req: any) {
-  const match = String(req.headers.authorization || "").match(/^Bearer\s+(\S+)$/i);
-  if (!match || !match[1].startsWith("asta_mcp_")) return null;
+  const match = String(req.headers.authorization || "").match(/^Bearer\\s+(\\S+)$/i);
+  if (!match) return null;
   const pool = await getTokenDb();
-  const result = await pool.query(
-    "SELECT id, user_id, name FROM asta_mcp_tokens WHERE token_hash = $1 AND revoked_at IS NULL LIMIT 1",
-    [hashToken(match[1])]
-  );
+  const result = await pool.query("SELECT client_id, user_id FROM asta_mcp_oauth_tokens WHERE access_token_hash = $1 AND revoked_at IS NULL AND expires_at > now() LIMIT 1", [hashToken(match[1])]);
   const token = result.rows[0];
   if (!token) return null;
-  await pool.query("UPDATE asta_mcp_tokens SET last_used_at = now() WHERE id = $1", [token.id]);
-  return { id: String(token.id), userId: String(token.user_id), name: String(token.name) };
+  await pool.query("UPDATE asta_mcp_oauth_tokens SET last_used_at = now() WHERE access_token_hash = $1", [hashToken(match[1])]);
+  return { id: String(token.client_id), userId: String(token.user_id), name: String(token.client_id) };
 }
 
 const tools = [
@@ -117,7 +203,11 @@ router.post("/server", async (req: any, res: any) => {
   try { token = await authenticate(req); } catch (e: any) {
     return res.status(503).json(rpcError(req.body?.id, -32000, e?.message || "MCP no disponible"));
   }
-  if (!token) return res.status(401).json(rpcError(req.body?.id, -32001, "Token MCP inválido o revocado"));
+  if (!token) {
+    const resourceMetadata = `${publicBase(req)}/.well-known/oauth-protected-resource/mcp/server`;
+    res.setHeader("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadata}"`);
+    return res.status(401).json(rpcError(req.body?.id, -32001, "Inicia sesión y autoriza esta conexión MCP con OAuth."));
+  }
   const body = req.body || {};
   if (body.jsonrpc !== "2.0" || typeof body.method !== "string") {
     return res.status(400).json(rpcError(body.id, -32600, "Solicitud JSON-RPC inválida"));
@@ -211,8 +301,10 @@ router.post("/server", async (req: any, res: any) => {
   }
 });
 
-router.get("/server", (_req: any, res: any) => {
-  res.status(405).json({ error: "Usa POST /mcp/server con JSON-RPC y Authorization: Bearer <token>." });
+router.get("/server", async (req: any, res: any) => {
+  const resourceMetadata = `${publicBase(req)}/.well-known/oauth-protected-resource/mcp/server`;
+  res.setHeader("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadata}"`);
+  res.status(401).json({ error: "authorization_required", message: "Este servidor MCP requiere autorización OAuth." });
 });
 
 export default router;
