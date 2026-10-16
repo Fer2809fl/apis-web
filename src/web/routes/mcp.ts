@@ -196,9 +196,8 @@ router.post("/server", async (req: any, res: any) => {
   }
 });
 
-router.get("/", async (req: any, res: any) => {
-  if (req.accepts("html")) return res.redirect("/mcp");
-  res.status(405).json({ error: "Usa POST /mcp con JSON-RPC y Authorization: Bearer <token>." });
+router.get("/server", (_req: any, res: any) => {
+  res.status(405).json({ error: "Usa POST /mcp/server con JSON-RPC y Authorization: Bearer <token>." });
 });
 
 export default router;
