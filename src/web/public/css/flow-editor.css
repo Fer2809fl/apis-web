@@ -393,6 +393,17 @@ body.is-connecting .canvas-node:hover { border-color: var(--success); }
 .node-delete-btn:hover { transform: scale(1.2); }
 .canvas-node:hover .node-delete-btn, .canvas-node.selected .node-delete-btn { display: flex; }
 
+.node-connect-btn {
+  position: absolute; top: -9px; right: 16px;
+  width: 22px; height: 22px; display: none; align-items: center; justify-content: center;
+  border: 2px solid var(--bg-canvas); border-radius: 50%;
+  background: var(--accent-2, #3b82f6); color: #fff; font-size: .55rem; cursor: pointer; z-index: 20;
+  transition: transform .2s var(--spring);
+}
+.node-connect-btn:hover { transform: scale(1.2); background: #2563eb; }
+.canvas-node:hover .node-connect-btn, .canvas-node.selected .node-connect-btn { display: flex; }
+body.is-connecting .canvas-node.connect-target { outline: 2px dashed var(--success); outline-offset: 2px; }
+
 /* Conexiones */
 .edge { fill: none; stroke-width: 2.6; stroke-linecap: round; opacity: .85; transition: opacity .2s, stroke-width .2s; }
 .edge-glow { fill: none; stroke-width: 7; stroke-linecap: round; opacity: .14; }
@@ -705,6 +716,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0 8px 0 0; accent-co
   .status-toast-container { left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); align-items: stretch; max-width: none; }
   .canvas-placeholder { width: 78%; }
   .node-delete-btn { display: flex; width: 26px; height: 26px; top: -11px; right: -11px; font-size: .7rem; }
+  .node-connect-btn { display: flex; width: 26px; height: 26px; top: -11px; right: 20px; font-size: .7rem; }
   .node-port { width: 16px; height: 16px; }
   .node-port-input { top: -9px; }
   .node-port-output { bottom: -9px; }
