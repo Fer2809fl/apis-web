@@ -79,6 +79,7 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
     const nodes = parsedFlow.nodes;
     const edges = parsedFlow.edges || [];
     const permissions = parsedFlow.permissions || "all";
+    const scope = parsedFlow.scope || "both";
     
     if (!name || !nodes || nodes.length === 0) {
       return res.status(400).json({ success: false, error: "Nombre y nodos son obligatorios" });
@@ -88,6 +89,7 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
       nodes,
       edges,
       permissions,
+      scope,
       variables: parsedFlow.variables || {},
       version: "2.0"
     });
@@ -484,7 +486,7 @@ router.post("/test", isAuthenticated, async (req: any, res: any) => {
     }
 
     const parsedEdges = edges || [];
-    const targets = new Set(parsedEdges.map((e: any) => e.target));
+    const targets = new Set(parsedEdges.map((e: any) => e.target || e.to));
     const roots = nodes.filter((n: any) => !targets.has(n.id));
 
     res.json({
