@@ -337,72 +337,54 @@
   </div>
 </div>
 
-<!-- Story Creator: redesigned from scratch -->
+<!-- Creador de estados estilo WhatsApp -->
 <div class="modal-overlay" id="storyModal" style="display:none" onclick="if(event.target===this)closeStoryCreator()">
-  <section class="story-composer-v3" role="dialog" aria-modal="true" aria-labelledby="storyComposerTitle" onclick="event.stopPropagation()">
-    <header class="story-composer-head">
-      <div class="story-composer-heading">
-        <span class="story-composer-kicker">ASTA SOCIAL · MOMENTOS</span>
-        <h3 id="storyComposerTitle">Crear historia</h3>
-        <p>Comparte algo de tu día con tus amigos.</p>
-      </div>
-      <button class="story-composer-close" type="button" onclick="closeStoryCreator()" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+  <section class="wa-status-composer" role="dialog" aria-modal="true" aria-labelledby="storyComposerTitle" onclick="event.stopPropagation()">
+    <header class="wa-status-head">
+      <button type="button" class="wa-status-back" onclick="closeStoryCreator()" aria-label="Volver"><i class="fas fa-arrow-left"></i></button>
+      <div><h3 id="storyComposerTitle">Añadir estado</h3><p>Comparte una actualización</p></div>
+      <button type="button" class="wa-status-close" onclick="closeStoryCreator()" aria-label="Cerrar"><i class="fas fa-times"></i></button>
     </header>
-    <div class="story-composer-layout">
-      <div class="story-stage-column">
-        <div class="story-stage-label"><span>VISTA PREVIA</span><span class="story-live-dot">EN VIVO</span></div>
-        <div class="sc-preview story-stage-v3" id="scPreview" style="background:linear-gradient(145deg,#6d5dfc,#b04bdb)">
-          <span class="story-stage-hint" id="storyStageHint"><i class="fas fa-sparkles"></i> Tu momento empieza aquí</span>
+    <div class="wa-status-body">
+      <div class="wa-status-preview-wrap">
+        <div class="wa-status-preview" id="scPreview">
+          <span class="story-stage-hint" id="storyStageHint">Escribe un estado</span>
           <span class="sc-preview-text" id="scPreviewText">¿Qué estás pensando?</span>
-          <span class="story-stage-footer"><i class="fas fa-clock"></i> Desaparece en 24 horas</span>
+          <div class="wa-audio-preview" id="storyAudioPreview" style="display:none"><i class="fas fa-music"></i><span id="storyAudioTitle">Canción seleccionada</span><small>Estado de música</small></div>
+          <span class="wa-status-preview-footer"><i class="far fa-clock"></i> Disponible durante 24 horas</span>
         </div>
-        <div class="story-stage-tip"><i class="fas fa-lightbulb"></i><span>Consejo: usa una foto o un video para darle vida a tu historia.</span></div>
       </div>
-      <div class="story-editor-column">
-        <div class="story-editor-section">
-          <label class="story-field-label" for="storyContent">Escribe algo</label>
-          <textarea id="storyContent" rows="3" maxlength="500" placeholder="Comparte tu momento..." oninput="updateStoryPreview()"></textarea>
-          <div class="story-input-footer"><span>Tu texto aparece en la vista previa</span><span id="storyCharCount">0 / 500</span></div>
-          <div class="sc-emoji-bar story-emoji-v3" id="emojiBar">
-            <button class="sc-emoji-btn" type="button" onclick="addEmoji('✨')" aria-label="Añadir destellos">✨</button>
-            <button class="sc-emoji-btn" type="button" onclick="addEmoji('❤️')" aria-label="Añadir corazón">❤️</button>
-            <button class="sc-emoji-btn" type="button" onclick="addEmoji('🔥')" aria-label="Añadir fuego">🔥</button>
-            <button class="sc-emoji-btn" type="button" onclick="addEmoji('😂')" aria-label="Añadir risa">😂</button>
-            <button class="sc-emoji-btn" type="button" onclick="addEmoji('🌙')" aria-label="Añadir luna">🌙</button>
-            <button class="sc-emoji-btn" type="button" onclick="addEmoji('🎉')" aria-label="Añadir celebración">🎉</button>
-          </div>
+      <div class="wa-status-tools">
+        <div class="wa-status-tabs" role="group" aria-label="Tipo de estado">
+          <button type="button" class="wa-status-tab active" data-mode="text" onclick="setStoryMode('text',this)"><i class="fas fa-font"></i><span>Texto</span></button>
+          <button type="button" class="wa-status-tab" data-mode="photo" onclick="setStoryMode('photo',this)"><i class="fas fa-camera"></i><span>Foto/video</span></button>
+          <button type="button" class="wa-status-tab" data-mode="music" onclick="setStoryMode('music',this)"><i class="fas fa-music"></i><span>Música</span></button>
         </div>
-        <div class="story-editor-section">
-          <div class="story-field-label">Añade una foto o video</div>
-          <label class="story-upload-tile" for="storyImage" id="storyUploadTile">
-            <span class="story-upload-icon"><i class="fas fa-cloud-arrow-up"></i></span>
-            <span class="story-upload-copy"><strong>Elige desde tu dispositivo</strong><small>Fotos y videos · toca para seleccionar</small></span>
-            <i class="fas fa-chevron-right story-upload-chevron"></i>
-          </label>
-          <input type="file" id="storyImage" accept="image/*,video/mp4,video/webm,video/quicktime" onchange="previewStoryImage(this)" class="story-file-input">
+        <label class="wa-status-label" for="storyContent">Añade un comentario</label>
+        <textarea id="storyContent" rows="3" maxlength="500" placeholder="Escribe una actualización..." oninput="updateStoryPreview()"></textarea>
+        <div class="story-input-footer"><span>Máximo 500 caracteres</span><span id="storyCharCount">0 / 500</span></div>
+        <div class="wa-status-media-box" id="storyMediaPicker">
+          <label class="wa-status-pick" for="storyImage"><i class="fas fa-photo-film"></i><span><strong id="storyPickTitle">Seleccionar foto o video</strong><small id="storyPickHint">Elige un archivo de tu dispositivo</small></span><i class="fas fa-chevron-right"></i></label>
+          <input type="file" id="storyImage" accept="image/*,video/mp4,video/webm,video/quicktime,audio/*,.mp3,.m4a,.aac,.ogg,.wav,.opus" onchange="previewStoryImage(this)" class="story-file-input">
           <div id="storyMediaName" class="story-media-name" aria-live="polite"></div>
-          <button type="button" id="removeStoryMediaBtn" class="story-remove-media" style="display:none" onclick="removeStoryMedia()"><i class="fas fa-trash-can"></i> Quitar archivo</button>
+          <button type="button" id="removeStoryMediaBtn" class="story-remove-media" style="display:none" onclick="removeStoryMedia()"><i class="fas fa-times"></i> Quitar archivo</button>
         </div>
-        <div class="story-editor-section story-background-section">
-          <div class="story-field-label">Elige un fondo</div>
-          <div class="sc-bg-options story-swatches-v3" id="bgOptions">
-            <button class="sc-bg-opt active" type="button" aria-label="Violeta" data-bg="linear-gradient(145deg,#6d5dfc,#b04bdb)" style="background:linear-gradient(145deg,#6d5dfc,#b04bdb)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-            <button class="sc-bg-opt" type="button" aria-label="Azul" data-bg="linear-gradient(145deg,#1687ff,#35d0dc)" style="background:linear-gradient(145deg,#1687ff,#35d0dc)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-            <button class="sc-bg-opt" type="button" aria-label="Rosa" data-bg="linear-gradient(145deg,#ff5f9e,#8b5cf6)" style="background:linear-gradient(145deg,#ff5f9e,#8b5cf6)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-            <button class="sc-bg-opt" type="button" aria-label="Atardecer" data-bg="linear-gradient(145deg,#ff9f43,#ee4266)" style="background:linear-gradient(145deg,#ff9f43,#ee4266)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-            <button class="sc-bg-opt" type="button" aria-label="Verde" data-bg="linear-gradient(145deg,#00b894,#00cec9)" style="background:linear-gradient(145deg,#00b894,#00cec9)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-            <button class="sc-bg-opt" type="button" aria-label="Noche" data-bg="linear-gradient(145deg,#22243b,#10121d)" style="background:linear-gradient(145deg,#22243b,#10121d)" onclick="selectStoryBg(this)"><span class="check">✓</span></button>
-          </div>
+        <div class="wa-status-colors" id="bgOptions" aria-label="Fondos de estado">
+          <button type="button" class="sc-bg-opt active" data-bg="#075e54" style="background:#075e54" aria-label="Verde" onclick="selectStoryBg(this)"></button>
+          <button type="button" class="sc-bg-opt" data-bg="#1769aa" style="background:#1769aa" aria-label="Azul" onclick="selectStoryBg(this)"></button>
+          <button type="button" class="sc-bg-opt" data-bg="#7b2d8b" style="background:#7b2d8b" aria-label="Morado" onclick="selectStoryBg(this)"></button>
+          <button type="button" class="sc-bg-opt" data-bg="#b44536" style="background:#b44536" aria-label="Rojo" onclick="selectStoryBg(this)"></button>
+          <button type="button" class="sc-bg-opt" data-bg="#263238" style="background:#263238" aria-label="Oscuro" onclick="selectStoryBg(this)"></button>
+          <button type="button" class="sc-bg-opt" data-bg="#008577" style="background:#008577" aria-label="Verde azulado" onclick="selectStoryBg(this)"></button>
         </div>
-        <div class="story-composer-actions">
-          <button type="button" class="story-cancel-btn" onclick="closeStoryCreator()">Cancelar</button>
-          <button type="button" id="publishStoryBtn" class="story-publish-btn" onclick="publishStory()"><i class="fas fa-paper-plane"></i><span>Compartir historia</span></button>
+        <div class="wa-status-actions">
+          <button type="button" class="wa-status-cancel" onclick="closeStoryCreator()">Cancelar</button>
+          <button type="button" id="publishStoryBtn" class="wa-status-publish" onclick="publishStory()"><i class="fas fa-paper-plane"></i><span>Compartir estado</span></button>
         </div>
       </div>
     </div>
   </section>
 </div>
-
 <style>
 .feed-comment { position: relative; padding-right: 36px; }
 .feed-comment-delete {
@@ -939,27 +921,52 @@ function removeStoryMedia() {
   previewStoryImage(input);
 }
 
+let storyMode = 'text';
+function setStoryMode(mode, button) {
+  storyMode = mode;
+  document.querySelectorAll('.wa-status-tab').forEach(el => el.classList.toggle('active', el === button));
+  const title = document.getElementById('storyPickTitle');
+  const hint = document.getElementById('storyPickHint');
+  const picker = document.getElementById('storyMediaPicker');
+  if (title) title.textContent = mode === 'music' ? 'Seleccionar canción o audio' : mode === 'photo' ? 'Seleccionar foto o video' : 'Añadir foto, video o música (opcional)';
+  if (hint) hint.textContent = mode === 'music' ? 'MP3, M4A, AAC, OGG, WAV y otros formatos de audio' : 'Elige un archivo de tu dispositivo';
+  if (picker) picker.classList.toggle('music-mode', mode === 'music');
+  const input = document.getElementById('storyImage');
+  if (input) input.accept = mode === 'music' ? 'audio/*,.mp3,.m4a,.aac,.ogg,.wav,.opus' : mode === 'photo' ? 'image/*,video/mp4,video/webm,video/quicktime' : 'image/*,video/mp4,video/webm,video/quicktime,audio/*,.mp3,.m4a,.aac,.ogg,.wav,.opus';
+  if (mode === 'music' && input?.files?.[0] && !input.files[0].type.startsWith('audio/')) { input.value = ''; previewStoryImage(input); }
+  updateStoryPreview();
+}
 function previewStoryImage(input) {
   const file = input.files && input.files[0];
   const preview = document.getElementById('scPreview');
   const name = document.getElementById('storyMediaName');
   const removeBtn = document.getElementById('removeStoryMediaBtn');
-  preview.querySelectorAll('video.sc-preview-video').forEach(el => el.remove());
-  if (!file) { storyPreviewFile = null; if (name) name.textContent = ''; if (removeBtn) removeBtn.style.display = 'none'; preview.classList.remove('has-image'); preview.style.background = storyBg; updateStoryPreview(); return; }
+  preview.querySelectorAll('video.sc-preview-video').forEach(el => { if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.remove(); });
+  preview.querySelectorAll('audio.sc-preview-audio').forEach(el => el.remove());
+  const audioCard = document.getElementById('storyAudioPreview');
+  if (!file) { storyPreviewFile = null; if (name) name.textContent = ''; if (removeBtn) removeBtn.style.display = 'none'; if (audioCard) audioCard.style.display = 'none'; preview.classList.remove('has-image','has-audio'); preview.style.background = storyBg; updateStoryPreview(); return; }
   storyPreviewFile = file; if (name) name.textContent = file.name; if (removeBtn) removeBtn.style.display = 'inline-flex';
-  if (file.type.startsWith('video/')) {
-    preview.style.background = 'linear-gradient(135deg,#111827,#312e81)'; preview.classList.add('has-image');
+  if (file.type.startsWith('audio/')) {
+    preview.style.background = '#075e54'; preview.classList.remove('has-image'); preview.classList.add('has-audio');
+    if (audioCard) { audioCard.style.display = 'flex'; document.getElementById('storyAudioTitle').textContent = file.name.replace(/\.[^.]+$/, ''); }
+    const audio = document.createElement('audio'); audio.className = 'sc-preview-audio'; audio.src = URL.createObjectURL(file); audio.controls = true; audio.preload = 'metadata'; preview.appendChild(audio);
+    if (document.getElementById('storyContent') && !document.getElementById('storyContent').value.trim()) { document.getElementById('storyContent').placeholder = 'Añade un mensaje para tu canción (opcional)...'; }
+  } else if (file.type.startsWith('video/')) {
+    if (audioCard) audioCard.style.display = 'none';
+    preview.style.background = '#111'; preview.classList.add('has-image'); preview.classList.remove('has-audio');
     const video = document.createElement('video'); video.className = 'sc-preview-video'; video.src = URL.createObjectURL(file);
-    video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true; preview.prepend(video); updateStoryPreview();
+    video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true; preview.prepend(video);
   } else {
-    const reader = new FileReader(); reader.onload = function(e) { preview.style.background = 'url(' + e.target.result + ') center/cover no-repeat'; preview.classList.add('has-image'); updateStoryPreview(); }; reader.readAsDataURL(file);
+    if (audioCard) audioCard.style.display = 'none';
+    const reader = new FileReader(); reader.onload = function(e) { preview.style.background = 'url(' + e.target.result + ') center/cover no-repeat'; preview.classList.add('has-image'); preview.classList.remove('has-audio'); updateStoryPreview(); }; reader.readAsDataURL(file);
   }
+  updateStoryPreview();
 }
 
 function updateStoryPreview() {
   const preview = document.getElementById('scPreview');
   const textarea = document.getElementById('storyContent');
-  const text = textarea.value.trim() || '¿Qué estás pensando?';
+  const text = textarea.value.trim() || (storyPreviewFile && storyPreviewFile.type.startsWith('audio/') ? '♫' : '¿Qué estás pensando?');
   const previewText = document.getElementById('scPreviewText');
   const count = document.getElementById('storyCharCount');
   const hint = document.getElementById('storyStageHint');
@@ -968,12 +975,12 @@ function updateStoryPreview() {
   if (hint) hint.style.display = storyPreviewFile ? 'none' : 'flex';
   const glowClassMap = { 'multi': 'neon-glow-multi', 'white': 'neon-glow', 'cyan': 'neon-glow-cyan', 'purple': 'neon-glow-purple', 'pink': 'neon-glow-pink', 'gold': 'neon-glow-gold' };
   previewText.className = 'sc-preview-text ' + (glowClassMap[storyGlow] || 'neon-glow-multi');
-  if (!preview.classList.contains('has-image')) preview.style.background = storyBg;
+  if (!preview.classList.contains('has-image') && !preview.classList.contains('has-audio')) preview.style.background = storyBg;
 }
 function publishStory() {
   const content = document.getElementById('storyContent').value.trim();
   const file = document.getElementById('storyImage')?.files?.[0];
-  if (!content && !file) { showToast('Agrega texto o una foto/video.', 'error'); return; }
+  if (!content && !file) { showToast('Añade texto, una foto, un video o una canción.', 'error'); return; }
   const button = document.getElementById('publishStoryBtn');
   if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Publicando...</span>'; }
   const formData = new FormData();
@@ -982,7 +989,7 @@ function publishStory() {
   fetch('/social/stories', { method: 'POST', body: formData })
     .then(r => { if (!r.ok) throw new Error('No se pudo publicar'); location.reload(); })
     .catch(() => {
-      if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-paper-plane"></i><span>Compartir historia</span>'; }
+      if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-paper-plane"></i><span>Compartir estado</span>'; }
       showToast('No se pudo publicar la historia. Revisa el archivo e inténtalo otra vez.', 'error');
     });
 }
@@ -1057,7 +1064,9 @@ function renderStoryViewer() {
   }
   document.getElementById('sv-progress-bar').innerHTML = progressHtml;
   const contentEl = document.getElementById('sv-content');
-  if (story.image_url && (story.media_type === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(story.image_url))) {
+  if (story.image_url && (story.media_type === 'audio' || /\.(mp3|m4a|aac|ogg|wav|opus)(\?|$)/i.test(story.image_url))) {
+    contentEl.innerHTML = '<div class="sv-audio-story"><div class="sv-audio-art"><i class="fas fa-music"></i></div><div class="sv-audio-name">' + escapeHtml((story.image_url.split('/').pop() || 'Canción').replace(/^\d+-[a-f0-9-]+-/i, '').replace(/\.[^.]+$/, '')) + '</div><audio src="' + escapeHtml(story.image_url) + '" class="sv-audio-player" controls autoplay preload="metadata"></audio></div>';
+  } else if (story.image_url && (story.media_type === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(story.image_url))) {
     contentEl.innerHTML = '<video src="' + escapeHtml(story.image_url) + '" class="sv-image sv-video" controls autoplay playsinline preload="metadata"></video>';
   } else if (story.image_url) { contentEl.innerHTML = '<img src="' + escapeHtml(story.image_url) + '" class="sv-image" alt="">'; }
   else { contentEl.innerHTML = ''; }
