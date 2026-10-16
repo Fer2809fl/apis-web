@@ -126,28 +126,6 @@ router.post("/admin/stories/:id/delete", isAuthenticated, isAdmin, async (req: a
   const ok = await deleteStory(String(req.params.id), uid(req), true);
   req.session.success = ok ? "Historia retirada por moderación." : "No se pudo retirar la historia."; res.redirect("/social#moderacion");
 });
-router.post("/admin/bulk-delete", isAuthenticated, isAdmin, async (req: any, res: any) => {
-  try {
-    const target = req.body?.target === "comments" ? "comments" : "posts";
-    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((v: any) => String(v)).filter((v: string) => v.length > 0 && v.length < 180))].slice(0, 100);
-    if (!ids.length) return res.status(400).json({ ok: false, error: "Selecciona al menos un elemento." });
-    const db = await getDb(); let deleted = 0; db.run("BEGIN");
-    try { for (const id of ids) {
-      if (target === "comments") {
-        const found = db.exec("SELECT post_id FROM post_comments WHERE id = ?", [id]);
-        if (!found.length || !found[0].values.length) continue;
-        const postId = String(found[0].values[0][0]); db.run("DELETE FROM post_comments WHERE id = ?", [id]);
-        db.run("UPDATE social_posts SET comments_count = MAX(0, comments_count - 1) WHERE id = ?", [postId]);
-      } else {
-        const found = db.exec("SELECT id FROM social_posts WHERE id = ?", [id]);
-        if (!found.length || !found[0].values.length) continue;
-        db.run("DELETE FROM post_likes WHERE post_id = ?", [id]); db.run("DELETE FROM post_comments WHERE post_id = ?", [id]);
-        db.run("DELETE FROM post_views WHERE post_id = ?", [id]); db.run("DELETE FROM social_posts WHERE id = ?", [id]);
-      } deleted++;
-    } db.run("COMMIT"); } catch (e) { try { db.run("ROLLBACK"); } catch {} throw e; }
-    await saveNow(); return res.json({ ok: true, deleted, target });
-  } catch (e) { console.error("[Social] bulk delete:", e); return res.status(500).json({ ok: false, error: "No se pudo completar la eliminación por lote." }); }
-});
 router.post("/admin/bulk-censor", isAuthenticated, isAdmin, async (req: any, res: any) => {
   try {
     const target = req.body?.target === "comments" ? "comments" : "posts";
