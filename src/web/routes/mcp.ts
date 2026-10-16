@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 import { getPgPool } from "../db/database.js";
-import { createCommand, createSocialPost, getCommand, getCommandsBySubBot, getDb, getSubBot, getSubBotsByUser, saveNow, updateCommand, updateSubBot } from "../db/database.js";
+import { createCommand, createSocialPost, getCommand, getCommandsBySubBot, getDb, getSubBot, getSubBotsByUser, updateCommand, updateSubBot } from "../db/database.js";
 import { isAuthenticated } from "../middleware/auth.js";
 
 const router: any = Router();
@@ -212,14 +212,13 @@ const tools = [
   { name: "get_subbot", description: "Obtiene los detalles básicos de un Sub-Bot propio por ID.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, required: ["subbotId"], additionalProperties: false } },
   { name: "update_subbot", description: "Actualiza el nombre o prefijo de un Sub-Bot propio. No cambia credenciales ni vinculación.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", maxLength: 80 }, prefix: { type: "string", maxLength: 8 } }, required: ["subbotId"], additionalProperties: false } },
   { name: "list_flows", description: "Lista los flujos de los Sub-Bots propios.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, additionalProperties: false } },
-  { name: "get_flow", description: "Obtiene el contenido completo de un flujo propio (nodos, conexiones, variables y permisos) para revisarlo antes de editarlo.", inputSchema: { type: "object", properties: { flowId: { type: "string" } }, required: ["flowId"], additionalProperties: false } },
+  { name: "get_flow", description: "Obtiene el contenido completo de un flujo propio (nodos, conexiones, variables y permisos).", inputSchema: { type: "object", properties: { flowId: { type: "string" } }, required: ["flowId"], additionalProperties: false } },
   { name: "create_flow", description: "Crea un flujo visual en un Sub-Bot propio. nodes y edges son arrays del editor de flujos.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["subbotId", "name", "nodes"], additionalProperties: false } },
+  { name: "update_flow", description: "Actualiza un flujo propio existente. Solo modifica los campos enviados.", inputSchema: { type: "object", properties: { flowId: { type: "string" }, name: { type: "string", maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["flowId"], additionalProperties: false } },
   { name: "get_my_account", description: "Consulta el perfil básico de la cuenta autorizada sin exponer contraseñas, hashes ni credenciales.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "list_social_posts", description: "Lista las publicaciones propias del usuario conectado, con estado de moderación y tipo de contenido.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false } },
-  { name: "create_social_post", description: "Publica texto en Social con la cuenta conectada. No admite URLs de archivos subidos ni actúa en nombre de otros usuarios.", inputSchema: { type: "object", properties: { content: { type: "string", minLength: 1, maxLength: 3000 } }, required: ["content"], additionalProperties: false } },
-  { name: "list_my_api_keys", description: "Lista metadatos y uso de las API keys propias. Nunca devuelve el valor de la key ni secretos.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "update_flow", description: "Actualiza un flujo propio existente. Solo modifica los campos enviados.", inputSchema: { type: "object", properties: { flowId: { type: "string" }, name: { type: "string", maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["flowId"], additionalProperties: false } }
-
+  { name: "create_social_post", description: "Publica texto en Social con la cuenta conectada. No admite archivos subidos ni actúa en nombre de otros usuarios.", inputSchema: { type: "object", properties: { content: { type: "string", minLength: 1, maxLength: 3000 } }, required: ["content"], additionalProperties: false } },
+  { name: "list_my_api_keys", description: "Lista metadatos y uso de las API keys propias. Nunca devuelve el valor de la key ni secretos.", inputSchema: { type: "object", properties: {}, additionalProperties: false } }
 ];
 
 function rpcResult(id: any, result: any) {
