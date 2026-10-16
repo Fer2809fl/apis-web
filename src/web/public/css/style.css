@@ -4080,3 +4080,10 @@ body {
   .post-media-preview, .post-media-thumb, .feed-post, .sv-overlay, .sv-container, .sv-image { animation: none !important; }
   .stories-bar .story-btn, .story-avatar, .quick-post-btn, .post-media-thumb button { transition: none !important; }
 }
+
+/* Composer previews occupy their own row so attachments remain readable on phones. */
+.quick-post { flex-wrap: wrap; }
+.quick-post .post-media-preview { flex-basis: 100%; }
+.sc-preview-video { z-index: 0; }
+.sc-preview-text { z-index: 1; }
+.sv-content video { position: relative; z-index: 11; pointer-events: auto; }
