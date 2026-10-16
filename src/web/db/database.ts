@@ -285,6 +285,14 @@ function initSchema(database: SqlJsDatabase): void {
   `);
 
   database.run(`
+    CREATE TABLE IF NOT EXISTS command_style_cache (
+      subbot_id TEXT PRIMARY KEY,
+      styles_json TEXT NOT NULL DEFAULT '{}',
+      updated_at DATETIME DEFAULT (datetime('now'))
+    )
+  `);
+
+  database.run(`
     CREATE TABLE IF NOT EXISTS custom_commands (
       id TEXT PRIMARY KEY,
       subbot_id TEXT NOT NULL,
@@ -2300,4 +2308,29 @@ export async function saveCommandCatalogCache(subbotId: string, commands: any[])
     [subbotId, JSON.stringify(safeCommands)]
   );
   await saveNow();
+}
+
+
+export async function getCommandStylesCache(subbotId: string): Promise<{ styles: Record<string, string>; updated_at?: string } | null> {
+  const database = await getDb();
+  try {
+    const result = database.exec("SELECT styles_json, updated_at FROM command_style_cache WHERE subbot_id = ?", [subbotId]);
+    if (!result.length || !result[0].values.length) return null;
+    const row = rowToObj(result[0].columns, result[0].values[0]);
+    const styles = JSON.parse(String(row.styles_json || "{}"));
+    return { styles: styles && typeof styles === "object" && !Array.isArray(styles) ? styles : {}, updated_at: row.updated_at ? String(row.updated_at) : undefined };
+  } catch { return null; }
+}
+
+export async function saveCommandStyleCache(subbotId: string, name: string, template: string): Promise<Record<string, string>> {
+  const database = await getDb();
+  const current = await getCommandStylesCache(subbotId);
+  const styles: Record<string, string> = { ...(current?.styles || {}) };
+  styles[String(name || "").toLowerCase()] = String(template || "");
+  database.run(
+    "INSERT INTO command_style_cache (subbot_id, styles_json, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(subbot_id) DO UPDATE SET styles_json = excluded.styles_json, updated_at = datetime('now')",
+    [subbotId, JSON.stringify(styles)]
+  );
+  await saveNow();
+  return styles;
 }
