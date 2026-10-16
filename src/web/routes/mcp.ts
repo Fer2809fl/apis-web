@@ -374,7 +374,7 @@ router.post("/server", async (req: any, res: any) => {
       if (!ownedIds.has(String(args.subbotId))) throw new Error("Sub-Bot no encontrado o sin permiso.");
       const sb = await getSubBot(String(args.subbotId));
       if (!sb) throw new Error("Sub-Bot no encontrado.");
-      output = await callBot("commands:styles:get", [sb.session_id || sb.phone_number || "main"], 12000);
+      output = await callBot("commands:styles:get", [sb.phone_number || sb.session_id || "main"], 12000);
     } else if (name === "set_command_style") {
       if (!ownedIds.has(String(args.subbotId))) throw new Error("Sub-Bot no encontrado o sin permiso.");
       const sb = await getSubBot(String(args.subbotId));
@@ -382,7 +382,7 @@ router.post("/server", async (req: any, res: any) => {
       const commandName = String(args.name || "").trim().toLowerCase();
       const template = String(args.template || "").slice(0, 6000);
       if (!/^[a-z0-9_-]{1,64}$/i.test(commandName)) throw new Error("Nombre de comando inválido.");
-      output = await callBot("commands:styles:set", [commandName, template, sb.session_id || sb.phone_number || "main"], 12000);
+      output = await callBot("commands:styles:set", [commandName, template, sb.phone_number || sb.session_id || "main"], 12000);
     } else if (name === "list_my_api_keys") {
       const db = await getDb();
       const r = db.exec("SELECT id, name, tier, is_beta, daily_limit, uses_today, usage_date, is_active, last_used, created_at FROM api_keys WHERE user_id = ? ORDER BY created_at DESC LIMIT 100", [token.userId]);
