@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
-import { createSubBot, getAllSubBots, updateSubBot } from "../db/database.js";
+import { createSubBot, getAllSubBots, getUserById, updateSubBot } from "../db/database.js";
 
 type PairingRequest = {
   userId: string;
@@ -39,12 +39,36 @@ export function issueActiveBotToken(userId: string, name: string): { token: stri
 }
 
 /** Invocada solo por el puente autenticado del bot, no directamente por el navegador. */
-export async function claimActiveBotToken(tokenValue: string, subbotPhone: string): Promise<any> {
+export async function claimActiveBotToken(
+  tokenValue: string,
+  subbotPhone: string,
+  senderNumber: string,
+  isGlobalOwner = false,
+): Promise<any> {
   purgeExpired();
   const token = String(tokenValue || "").trim().toUpperCase();
   const item = requests.get(token);
   if (!item || item.status !== "pending" || item.expiresAt <= Date.now()) {
     return { ok: false, error: "Token inválido, vencido o ya utilizado. Genera otro desde la web." };
+  }
+
+  // El dueño normal debe coincidir con el teléfono guardado en la cuenta web que creó el token.
+  // El owner global se autoriza desde el bot y el puente entre bot y web está autenticado.
+  if (!isGlobalOwner) {
+    const sender = cleanPhone(senderNumber);
+    if (!sender) {
+      return { ok: false, error: "No pude identificar tu número de WhatsApp." };
+    }
+    const account = await getUserById(item.userId).catch(() => null);
+    const accountPhone = cleanPhone(account?.phone);
+    if (!accountPhone || sender !== accountPhone) {
+      return {
+        ok: false,
+        error: accountPhone
+          ? "Este token pertenece a otra cuenta web. Usa el WhatsApp registrado en esa cuenta o pide al owner global que lo vincule."
+          : "La cuenta web que generó el token no tiene un teléfono guardado en su perfil. Registra y verifica tu número y genera otro token.",
+      };
+    }
   }
 
   // Bloqueo inmediato para impedir que dos comandos consuman el mismo token a la vez.
