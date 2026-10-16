@@ -13,6 +13,7 @@
       <a href="/commands/style/<%= subbot.id %>" class="btn btn-ghost"><i class="fas fa-wand-magic-sparkles"></i> Editar estilos</a>
       <a href="/flows/create/<%= subbot.id %>" class="btn btn-secondary"><i class="fas fa-diagram-project"></i> Crear flujo</a>
       <a href="/commands/subbot/<%= subbot.id %>/create" class="btn btn-primary"><i class="fas fa-plus"></i> Nuevo Comando</a>
+      <a href="/commands/subbot/<%= subbot.id %>/create" class="btn btn-secondary"><i class="fas fa-circle-plus"></i> Agregar comando creado</a>
     </div>
   </div>
 
@@ -34,9 +35,10 @@
     </div><small id="liveCommandsUpdated" style="display:block;color:var(--text-muted);margin-top:12px"><% if (typeof catalogUpdatedAt !== "undefined" && catalogUpdatedAt) { %>Última sincronización: <%= new Date(catalogUpdatedAt).toLocaleString("es-MX") %><% } else if (!botOnline) { %>Todavía no hay una lista guardada. Conecta el bot una vez para cargar sus comandos públicos.<% } else { %>Catálogo actualizado ahora.<% } %></small>
   </div>
 </section>
-<div class="card">
+<div class="card" id="customCommandsSection">
     <div class="card-header">
       <h2><i class="fas fa-code"></i> Comandos Personalizados</h2>
+      <a href="/commands/subbot/<%= subbot.id %>/create" class="btn btn-sm btn-primary"><i class="fas fa-plus"></i> Agregar comando creado</a>
       <% if (typeof commands !== "undefined") { %>
       <span class="badge badge-primary"><%= commands.length %> comandos</span>
       <% } %>
@@ -592,7 +594,7 @@ function escapeHtml(text) {
 (function(){const panel=document.getElementById("liveCommandsPanel");if(!panel)return;const prefix=<%- JSON.stringify(subbot.prefix || ".") %>;const endpoint="/commands/subbot/<%= subbot.id %>/live";
 function el(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;}
 function render(commands){panel.replaceChildren();if(!Array.isArray(commands)||!commands.length){panel.append(el("p","","No hay comandos en vivo disponibles."));return;}const groups={};commands.forEach(c=>{const cat=c.category||"otros";(groups[cat]||(groups[cat]=[])).push(c);});Object.keys(groups).sort().forEach(cat=>{const section=el("div","live-command-group");section.append(el("h3","",cat));const items=el("div","live-command-items");groups[cat].forEach(cmd=>{const item=el("div","live-command-item");const info=el("div","");info.append(el("code","",prefix+cmd.name),el("p","",cmd.description||"Sin descripción"));if(Array.isArray(cmd.aliases)&&cmd.aliases.length)info.append(el("small","","Alias: "+cmd.aliases.join(", ")));const link=el("a","btn btn-sm btn-ghost");link.href="/commands/style/<%= subbot.id %>?command="+encodeURIComponent(cmd.name);link.title="Personalizar mensaje";link.append(el("i","fas fa-wand-magic-sparkles"),document.createTextNode(" Estilo"));item.append(info,link);items.append(item);});section.append(items);panel.append(section);});}
-async function refresh(){try{const r=await fetch(endpoint,{headers:{"Accept":"application/json"}});const data=await r.json();if(!r.ok||!data.success)throw new Error("offline");render(data.commands);const status=document.getElementById("liveCommandsStatus");status.textContent="Conectado";status.className="badge badge-success";document.getElementById("liveCommandsUpdated").textContent="Sincronizado: "+new Date(data.updatedAt||Date.now()).toLocaleTimeString();}catch(e){const status=document.getElementById("liveCommandsStatus");status.textContent="Sin conexión";status.className="badge badge-warning";}}setInterval(refresh,15000);})();
+async function refresh(){try{const r=await fetch(endpoint,{headers:{"Accept":"application/json"}});const data=await r.json();if(!r.ok||!data.success)throw new Error("offline");if(Array.isArray(data.commands)&&data.commands.length){render(data.commands);}const status=document.getElementById("liveCommandsStatus");const online=data.botOnline!==false;status.textContent=online?"Conectado":"Desconectado · mostrando lista guardada";status.className="badge "+(online?"badge-success":"badge-warning");if(data.updatedAt)document.getElementById("liveCommandsUpdated").textContent="Última lista guardada: "+new Date(data.updatedAt).toLocaleString("es-MX");}catch(e){const status=document.getElementById("liveCommandsStatus");status.textContent="Sin conexión";status.className="badge badge-warning";}}setInterval(refresh,15000);})();
 </script>
 <script>
 (function(){
