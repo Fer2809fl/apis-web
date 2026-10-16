@@ -17,8 +17,8 @@
   </div>
 
   <section class="card live-commands-card">
-  <div class="card-header"><h2><i class="fas fa-satellite-dish"></i> Catálogo del bot en vivo</h2><span class="badge <%= botOnline ? 'badge-success' : 'badge-warning' %>" id="liveCommandsStatus"><%= botOnline ? 'Conectado' : 'Desconectado' %></span></div>
-  <div class="card-body"><p style="color:var(--text-secondary);margin-top:0">Incluye comandos nativos y plugins cargados en el bot, agrupados por sección. La lista se sincroniza automáticamente.</p>
+  <div class="card-header"><h2><i class="fas fa-satellite-dish"></i> Comandos públicos del bot</h2><span class="badge <%= botOnline ? 'badge-success' : 'badge-warning' %>" id="liveCommandsStatus"><%= botOnline ? 'Conectado' : 'Desconectado' %></span></div>
+  <div class="card-body"><p style="color:var(--text-secondary);margin-top:0">Muestra los comandos públicos y plugins del bot. La web guarda la última lista para que siga visible aunque el bot esté desconectado.</p>
     <div class="command-filters">
       <label><span>Buscar comando</span><input id="commandSearch" type="search" placeholder="Ej. menu, ayuda, sorteo…"></label>
       <label><span>Filtrar por categoría</span><select id="commandCategory"><option value="">Todas las categorías</option></select></label>
@@ -31,7 +31,7 @@
       <% liveGroups[cat].forEach(function(cmd){ %><div class="live-command-item"><div><code><%= subbot.prefix %><%= cmd.name %></code><p><%= cmd.description || "Sin descripción" %></p><% if (cmd.aliases && cmd.aliases.length) { %><small>Alias: <%= cmd.aliases.join(", ") %></small><% } %></div><a class="btn btn-sm btn-ghost" href="/commands/style/<%= subbot.id %>?command=<%= encodeURIComponent(cmd.name) %>" title="Personalizar mensaje"><i class="fas fa-wand-magic-sparkles"></i> Estilo</a></div><% }); %>
       </div></div><% }); %>
     <% } else { %><div class="empty-state"><i class="fas fa-plug"></i><h3>Lista en espera</h3><p>Conecta el bot para obtener todos sus comandos en vivo.</p></div><% } %>
-    </div><small id="liveCommandsUpdated" style="display:block;color:var(--text-muted);margin-top:12px"></small>
+    </div><small id="liveCommandsUpdated" style="display:block;color:var(--text-muted);margin-top:12px"><% if (typeof catalogUpdatedAt !== "undefined" && catalogUpdatedAt) { %>Última sincronización: <%= new Date(catalogUpdatedAt).toLocaleString("es-MX") %><% } else if (!botOnline) { %>Todavía no hay una lista guardada. Conecta el bot una vez para cargar sus comandos públicos.<% } else { %>Catálogo actualizado ahora.<% } %></small>
   </div>
 </section>
 <div class="card">
