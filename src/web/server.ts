@@ -24,6 +24,7 @@ import commandRoutes from "./routes/commands.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import flowRoutes from "./routes/flows.js";
 import minecraftRoutes from "./routes/minecraft.js";
+import mcpRoutes from "./routes/mcp.js";
 import mainbotAssets from "./routes/mainbotAssets.js";
 import newsRoutes from "./routes/news.js";
 import profileRoutes from "./routes/profile.js";
@@ -190,6 +191,7 @@ app.use("/social", socialRoutes);
 app.use("/admin", adminRoutes);
 app.use("/news", newsRoutes);
 app.use("/minecraft", minecraftRoutes);
+app.use("/mcp", mcpRoutes);
 
 app.use((_req: any, res: any) => {
   res.status(404).render("error", {
