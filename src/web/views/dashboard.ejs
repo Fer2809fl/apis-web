@@ -1048,7 +1048,7 @@ function renderStoryViewer() {
   if (story.content) {
     const glowClasses = ['glow-multi', 'glow-white', 'glow-cyan', 'glow-purple', 'glow-pink', 'glow-gold'];
     textEl.className = 'sv-text ' + glowClasses[storyIdx % glowClasses.length];
-    textEl.innerHTML = story.content; textEl.style.display = 'block';
+    textEl.textContent = story.content; textEl.style.display = 'block';
   } else { textEl.style.display = 'none'; }
   document.getElementById('sv-counter').textContent = storyIdx + 1 + ' / ' + total;
   requestAnimationFrame(() => {
