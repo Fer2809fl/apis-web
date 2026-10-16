@@ -52,11 +52,36 @@ const publicBase = (req: any) => {
 };
 
 router.get("/", isAuthenticated, async (req: any, res: any) => {
-  res.render("mcp/index", {
-    title: "Conectar Claude y otras IA",
-    mcpEndpoint: `${publicBase(req)}/mcp/server`,
-    issuer: publicBase(req)
-  });
+  try {
+    const pool = await getTokenDb();
+    const result = await pool.query(`
+      SELECT c.client_id, c.client_name, MAX(t.created_at) AS connected_at, MAX(t.last_used_at) AS last_used_at
+      FROM asta_mcp_oauth_tokens t
+      JOIN asta_mcp_oauth_clients c ON c.client_id = t.client_id
+      WHERE t.user_id = $1 AND t.revoked_at IS NULL
+      GROUP BY c.client_id, c.client_name
+      ORDER BY MAX(t.created_at) DESC
+    `, [String(req.user.id)]);
+    res.render("mcp/index", {
+      title: "Conectar Claude y otras IA",
+      mcpEndpoint: `${publicBase(req)}/mcp/server`,
+      issuer: publicBase(req),
+      connections: result.rows
+    });
+  } catch (e: any) {
+    res.status(503).render("error", { title: "MCP no disponible", error: e?.message || "No se pudieron cargar las conexiones MCP.", user: req.user });
+  }
+});
+
+router.post("/connections/:clientId/revoke", isAuthenticated, async (req: any, res: any) => {
+  try {
+    const pool = await getTokenDb();
+    await pool.query("UPDATE asta_mcp_oauth_tokens SET revoked_at = now() WHERE client_id = $1 AND user_id = $2 AND revoked_at IS NULL", [String(req.params.clientId), String(req.user.id)]);
+    req.session.success = "Acceso de la aplicación revocado.";
+  } catch (e: any) {
+    req.session.error = e?.message || "No se pudo revocar la conexión.";
+  }
+  res.redirect("/mcp");
 });
 
 router.post("/register", async (req: any, res: any) => {
