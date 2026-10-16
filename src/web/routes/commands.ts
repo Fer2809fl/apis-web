@@ -29,7 +29,7 @@ function isPublicCommand(cmd: any): boolean {
   const category = String(cmd.category || cmd.group || "").toLowerCase();
   const permissions = Array.isArray(cmd.permissions) ? cmd.permissions.map((x: any) => String(x).toLowerCase()) : [];
   if (cmd.ownerOnly || cmd.devOnly || cmd.developerOnly || cmd.adminOnly || cmd.isPrivate || cmd.private || cmd.isOwnerOnly) return false;
-  if (/(^|[\\s_-])(owner|dev|developer|desarrollador|admin|administrator|privado|private|interno|propietario)([\\s_-]|$)/i.test(category)) return false;
+  if (/(^|[\s_-])(owner|dev|developer|desarrollador|admin|administrator|privado|private|interno|propietario)([\s_-]|$)/i.test(category)) return false;
   if (permissions.some((p: string) => /owner|dev|developer|admin|private|privado|desarrollador|propietario/.test(p))) return false;
   return !!String(cmd.name || "").trim();
 }
