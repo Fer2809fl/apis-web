@@ -210,8 +210,14 @@
     color: var(--text-muted, #64748b);
     margin-bottom: 16px;
   }
+  .apk-install-icon {
+    width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 20px;
+    display: grid; place-items: center; font-size: 2rem; color: #fff;
+    background: linear-gradient(135deg, #22c55e, #059669);
+    box-shadow: 0 10px 28px rgba(5,150,105,.28);
+  }
+  .apk-install-btn { min-width: 180px; justify-content: center; padding: 13px 26px; font-size: .95rem; border-radius: 12px; }
   @media (max-width: 768px) {
-    .platform-cards { grid-template-columns: 1fr; }
     .features-grid { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 480px) {
@@ -234,27 +240,7 @@
   </div>
 </div>
 
-<div class="platform-cards">
-  <div class="platform-card">
-    <div class="platform-icon">📱</div>
-    <h3>Android</h3>
-    <p>Instala como app desde Chrome. Funciona como una aplicación nativa con acceso completo al dashboard.</p>
-    <button class="download-btn download-btn-primary" onclick="showAndroidSteps()">
-      <i class="fas fa-download"></i> Guía de instalación
-    </button>
-  </div>
-  <div class="platform-card">
-    <div class="platform-icon">🍎</div>
-    <h3>iOS (iPhone/iPad)</h3>
-    <p>Agrega a la pantalla de inicio desde Safari. Disfruta de una experiencia similar a una app nativa.</p>
-    <button class="download-btn download-btn-primary" onclick="showiOSSteps()">
-      <i class="fas fa-download"></i> Guía de instalación
-    </button>
-  </div>
-</div>
-
-<div id="install-guide" style="display:none">
-  <div class="steps-section">
+<div class="steps-section">
     <div id="android-steps" style="display:none">
       <h3><i class="fab fa-android" style="color:#3ddc84"></i> Instalación en Android</h3>
       <div class="step-item">
@@ -322,28 +308,12 @@
 </div>
 
 <div class="apk-section">
-  <h3>📦 ¿Quieres una APK real?</h3>
-  <p>Si prefieres una aplicación Android nativa (archivo .apk), puedes generarla fácilmente usando PWABuilder o Bubblewrap. La aplicación cargará tu dashboard automáticamente.</p>
-  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-    <a href="https://pwabuilder.com" target="_blank" class="download-btn download-btn-success">
-      <i class="fas fa-external-link-alt"></i> Generar APK con PWABuilder
-    </a>
-    <button class="download-btn download-btn-secondary" onclick="document.getElementById('pwa-info').style.display = document.getElementById('pwa-info').style.display === 'none' ? 'block' : 'none'">
-      <i class="fas fa-info-circle"></i> ¿Cómo funciona?
-    </button>
-  </div>
-  <div id="pwa-info" style="display:none;margin-top:16px;text-align:left;padding:16px;background:rgba(0,0,0,0.2);border-radius:8px;font-size:0.8rem;color:var(--text-secondary,#94a3b8);line-height:1.5">
-    <p><strong>¿Qué es una PWA?</strong></p>
-    <p>Una Progressive Web App (PWA) es una aplicación web que se comporta como una app nativa. Puedes instalarla en tu dispositivo sin pasar por una tienda de aplicaciones.</p>
-    <p style="margin-top:8px"><strong>Ventajas:</strong></p>
-    <ul style="margin:4px 0 0 16px;padding:0;list-style:none">
-      <li>✅ <strong>Sin descargas pesadas</strong> — Ocupa muy poco espacio</li>
-      <li>✅ <strong>Siempre actualizada</strong> — Carga la última versión del dashboard</li>
-      <li>✅ <strong>Notificaciones</strong> — Compatible con notificaciones push</li>
-      <li>✅ <strong>Offline parcial</strong> — Algunas funciones disponibles sin internet</li>
-      <li>✅ <strong>100% segura</strong> — Se ejecuta en tu navegador, misma seguridad HTTPS</li>
-    </ul>
-  </div>
+  <div class="apk-install-icon"><i class="fab fa-android" aria-hidden="true"></i></div>
+  <h3>Instalar APK</h3>
+  <p>Instala ASTA BOT en tu dispositivo Android.</p>
+  <a href="https://pwabuilder.com" target="_blank" rel="noopener noreferrer" class="download-btn download-btn-success apk-install-btn">
+    <i class="fas fa-download" aria-hidden="true"></i> Instalar
+  </a>
 </div>
 
 <div class="steps-section">
