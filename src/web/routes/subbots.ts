@@ -87,6 +87,9 @@ router.get("/:id", isAuthenticated, async (req: any, res: any) => {
   if (!subbot) {
     return res.status(404).render("error", { title: "No Encontrado", error: "Sub-Bot no encontrado.", user: req.user });
   }
+  if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) {
+    return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para ver este Sub-Bot.", user: req.user });
+  }
   const commands = await getCommandsBySubBot(subbot.id);
   let stats = null;
   try {
