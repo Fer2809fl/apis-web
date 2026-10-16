@@ -2053,7 +2053,13 @@ function startTutorial() {
     _tut.paused = !_tut.paused;
     const icon = document.getElementById("tut-pause-icon");
     if (icon) icon.className = _tut.paused ? "fas fa-play" : "fas fa-pause";
-    if (_tut.paused) { tutClearAuto(); window.speechSynthesis?.pause(); }\n    else { window.speechSynthesis?.resume(); if (!window.speechSynthesis?.speaking) tutSpeakCurrentLesson(); }
+    if (_tut.paused) {
+      tutClearAuto();
+      window.speechSynthesis?.pause();
+    } else {
+      window.speechSynthesis?.resume();
+      if (!window.speechSynthesis?.speaking) tutSpeakCurrentLesson();
+    }
   };
   window.startStep = window.tutGo;
   tutRenderStep();
