@@ -35,7 +35,7 @@ router.get("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
   let liveCommands: any[] = [];
   let commandStyles: Record<string, string> = {};
   let botOnline = false;
-  try { liveCommands = await callBot("commands:list", [], 12000); commandStyles = await callBot("commands:styles:get", [], 12000); botOnline = true; } catch {}
+  try { liveCommands = await callBot("commands:list", [], 12000); commandStyles = await callBot("commands:styles:get", [subbot.session_id || subbot.phone_number || "main"], 12000); botOnline = true; } catch {}
   res.render("commands/style", { title: `Estilos de comandos: ${subbot.name}`, subbot, commands, liveCommands, commandStyles, botOnline });
 });
 
@@ -46,7 +46,8 @@ router.post("/style/:subbotId", isAuthenticated, async (req: any, res: any) => {
     if (subbot.user_id !== (req.user as any).id && !(req.user as any).is_admin) return res.status(403).json({ success: false, error: "No tienes permiso." });
     const name = String(req.body?.name || "").trim().toLowerCase();
     const template = String(req.body?.template || "").slice(0, 6000);
-    const styles = await callBot("commands:styles:set", [name, template], 12000);
+    const subbot = await getSubBot(req.params.subbotId);
+    const styles = await callBot("commands:styles:set", [name, template, subbot.session_id || subbot.phone_number || "main"], 12000);
     res.json({ success: true, styles });
   } catch (e: any) {
     res.status(503).json({ success: false, error: e?.message || "No se pudo guardar el estilo. Comprueba que el bot esté conectado." });
