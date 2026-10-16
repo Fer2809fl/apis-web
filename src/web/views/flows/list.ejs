@@ -70,6 +70,11 @@
               <a href="/flows/edit/<%= flow.id %>" class="fl-btn fl-btn-primary fl-btn-sm" title="Editar flujo">
                 <i class="fas fa-pen-to-square"></i> Editar
               </a>
+              <form action="/flows/<%= flow.id %>/sync" method="POST" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerHTML='<i class=&quot;fas fa-spinner fa-spin&quot;></i> Sincronizando…'">
+                <button type="submit" class="fl-btn fl-btn-soft fl-btn-sm" title="Enviar este flujo al bot sin duplicarlo">
+                  <i class="fas fa-rotate"></i> Sincronizar bot
+                </button>
+              </form>
               <span class="fl-dl" role="group" aria-label="Descargar">
                 <a href="/flows/<%= flow.id %>/download/js" class="fl-chip is-js" title="Descargar .js (ESM)"><i class="fas fa-download"></i> JS</a>
                 <a href="/flows/<%= flow.id %>/download/ts" class="fl-chip is-ts" title="Descargar .ts"><i class="fas fa-download"></i> TS</a>
@@ -120,6 +125,39 @@
         <p>Crea flujos visuales tipo n8n. Conecta nodos, APIs, condiciones y más.</p>
         <a href="#crear" class="fl-btn fl-btn-primary"><i class="fas fa-plus"></i> Crear mi primer flujo</a>
       </div>
+    <% } %>
+  </section>
+
+  <!-- ─── Comandos ya creados ─── -->
+  <% var _commands = (typeof commands !== "undefined" && commands) ? commands : []; %>
+  <section class="fl-existing-commands">
+    <div class="fl-toolbar">
+      <h2 class="fl-section-title"><i class="fas fa-terminal" style="color:var(--fl-brand)"></i> Comandos ya creados <% if (_commands.length) { %><small><%= _commands.length %></small><% } %></h2>
+      <a href="/commands" class="fl-btn fl-btn-soft"><i class="fas fa-sliders"></i> Gestionar todos</a>
+    </div>
+    <% if (_commands.length) { %>
+      <div class="fl-grid">
+        <% _commands.forEach(function(cmd, idx) { %>
+          <article class="fl-card" style="--i:<%= Math.min(idx, 8) %>" data-name="<%= String(cmd.subbot_prefix || '') + String(cmd.name || '') %> <%= cmd.subbot_name || '' %>">
+            <div class="fl-card-main">
+              <div class="fl-card-top">
+                <div class="fl-card-ico"><i class="fas fa-terminal"></i></div>
+                <div class="fl-card-id">
+                  <code class="fl-card-name"><%= cmd.subbot_prefix %><%= cmd.name %></code>
+                  <div class="fl-badges"><span class="fl-badge"><%= cmd.response_type || "text" %></span><span class="fl-badge"><%= cmd.subbot_name %></span></div>
+                </div>
+              </div>
+              <p class="fl-card-desc"><%= cmd.description || "Comando personalizado" %></p>
+            </div>
+            <div class="fl-actions">
+              <a href="/commands/<%= cmd.id %>/edit" class="fl-btn fl-btn-primary fl-btn-sm"><i class="fas fa-pen"></i> Editar comando</a>
+              <a href="/commands/subbot/<%= cmd.subbot_id %>" class="fl-btn fl-btn-soft fl-btn-sm"><i class="fas fa-robot"></i> Ver en el bot</a>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } else { %>
+      <div class="fl-note"><i class="fas fa-circle-info"></i><span>Aún no hay comandos personalizados. Los comandos que crees desde aquí o desde Gestionar comandos aparecerán en esta lista.</span></div>
     <% } %>
   </section>
 
