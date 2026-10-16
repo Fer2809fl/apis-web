@@ -146,11 +146,16 @@ app.use(passport.initialize());
 app.use(passport.session());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(fileUpload({
-  createParentPath: true,
-  limits: { fileSize: 300 * 1024 * 1024 },
-  abortOnLimit: true,
-}));
+// Multer procesa las cargas de /social. No ejecutar express-fileupload antes:
+ // ambos leen el mismo multipart stream y el primero deja al segundo sin archivo.
+app.use((req: any, res: any, next: any) => {
+  if (req.path === "/social" || req.path.startsWith("/social/")) return next();
+  return fileUpload({
+    createParentPath: true,
+    limits: { fileSize: 300 * 1024 * 1024 },
+    abortOnLimit: true,
+  })(req, res, next);
+});
 app.use(express.static(path.join(__dirname, "public")));
 // Archivos subidos que ya no están en el disco (deploy nuevo): se sirven desde PostgreSQL
 app.use("/uploads", uploadsFallback);
