@@ -134,7 +134,11 @@
 
             <div class="feed-post-body">
               <% if (post.image_url) { %>
-                <img src="<%= post.image_url %>" class="feed-post-image" alt="" onerror="this.style.display='none'">
+                <% if (post.media_type === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(post.image_url)) { %>
+                  <video src="<%= post.image_url %>" class="feed-post-image" controls playsinline preload="metadata"></video>
+                <% } else { %>
+                  <img src="<%= post.image_url %>" class="feed-post-image" alt="" loading="lazy" onerror="this.style.display='none'">
+                <% } %>
               <% } %>
               <div class="feed-post-text"><%- post.rendered_content || post.content %></div>
             </div>
