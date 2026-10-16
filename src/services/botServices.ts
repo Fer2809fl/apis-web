@@ -717,10 +717,9 @@ function buildExecutionOrder(
     visit(root.id);
   }
 
+  // Recorre también componentes desconectados y ciclos completos.
   for (const node of nodes) {
-    if (!visited.has(node.id)) {
-      order.push(node);
-    }
+    if (!visited.has(node.id)) visit(node.id);
   }
 
   return order;
@@ -961,6 +960,45 @@ function generateNodeCode(
         p + "}";
     }
 
+    case "send_location": {
+      const latitude = Number(c.latitude);
+      const longitude = Number(c.longitude);
+      const locationName = replaceVariables(c.name || "Ubicación", variables);
+      const address = replaceVariables(c.address || "", variables);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+        return p + "await sock.sendMessage(m.key.remoteJid, { text: \"❌ La ubicación necesita latitud y longitud válidas.\" });";
+      }
+      return p + "// Enviar ubicación de WhatsApp\n" +
+        p + "await sock.sendMessage(m.key.remoteJid, { location: { degreesLatitude: " + latitude + ", degreesLongitude: " + longitude + ", name: " + JSON.stringify(locationName) + ", address: " + JSON.stringify(address) + " } });";
+    }
+
+    case "send_buttons": {
+      const body = replaceVariables(c.message || c.body || "Elige una opción", variables);
+      const footer = replaceVariables(c.footer || "", variables);
+      const buttonRows = Array.isArray(c.buttons) ? c.buttons : [];
+      const buttonsJson = JSON.stringify(buttonRows.slice(0, 3).map((b: any, i: number) => ({ name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: String(b.text || b.title || ("Opción " + (i + 1))).slice(0, 25), id: String(b.id || b.command || (prefix + "menu")).slice(0, 200) }) })));
+      return p + "// Botones nativos de WhatsApp\n" +
+        p + "const { generateWAMessageFromContent } = await import(\"baileysx\");\n" +
+        p + "const flowButtons = " + buttonsJson + ";\n" +
+        p + "if (!flowButtons.length) { await sock.sendMessage(m.key.remoteJid, { text: " + JSON.stringify(body) + " }); } else {\n" +
+        p + "  const interactive = { body: { text: " + JSON.stringify(body) + " }, footer: { text: " + JSON.stringify(footer) + " }, nativeFlowMessage: { buttons: flowButtons, messageParamsJson: JSON.stringify({}) } };\n" +
+        p + "  const outgoing = generateWAMessageFromContent(m.key.remoteJid, { viewOnceMessage: { message: { messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 1 }, interactiveMessage: interactive } } }, { quoted: m, userJid: sock.user?.id || \"\" });\n" +
+        p + "  if (!outgoing.message) throw new Error(\"No se pudo crear el mensaje con botones\");\n" +
+        p + "  await sock.relayMessage(m.key.remoteJid, outgoing.message, { messageId: outgoing.key.id });\n" +
+        p + "}";
+    }
+
+    case "send_catalog":
+    case "send_product_card": {
+      const imageUrl = replaceVariables(c.imageUrl || c.image || "", variables);
+      const title = replaceVariables(c.title || c.name || "Producto", variables);
+      const caption = replaceVariables(c.caption || c.description || "", variables);
+      const url = replaceVariables(c.url || "", variables);
+      return p + "// Tarjeta visual de imagen y descripción\n" +
+        p + "const cardImageUrl = " + JSON.stringify(imageUrl) + ";\n" +
+        p + "if (cardImageUrl) await sock.sendMessage(m.key.remoteJid, { image: { url: cardImageUrl }, caption: " + JSON.stringify("*" + title + "*\n\n" + caption) + " });\n" +
+        (url ? p + "await sock.sendMessage(m.key.remoteJid, { text: " + JSON.stringify("Ver más: " + url) + " });" : "");
+    }
     case "send_video": {
       const videoUrl = replaceVariables(c.videoUrl || "", variables);
       const caption = replaceVariables(c.caption || "", variables);
