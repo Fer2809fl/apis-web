@@ -11,6 +11,16 @@ function canAccessResource(resource: any, user: any): boolean {
   return !!resource && (String(resource.user_id) === String(user?.id) || !!user?.is_admin);
 }
 
+async function installSavedFlow(flowId: string): Promise<{ saved: boolean; live: boolean; online: boolean }> {
+  const flow = await getCommand(flowId);
+  if (!flow || flow.response_type !== "flow") throw new Error("Flujo guardado no encontrado.");
+  const flowData = JSON.parse(flow.response_content);
+  const subbot = await getSubBot(flow.subbot_id);
+  const { generatePluginFromFlow } = await import("../../services/botServices.js");
+  const plugin = generatePluginFromFlow(flowData, flow.name, subbot?.prefix || ".", subbot?.session_id || "", { level: flowData.permissions || "all", premium: false }, flow.description || "", flowData.variables || {});
+  return installPlugin(plugin.fileName, plugin.code);
+}
+
 router.get("/workspace", isAuthenticated, async (req: any, res: any) => {
   const virtualSubbot = {
     id: "standalone",
@@ -111,7 +121,10 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
         response_content: flowContent,
         response_type: "flow",
       });
-      return res.json({ success: true, id: flowId, flowId });
+      let runtime = { saved: false, live: false, online: false };
+      try { runtime = await installSavedFlow(String(flowId)); }
+      catch (e: any) { console.error("[Flows] Runtime sync after update failed:", e?.message || e); }
+      return res.json({ success: true, id: flowId, flowId, runtime, message: runtime.live ? "Flujo guardado e instalado en el bot." : "Flujo guardado; el bot no confirmó la activación en caliente." });
     }
 
     let targetSubbotId = subbotId;
@@ -147,7 +160,10 @@ router.post("/save", isAuthenticated, async (req: any, res: any) => {
       response_type: "flow",
       response_content: flowContent,
     });
-    return res.json({ success: true, id: newId, flowId: newId });
+    let runtime = { saved: false, live: false, online: false };
+    try { runtime = await installSavedFlow(newId); }
+    catch (e: any) { console.error("[Flows] Runtime sync after create failed:", e?.message || e); }
+    return res.json({ success: true, id: newId, flowId: newId, runtime, message: runtime.live ? "Flujo guardado e instalado en el bot." : "Flujo guardado; el bot no confirmó la activación en caliente." });
   } catch (err: any) {
     console.error("[Flows] Save error:", err);
     return res.status(500).json({ success: false, error: err.message || "Error al guardar" });
