@@ -1,5 +1,6 @@
 import { Router } from "express";
 import crypto from "node:crypto";
+import { v4 as uuidv4 } from "uuid";
 import { getPgPool } from "../db/database.js";
 import { createCommand, getCommand, getCommandsBySubBot, getSubBot, getSubBotsByUser, updateCommand, updateSubBot } from "../db/database.js";
 import { isAuthenticated } from "../middleware/auth.js";
