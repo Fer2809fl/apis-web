@@ -130,13 +130,16 @@ router.get("/authorize", async (req: any, res: any, next: any) => {
       req.session.returnTo = req.originalUrl;
       return res.redirect("/auth/login");
     }
+    if (Number((req.user as any)?.is_admin) !== 1) {
+      return res.status(403).send("Las integraciones MCP están habilitadas únicamente para owners/admins durante la fase privada.");
+    }
     const csrf = crypto.randomBytes(24).toString("base64url");
     req.session.mcpOAuthPending = { clientId, redirectUri, codeChallenge, state, clientName: client.client_name, csrf };
     return res.send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autorizar conexión MCP</title><body style="margin:0;background:#0b1020;color:#eef2ff;font:16px system-ui;display:grid;min-height:100vh;place-items:center;padding:20px;box-sizing:border-box"><main style="max-width:480px;width:100%;box-sizing:border-box;background:#141b2d;border:1px solid #303a52;border-radius:22px;padding:26px"><p style="color:#a78bfa;font-weight:800;letter-spacing:.08em">AUTORIZACIÓN MCP</p><h1 style="font-size:26px">Conectar ${String(client.client_name).replace(/[&<>"']/g,(x:string)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]!))}</h1><p>La aplicación solicita permiso para utilizar herramientas de tu cuenta de Asta Bot, incluidos tus Sub-Bots y flujos.</p><p>Cuenta: <strong>${String(req.user.username).replace(/[&<>"]/g,(x:string)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]!))}</strong></p><p>Solo podrá acceder a los datos permitidos por las herramientas MCP. Puedes revocar el acceso cerrando la conexión desde la aplicación cliente o desde la configuración de MCP.</p><form method="post" action="/mcp/authorize/decision"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="approve" style="width:100%;padding:14px;border:0;border-radius:12px;background:#7c5cff;color:white;font-weight:800;font-size:16px">Autorizar conexión</button><button name="decision" value="deny" style="width:100%;padding:13px;margin-top:10px;border:1px solid #46516b;border-radius:12px;background:transparent;color:#eef2ff;font-weight:700">Cancelar</button></form></main></body></html>`);
   } catch (e) { next(e); }
 });
 
-router.post("/authorize/decision", isAuthenticated, async (req: any, res: any) => {
+router.post("/authorize/decision", isAuthenticated, isAdmin, async (req: any, res: any) => {
   try {
     const pending = req.session.mcpOAuthPending;
     const submittedCsrf = String(req.body?.csrf || "");
@@ -204,6 +207,11 @@ async function authenticate(req: any) {
   const result = await pool.query("SELECT client_id, user_id FROM asta_mcp_oauth_tokens WHERE access_token_hash = $1 AND revoked_at IS NULL AND expires_at > now() LIMIT 1", [hashToken(match[1])]);
   const token = result.rows[0];
   if (!token) return null;
+  // La integración sigue en fase privada: bloquea también los tokens antiguos de cuentas no owner/admin.
+  const accountDb = await getDb();
+  const accountResult = accountDb.exec("SELECT is_admin FROM users WHERE id = ?", [String(token.user_id)]);
+  const isOwnerAccount = !!(accountResult.length && accountResult[0].values.length && Number(accountResult[0].values[0][0]) === 1);
+  if (!isOwnerAccount) return null;
   await pool.query("UPDATE asta_mcp_oauth_tokens SET last_used_at = now() WHERE access_token_hash = $1", [hashToken(match[1])]);
   return { id: String(token.client_id), userId: String(token.user_id), name: String(token.client_id) };
 }
