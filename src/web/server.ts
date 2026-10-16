@@ -191,7 +191,7 @@ app.use("/social", socialRoutes);
 app.use("/admin", adminRoutes);
 app.use("/news", newsRoutes);
 app.use("/minecraft", minecraftRoutes);
-const mcpIssuer = () => String(process.env.BASE_URL || "").trim().replace(/\\/+$/, "");
+const mcpIssuer = () => String(process.env.BASE_URL || "").trim().replace(/\/+$/, "");
 app.get("/.well-known/oauth-authorization-server", (req: any, res: any) => {
   const issuer = mcpIssuer() || `${req.protocol}://${req.get("host")}`;
   res.json({
