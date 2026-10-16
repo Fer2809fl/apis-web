@@ -190,6 +190,9 @@ router.get("/link/:id", isAuthenticated, async (req: any, res: any) => {
   if (!subbot) {
     return res.status(404).render("error", { title: "No Encontrado", error: "Sub-Bot no encontrado.", user: req.user });
   }
+  if (!canAccessResource(subbot, req.user)) {
+    return res.status(403).render("error", { title: "Acceso Denegado", error: "No tienes permiso para vincular este Sub-Bot.", user: req.user });
+  }
   res.render("subbots/link", { title: `Vincular: ${subbot.name}`, subbot, user: (req as any).user });
 });
 
