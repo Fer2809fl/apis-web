@@ -3948,3 +3948,59 @@ body {
 .auth-social{display:flex;gap:10px;}
 @media(max-width:900px){.auth-shell{grid-template-columns:1fr}.auth-hero{min-height:42vh;padding:32px 22px}.auth-panel{padding:24px 16px}.auth-hero-copy{max-width:680px}.auth-core-stage{margin:auto}.auth-status-panel,.auth-barcode{display:none}}
 @media(max-width:480px){.auth-shell{display:block;min-height:100dvh}.auth-hero{min-height:auto;padding:24px 18px 18px}.auth-brand-row{margin-bottom:18px}.auth-core-stage{transform:scale(.78);transform-origin:center top;margin-bottom:-34px}.auth-hero-title{font-size:1.45rem;line-height:1.15}.auth-hero-sub{font-size:.86rem}.auth-panel{padding:10px 12px 28px;background:var(--bg-primary)}.auth-card{border-radius:16px}.auth-header{padding:22px 18px 8px}.auth-body{padding:16px 18px 22px}.auth-footer{padding:14px 18px}.auth-social{flex-direction:column}.btn-social{width:100%;justify-content:center}.g-recaptcha{transform:scale(.77)!important;transform-origin:left top!important;margin-bottom:-8px}}
+
+
+/* ─── Mobile polish: auth and app loading states ─── */
+@media (max-width: 600px) {
+  .auth-shell { display:flex !important; flex-direction:column !important; min-height:100svh !important; }
+  .auth-hero { min-height:0 !important; padding:22px 18px 18px !important; overflow:hidden !important; }
+  .auth-brand-row { margin-bottom:14px !important; gap:9px !important; }
+  .auth-brand-row img { width:30px !important; height:30px !important; object-fit:contain !important; }
+  .auth-core-stage { transform:none !important; margin:0 !important; display:flex !important; flex-direction:column !important; gap:12px !important; }
+  .auth-core-ring { width:76px !important; height:76px !important; margin:0 auto !important; }
+  .auth-core-ring svg { width:76px !important; height:76px !important; display:block !important; }
+  .auth-hero-copy { text-align:center !important; max-width:100% !important; }
+  .auth-hero-eyebrow { font-size:.68rem !important; letter-spacing:.08em !important; }
+  .auth-hero-title { font-size:clamp(1.25rem,5vw,1.6rem) !important; line-height:1.2 !important; margin:7px 0 !important; }
+  .auth-hero-sub { font-size:.82rem !important; line-height:1.45 !important; margin:0 auto !important; max-width:38ch !important; }
+  .auth-status-panel, .auth-barcode { display:none !important; }
+  .auth-panel { display:block !important; padding:0 12px 24px !important; background:var(--bg-primary) !important; }
+  .auth-panel>div { width:100% !important; max-width:460px !important; margin:0 auto !important; }
+  .auth-panel-top { min-height:42px !important; padding:4px 0 8px !important; }
+  .auth-card, .auth-panel .auth-card { width:100% !important; max-width:none !important; margin:0 auto !important; border-radius:18px !important; }
+  .auth-header { padding:18px 18px 8px !important; }
+  .auth-header h1 { font-size:1.35rem !important; line-height:1.25 !important; }
+  .auth-header p { font-size:.85rem !important; }
+  .auth-body { padding:14px 18px 20px !important; }
+  .auth-form { gap:12px !important; }
+  .auth-form .form-group label { font-size:.85rem !important; margin-bottom:6px !important; }
+  .auth-form input { min-height:46px !important; padding:11px 13px !important; font-size:16px !important; }
+  .auth-form .btn { min-height:46px !important; white-space:normal !important; }
+  .auth-footer { padding:13px 16px !important; font-size:.82rem !important; }
+  .auth-social { display:flex !important; flex-direction:column !important; gap:8px !important; }
+  .btn-social { margin-bottom:0 !important; min-height:44px !important; }
+}
+@media (max-width: 360px) {
+  .auth-hero { padding:18px 14px 14px !important; }
+  .auth-panel { padding-left:8px !important; padding-right:8px !important; }
+  .auth-body { padding-left:14px !important; padding-right:14px !important; }
+  .auth-header { padding-left:14px !important; padding-right:14px !important; }
+}
+/* Shared loading UI: only styles existing loader elements; no blocking overlay is created. */
+.app-loader, #app-loader, .loading-screen, .splash-screen {
+  color: var(--text-primary);
+  background: radial-gradient(ellipse at 50% 38%, rgba(99,102,241,.16), transparent 48%), var(--bg-primary);
+}
+.app-loader .spinner, #app-loader .spinner, .loading-screen .spinner, .splash-screen .spinner {
+  border: 3px solid var(--border-color);
+  border-top-color: var(--primary);
+  border-right-color: var(--accent);
+  border-radius: 50%;
+  animation: astaLoadSpin .8s linear infinite;
+}
+.app-loader .loading-text, #app-loader .loading-text, .loading-screen .loading-text, .splash-screen .loading-text {
+  color: var(--text-secondary);
+  font-size: .9rem;
+  letter-spacing: .02em;
+}
+@keyframes astaLoadSpin { to { transform: rotate(360deg); } }
