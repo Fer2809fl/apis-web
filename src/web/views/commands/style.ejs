@@ -1,107 +1,40 @@
 <%- include('../partials/header') %>
-
-<div class="page">
-  <div class="page-header">
-    <div>
-      <h1><i class="fas fa-palette"></i> Diseño de Comandos</h1>
-      <p>Personaliza la apariencia visual de tus comandos</p>
-    </div>
-    <a href="/commands/subbot/<%= subbot.id %>" class="btn btn-ghost">
-      <i class="fas fa-arrow-left"></i> Volver
-    </a>
-  </div>
-
-  <div class="commands-style-grid">
-    <% if (typeof commands !== 'undefined' && commands.length > 0) { %>
-      <% commands.forEach(function(cmd) { %>
-        <div class="style-card" data-cmd-id="<%= cmd.id %>">
-          <div class="style-card-preview">
-            <div class="style-card-icon" style="background:<%= cmd.style_color || '#7c3aed' %>">
-              <i class="fas <%= cmd.style_icon || 'fa-terminal' %>"></i>
-            </div>
-            <div class="style-card-info">
-              <div class="style-card-name"><%= subbot.prefix %><%= cmd.name %></div>
-              <div class="style-card-desc"><%= cmd.description || 'Sin descripción' %></div>
-              <div class="style-card-meta">
-                <span class="badge badge-info"><%= cmd.response_type %></span>
-                <span><i class="fas fa-play"></i> <%= cmd.uses_count || 0 %> usos</span>
-              </div>
-            </div>
-          </div>
-          <div class="style-card-controls">
-            <div class="style-control-group">
-              <label>Color</label>
-              <input type="color" class="style-color-input" value="<%= cmd.style_color || '#2563eb' %>" 
-                     onchange="updateStyle('<%= cmd.id %>','style_color',this.value)">
-            </div>
-            <div class="style-control-group">
-              <label>Ícono</label>
-              <select class="style-icon-select" onchange="updateStyle('<%= cmd.id %>','style_icon',this.value)">
-                <option value="fa-terminal" <%= cmd.style_icon === 'fa-terminal' ? 'selected' : '' %>>⌨️ Terminal</option>
-                <option value="fa-bolt" <%= cmd.style_icon === 'fa-bolt' ? 'selected' : '' %>>⚡ Rayo</option>
-                <option value="fa-star" <%= cmd.style_icon === 'fa-star' ? 'selected' : '' %>>⭐ Estrella</option>
-                <option value="fa-heart" <%= cmd.style_icon === 'fa-heart' ? 'selected' : '' %>>❤️ Corazón</option>
-                <option value="fa-fire" <%= cmd.style_icon === 'fa-fire' ? 'selected' : '' %>>🔥 Fuego</option>
-                <option value="fa-crown" <%= cmd.style_icon === 'fa-crown' ? 'selected' : '' %>>👑 Corona</option>
-                <option value="fa-shield" <%= cmd.style_icon === 'fa-shield' ? 'selected' : '' %>>🛡️ Escudo</option>
-                <option value="fa-wand" <%= cmd.style_icon === 'fa-wand' ? 'selected' : '' %>>🪄 Magia</option>
-              </select>
-            </div>
-          </div>
+<div class="page style-page">
+  <div class="page-header"><div><h1><i class="fas fa-wand-magic-sparkles"></i> Estilos de comandos</h1><p>Elige un comando y escribe el nuevo formato de sus mensajes. Se aplica al bot en caliente.</p></div><a href="/commands/subbot/<%= subbot.id %>" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Volver</a></div>
+  <div class="style-status <%= botOnline ? 'online' : 'offline' %>"><i class="fas <%= botOnline ? 'fa-circle-check' : 'fa-circle-exclamation' %>"></i> <%= botOnline ? 'Bot conectado · lista sincronizada' : 'Bot desconectado · conecta el bot para cargar y guardar estilos' %></div>
+  <div class="style-tip"><strong>Cómo funciona</strong><p>Usa <code>{respuesta}</code> dentro del estilo para conservar la información dinámica del comando. También puedes usar <code>{comando}</code>. Ejemplo:</p><pre>*✦ {comando} ✦*\n\n> {respuesta}\n\n➜ Asta Bot</pre></div>
+  <% const allLive = Array.isArray(liveCommands) ? liveCommands.slice() : []; %>
+  <% const seenNames = new Set(allLive.map(function(c){ return String(c.name || "").toLowerCase(); })); %>
+  <% (commands || []).forEach(function(c){ if (!seenNames.has(String(c.name || "").toLowerCase())) allLive.push({name:c.name, aliases:String(c.aliases || "").split(",").filter(Boolean), description:c.description, category:"personalizados"}); }); %>
+  <% const grouped = {}; allLive.sort(function(a,b){ return String(a.category || "otros").localeCompare(String(b.category || "otros")) || String(a.name).localeCompare(String(b.name)); }).forEach(function(cmd){ const cat = cmd.category || "otros"; (grouped[cat] ||= []).push(cmd); }); %>
+  <% if (allLive.length) { %>
+    <% Object.keys(grouped).forEach(function(category) { %>
+      <section class="style-category"><div class="style-category-heading"><h2><%= category %></h2><span><%= grouped[category].length %> comandos</span></div>
+        <div class="style-command-grid">
+          <% grouped[category].forEach(function(cmd) { const key = String(cmd.name || "").toLowerCase(); const saved = commandStyles && commandStyles[key] ? commandStyles[key] : ""; %>
+            <article class="style-command-card" data-command="<%= key %>">
+              <div class="style-command-top"><div><h3><code><%= subbot.prefix || "." %><%= cmd.name %></code></h3><p><%= cmd.description || "Sin descripción" %></p></div><span class="style-badge"><%= saved ? "Personalizado" : "Original" %></span></div>
+              <label for="style-<%= key %>">Nuevo estilo que quieres poner</label>
+              <textarea id="style-<%= key %>" rows="5" maxlength="6000" placeholder="Escribe el formato del mensaje. Incluye {respuesta}."><%= saved %></textarea>
+              <div class="style-command-actions"><button type="button" class="btn btn-primary" onclick="saveCommandStyle('<%= key %>', this)"><i class="fas fa-floppy-disk"></i> Guardar estilo</button><button type="button" class="btn btn-ghost" onclick="resetCommandStyle('<%= key %>', this)">Restaurar original</button><span class="style-save-state" aria-live="polite"></span></div>
+            </article>
+          <% }); %>
         </div>
-      <% }); %>
-    <% } else { %>
-      <div class="empty-state full-width">
-        <i class="fas fa-palette"></i>
-        <h3>No hay comandos para personalizar</h3>
-        <p>Crea comandos primero para poder personalizar su diseño.</p>
-      </div>
-    <% } %>
-  </div>
+      </section>
+    <% }); %>
+  <% } else { %><div class="empty-state"><i class="fas fa-terminal"></i><h3>No se pudieron cargar los comandos</h3><p>Comprueba que el bot esté conectado a la web y vuelve a cargar esta página.</p></div><% } %>
 </div>
-
 <style>
-.commands-style-grid { display: flex; flex-direction: column; gap: 16px; }
-.style-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius); overflow: hidden; transition: var(--transition); }
-.style-card:hover { border-color: rgba(37,99,235,0.3); }
-.style-card-preview { display: flex; gap: 16px; padding: 20px; align-items: center; }
-.style-card-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem; transition: all 0.3s ease; }
-.style-card-info { flex: 1; }
-.style-card-name { font-weight: 700; font-size: 1.1rem; margin-bottom: 4px; font-family: var(--font-mono); }
-.style-card-desc { color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; }
-.style-card-meta { display: flex; gap: 12px; font-size: 0.8rem; color: var(--text-muted); }
-.style-card-controls { display: flex; gap: 16px; padding: 12px 20px; background: var(--bg-input); border-top: 1px solid var(--border-color); }
-.style-control-group { display: flex; align-items: center; gap: 8px; }
-.style-control-group label { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
-.style-color-input { width: 40px; height: 32px; border: none; border-radius: 6px; cursor: pointer; background: transparent; padding: 0; }
-.style-color-input::-webkit-color-swatch-wrapper { padding: 2px; }
-.style-color-input::-webkit-color-swatch { border-radius: 4px; border: 1px solid var(--border-color); }
-.style-icon-select { padding: 4px 8px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); font-size: 0.8rem; cursor: pointer; }
-.full-width { grid-column: 1 / -1; }
+.style-page{max-width:1150px}.style-status{padding:12px 15px;border-radius:12px;margin:16px 0;font-weight:650;font-size:.9rem}.style-status.online{background:rgba(34,197,94,.1);color:#22c55e}.style-status.offline{background:rgba(245,158,11,.1);color:#f59e0b}.style-tip{padding:18px;border:1px solid var(--border-color);border-radius:16px;background:var(--bg-card);margin-bottom:22px}.style-tip p{color:var(--text-secondary);line-height:1.6}.style-tip pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg-input);padding:12px;border-radius:10px}.style-category{margin:24px 0}.style-category-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.style-category-heading h2{font-size:1.1rem;text-transform:capitalize}.style-category-heading span{color:var(--text-muted);font-size:.85rem}.style-command-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:14px}.style-command-card{min-width:0;padding:17px;border:1px solid var(--border-color);border-radius:16px;background:var(--bg-card)}.style-command-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:14px}.style-command-top h3{margin:0 0 5px}.style-command-top p{margin:0;color:var(--text-secondary);font-size:.87rem;line-height:1.45}.style-command-card label{display:block;font-weight:700;font-size:.88rem;margin:14px 0 7px}.style-command-card textarea{width:100%;box-sizing:border-box;resize:vertical;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border-color);border-radius:10px;padding:12px;font:inherit;line-height:1.5}.style-badge{height:max-content;white-space:nowrap;border-radius:999px;padding:5px 9px;background:var(--bg-input);font-size:.72rem;color:var(--text-secondary)}.style-command-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}.style-save-state{font-size:.82rem;color:var(--text-secondary)}@media(max-width:600px){.style-command-actions button{flex:1}.style-command-card{padding:13px}}
 </style>
-
 <script>
-function updateStyle(cmdId, key, value) {
-  // Update the preview in real-time
-  const card = document.querySelector(`.style-card[data-cmd-id="${cmdId}"]`);
-  if (!card) return;
-  
-  const icon = card.querySelector('.style-card-icon');
-  const iconEl = icon.querySelector('i');
-  
-  if (key === 'style_color') {
-    icon.style.background = value;
-  } else if (key === 'style_icon') {
-    iconEl.className = 'fas ' + value;
-  }
-  
-  // Save to database via API
-  fetch('/api/commands/' + cmdId + '/style', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ [key]: value })
-  }).catch(() => {});
+async function saveCommandStyle(name, button){
+  const card=button.closest(".style-command-card"); const textarea=card.querySelector("textarea"); const state=card.querySelector(".style-save-state");
+  if(textarea.value.trim() && !textarea.value.includes("{respuesta}")){state.textContent="Incluye {respuesta} para conservar el resultado del comando.";return;}
+  button.disabled=true; state.textContent="Guardando…";
+  try{const response=await fetch("/commands/style/<%= subbot.id %>",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,template:textarea.value})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"No se pudo guardar");state.textContent=textarea.value.trim()?"Estilo aplicado en el bot.":"Estilo original restaurado.";const badge=card.querySelector(".style-badge");badge.textContent=textarea.value.trim()?"Personalizado":"Original";}
+  catch(error){state.textContent=error.message||"Error al guardar";}finally{button.disabled=false;}
 }
+function resetCommandStyle(name, button){const card=button.closest(".style-command-card");card.querySelector("textarea").value="";saveCommandStyle(name,button);}
 </script>
-
 <%- include('../partials/footer') %>
