@@ -57,14 +57,14 @@ export async function claimActiveBotToken(
 
   // El dueño normal debe coincidir con el teléfono guardado en la cuenta web que creó el token.
   // El owner global se autoriza desde el bot y el puente entre bot y web está autenticado.
+  const account = await getUserById(item.userId).catch(() => null);
+  const accountPhone = cleanPhone(account?.phone);
   if (!isGlobalOwner) {
     const sender = cleanPhone(senderNumber);
     if (!sender) {
       item.status = "pending";
       return { ok: false, error: "No pude identificar tu número de WhatsApp." };
     }
-    const account = await getUserById(item.userId).catch(() => null);
-    const accountPhone = cleanPhone(account?.phone);
     if (!accountPhone || sender !== accountPhone) {
       item.status = "pending";
       return {
@@ -122,7 +122,7 @@ export async function claimActiveBotToken(
     item.status = "claimed";
     item.subbotId = id;
     item.expiresAt = Date.now() + 10 * 60_000;
-    return { ok: true, subbotId: id, name: item.name };
+    return { ok: true, subbotId: id, name: item.name, ownerPhone: accountPhone };
   } catch {
     item.status = "pending";
     return { ok: false, error: "La base de datos no pudo completar la vinculación. Intenta de nuevo con el mismo token." };
