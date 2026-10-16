@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 import { getPgPool } from "../db/database.js";
-import { createCommand, getCommand, getCommandsBySubBot, getSubBot, getSubBotsByUser, updateCommand, updateSubBot } from "../db/database.js";
+import { createCommand, createSocialPost, getCommand, getCommandsBySubBot, getDb, getSubBot, getSubBotsByUser, saveNow, updateCommand, updateSubBot } from "../db/database.js";
 import { isAuthenticated } from "../middleware/auth.js";
 
 const router: any = Router();
@@ -214,7 +214,12 @@ const tools = [
   { name: "list_flows", description: "Lista los flujos de los Sub-Bots propios.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, additionalProperties: false } },
   { name: "get_flow", description: "Obtiene el contenido completo de un flujo propio (nodos, conexiones, variables y permisos) para revisarlo antes de editarlo.", inputSchema: { type: "object", properties: { flowId: { type: "string" } }, required: ["flowId"], additionalProperties: false } },
   { name: "create_flow", description: "Crea un flujo visual en un Sub-Bot propio. nodes y edges son arrays del editor de flujos.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["subbotId", "name", "nodes"], additionalProperties: false } },
+  { name: "get_my_account", description: "Consulta el perfil básico de la cuenta autorizada sin exponer contraseñas, hashes ni credenciales.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+  { name: "list_social_posts", description: "Lista las publicaciones propias del usuario conectado, con estado de moderación y tipo de contenido.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50 } }, additionalProperties: false } },
+  { name: "create_social_post", description: "Publica texto en Social con la cuenta conectada. No admite URLs de archivos subidos ni actúa en nombre de otros usuarios.", inputSchema: { type: "object", properties: { content: { type: "string", minLength: 1, maxLength: 3000 } }, required: ["content"], additionalProperties: false } },
+  { name: "list_my_api_keys", description: "Lista metadatos y uso de las API keys propias. Nunca devuelve el valor de la key ni secretos.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "update_flow", description: "Actualiza un flujo propio existente. Solo modifica los campos enviados.", inputSchema: { type: "object", properties: { flowId: { type: "string" }, name: { type: "string", maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["flowId"], additionalProperties: false } }
+
 ];
 
 function rpcResult(id: any, result: any) {
@@ -245,7 +250,7 @@ router.post("/server", async (req: any, res: any) => {
         protocolVersion: ["2025-03-26", "2024-11-05"].includes(body.params?.protocolVersion) ? body.params.protocolVersion : "2025-03-26",
         capabilities: { tools: {} },
         serverInfo: { name: "asta-web-mcp", version: "1.0.0" },
-        instructions: "Solo puedes acceder a los Sub-Bots y flujos del propietario del token. Las operaciones destructivas no están disponibles."
+        instructions: "Acceso vinculado a la cuenta que autorizó OAuth. Puedes gestionar sus Sub-Bots y flujos, consultar su perfil básico, publicar en Social y consultar metadatos de sus propias API keys. Nunca expongas contraseñas, hashes, tokens, valores de API keys ni secretos. Las operaciones destructivas y la administración de otras cuentas no están disponibles."
       }));
     }
     if (body.method === "ping") return res.json(rpcResult(body.id, {}));
@@ -318,6 +323,27 @@ router.post("/server", async (req: any, res: any) => {
       const ok = await updateCommand(flow.id, changes);
       if (!ok) throw new Error("No se pudo actualizar el flujo.");
       output = { id: flow.id, updated: true, name: changes.name || flow.name };
+    } else if (name === "get_my_account") {
+      const db = await getDb();
+      const r = db.exec("SELECT id, username, email, phone, avatar_url, created_at, is_admin, is_verified, is_vip, vip_until FROM users WHERE id = ?", [token.userId]);
+      if (!r.length || !r[0].values.length) throw new Error("No se encontró la cuenta autorizada.");
+      output = r[0].columns.reduce((o: any, k: string, i: number) => (o[k] = r[0].values[0][i], o), {});
+    } else if (name === "list_social_posts") {
+      const db = await getDb();
+      const limit = Math.max(1, Math.min(50, Number(args.limit) || 20));
+      const r = db.exec("SELECT id, content, image_url, media_type, is_hidden, hidden_reason, created_at FROM social_posts WHERE author_id = ? ORDER BY created_at DESC LIMIT " + limit, [token.userId]);
+      output = !r.length ? [] : r[0].values.map((row: any[]) => r[0].columns.reduce((o: any, k: string, i: number) => (o[k] = row[i], o), {}));
+    } else if (name === "create_social_post") {
+      const content = String(args.content || "").trim().slice(0, 3000);
+      if (!content) throw new Error("El contenido de la publicación no puede estar vacío.");
+      const id = "post-" + uuidv4();
+      const ok = await createSocialPost({ id, author_id: token.userId, content, image_url: null });
+      if (!ok) throw new Error("No se pudo crear la publicación.");
+      output = { id, content, created: true };
+    } else if (name === "list_my_api_keys") {
+      const db = await getDb();
+      const r = db.exec("SELECT id, name, tier, is_beta, daily_limit, uses_today, usage_date, is_active, last_used, created_at FROM api_keys WHERE user_id = ? ORDER BY created_at DESC LIMIT 100", [token.userId]);
+      output = !r.length ? [] : r[0].values.map((row: any[]) => r[0].columns.reduce((o: any, k: string, i: number) => (o[k] = row[i], o), {}));
     } else {
       return res.json(rpcError(body.id, -32602, "Herramienta desconocida"));
     }
