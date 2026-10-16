@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from "uuid";
 import { getPgPool } from "../db/database.js";
 import { createCommand, createSocialPost, getCommand, getCommandsBySubBot, getDb, getSubBot, getSubBotsByUser, updateCommand, updateSubBot } from "../db/database.js";
 import { isAdmin, isAuthenticated } from "../middleware/auth.js";
+import { callBot } from "../../bridge/botBridge.js";
 
 const router: any = Router();
 const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
@@ -212,6 +213,9 @@ const tools = [
   { name: "get_subbot", description: "Obtiene los detalles básicos de un Sub-Bot propio por ID.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, required: ["subbotId"], additionalProperties: false } },
   { name: "update_subbot", description: "Actualiza el nombre o prefijo de un Sub-Bot propio. No cambia credenciales ni vinculación.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", maxLength: 80 }, prefix: { type: "string", maxLength: 8 } }, required: ["subbotId"], additionalProperties: false } },
   { name: "list_flows", description: "Lista los flujos de los Sub-Bots propios.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, additionalProperties: false } },
+  { name: "list_bot_commands", description: "Lista en tiempo real los comandos nativos y plugins cargados en un Sub-Bot propio, agrupados por categoría.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, required: ["subbotId"], additionalProperties: false } },
+  { name: "get_command_styles", description: "Obtiene los estilos de mensajes personalizados de los comandos del Sub-Bot propio.", inputSchema: { type: "object", properties: { subbotId: { type: "string" } }, required: ["subbotId"], additionalProperties: false } },
+  { name: "set_command_style", description: "Cambia o restaura el estilo del mensaje de un comando de un Sub-Bot propio. template debe incluir {respuesta}; usa cadena vacía para restaurar el mensaje original.", inputSchema: { type: "object", properties: { subbotId: { type: "string" }, name: { type: "string", maxLength: 64 }, template: { type: "string", maxLength: 6000 } }, required: ["subbotId", "name", "template"], additionalProperties: false } },
   { name: "get_flow", description: "Obtiene el contenido completo de un flujo propio (nodos, conexiones, variables y permisos).", inputSchema: { type: "object", properties: { flowId: { type: "string" } }, required: ["flowId"], additionalProperties: false } },
   { name: "create_flow", description: "Crea un flujo en un Sub-Bot propio, en el bot principal de la cuenta o lo replica a todos los Sub-Bots propios. target: subbot (requiere subbotId), main o all. main y all requieren una cuenta owner/admin; all solo actúa sobre Sub-Bots de esa cuenta.", inputSchema: { type: "object", properties: { target: { type: "string", enum: ["subbot", "main", "all"] }, subbotId: { type: "string" }, name: { type: "string", minLength: 1, maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["name", "nodes"], additionalProperties: false } },
   { name: "update_flow", description: "Actualiza un flujo propio existente. Solo modifica los campos enviados.", inputSchema: { type: "object", properties: { flowId: { type: "string" }, name: { type: "string", maxLength: 50 }, description: { type: "string", maxLength: 500 }, nodes: { type: "array", maxItems: 100, items: { type: "object" } }, edges: { type: "array", maxItems: 200, items: { type: "object" } }, permissions: { type: "string" }, scope: { type: "string" }, variables: { type: "object" } }, required: ["flowId"], additionalProperties: false } },
@@ -363,6 +367,22 @@ router.post("/server", async (req: any, res: any) => {
       const ok = await createSocialPost({ id, author_id: token.userId, content, image_url: null });
       if (!ok) throw new Error("No se pudo crear la publicación.");
       output = { id, content, created: true };
+    } else if (name === "list_bot_commands") {
+      if (!ownedIds.has(String(args.subbotId))) throw new Error("Sub-Bot no encontrado o sin permiso.");
+      output = await callBot("commands:list", [], 12000);
+    } else if (name === "get_command_styles") {
+      if (!ownedIds.has(String(args.subbotId))) throw new Error("Sub-Bot no encontrado o sin permiso.");
+      const sb = await getSubBot(String(args.subbotId));
+      if (!sb) throw new Error("Sub-Bot no encontrado.");
+      output = await callBot("commands:styles:get", [sb.session_id || sb.phone_number || "main"], 12000);
+    } else if (name === "set_command_style") {
+      if (!ownedIds.has(String(args.subbotId))) throw new Error("Sub-Bot no encontrado o sin permiso.");
+      const sb = await getSubBot(String(args.subbotId));
+      if (!sb) throw new Error("Sub-Bot no encontrado.");
+      const commandName = String(args.name || "").trim().toLowerCase();
+      const template = String(args.template || "").slice(0, 6000);
+      if (!/^[a-z0-9_-]{1,64}$/i.test(commandName)) throw new Error("Nombre de comando inválido.");
+      output = await callBot("commands:styles:set", [commandName, template, sb.session_id || sb.phone_number || "main"], 12000);
     } else if (name === "list_my_api_keys") {
       const db = await getDb();
       const r = db.exec("SELECT id, name, tier, is_beta, daily_limit, uses_today, usage_date, is_active, last_used, created_at FROM api_keys WHERE user_id = ? ORDER BY created_at DESC LIMIT 100", [token.userId]);
