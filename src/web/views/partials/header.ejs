@@ -156,7 +156,7 @@
         <div class="sidebar-link-icon"><i class="fas fa-plug"></i></div>
         <span>APIs</span>
       </a>
-      <% if (Number(user.is_admin) === 1) { %>
+      <% if (user.is_admin) { %>
       <a href="/mcp" class="sidebar-link <%= path?.startsWith('/mcp') ? 'active' : '' %>">
         <div class="sidebar-link-icon"><i class="fas fa-diagram-project"></i></div>
         <span>Integraciones MCP</span>
