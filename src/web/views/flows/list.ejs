@@ -1,5 +1,7 @@
 <%- include("../partials/header") %>
-<link rel="stylesheet" href="/css/flows.css?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/flows.css?v=3">
 
 <%
   var _flows = (typeof flows !== "undefined" && flows) ? flows : [];
@@ -14,7 +16,7 @@
   <header class="fl-head">
     <div>
       <h1><span class="fl-head-ico"><i class="fas fa-bolt"></i></span> Automatizaciones</h1>
-      <p>Crea flujos visuales tipo n8n para tus Sub-Bots.</p>
+      <p>Crea flujos visuales para tus Sub-Bots, conectando bloques como en n8n.</p>
     </div>
     <a href="#crear" class="fl-btn fl-btn-primary"><i class="fas fa-plus"></i> Nuevo flujo</a>
   </header>
@@ -22,20 +24,28 @@
   <!-- ─── Resumen ─── -->
   <% if (_flows.length > 0) { %>
   <section class="fl-stats" aria-label="Resumen">
-    <div class="fl-stat"><b><%= _flows.length %></b><span>Flujos</span></div>
-    <div class="fl-stat"><b><%= _published %></b><span>Publicados</span></div>
-    <div class="fl-stat"><b><%= _runs %></b><span>Ejecuciones</span></div>
+    <div class="fl-stat"><span class="fl-stat-ico"><i class="fas fa-diagram-project"></i></span><div><b><%= _flows.length %></b><span>Flujos</span></div></div>
+    <div class="fl-stat"><span class="fl-stat-ico"><i class="fas fa-store"></i></span><div><b><%= _published %></b><span>Publicados</span></div></div>
+    <div class="fl-stat"><span class="fl-stat-ico"><i class="fas fa-play"></i></span><div><b><%= _runs %></b><span>Ejecuciones</span></div></div>
   </section>
   <% } %>
 
   <!-- ─── Mis flujos ─── -->
   <section>
-    <h2 class="fl-section-title"><i class="fas fa-diagram-project" style="color:var(--fl-brand)"></i> Mis flujos <% if (_flows.length > 0) { %><small><%= _flows.length %></small><% } %></h2>
+    <div class="fl-toolbar">
+      <h2 class="fl-section-title"><i class="fas fa-diagram-project" style="color:var(--fl-brand)"></i> Mis flujos <% if (_flows.length > 0) { %><small><%= _flows.length %></small><% } %></h2>
+      <% if (_flows.length > 4) { %>
+      <label class="fl-search">
+        <i class="fas fa-magnifying-glass"></i>
+        <input type="search" id="fl-filter" placeholder="Buscar flujo..." autocomplete="off" aria-label="Buscar flujo">
+      </label>
+      <% } %>
+    </div>
 
     <% if (_flows.length > 0) { %>
       <div class="fl-grid">
-        <% _flows.forEach(function (flow) { %>
-          <article class="fl-card">
+        <% _flows.forEach(function (flow, idx) { %>
+          <article class="fl-card" style="--i:<%= Math.min(idx, 8) %>" data-name="<%= String(flow.subbot_prefix || '') + String(flow.name || '') %> <%= flow.subbot_name || '' %>">
             <div class="fl-card-main">
               <div class="fl-card-top">
                 <div class="fl-card-ico"><i class="fas fa-bolt"></i></div>
@@ -57,32 +67,27 @@
             </div>
 
             <div class="fl-actions">
-              <a href="/flows/edit/<%= flow.id %>" class="fl-ico-btn is-edit" title="Editar flujo" aria-label="Editar flujo">
-                <i class="fas fa-pen-to-square"></i>
+              <a href="/flows/edit/<%= flow.id %>" class="fl-btn fl-btn-primary fl-btn-sm" title="Editar flujo">
+                <i class="fas fa-pen-to-square"></i> Editar
               </a>
-              <span class="fl-sep" aria-hidden="true"></span>
-              <a href="/flows/<%= flow.id %>/download/js" class="fl-ico-btn is-js" title="Descargar .js (ESM)" aria-label="Descargar .js">
-                <i class="fab fa-js"></i>
-              </a>
-              <a href="/flows/<%= flow.id %>/download/ts" class="fl-ico-btn is-ts" title="Descargar .ts" aria-label="Descargar .ts">
-                <i class="fas fa-file-code"></i>
-              </a>
-              <a href="/flows/<%= flow.id %>/download/json" class="fl-ico-btn is-json" title="Descargar .json (Manifiesto)" aria-label="Descargar .json">
-                <i class="fas fa-file-lines"></i>
-              </a>
+              <span class="fl-dl" role="group" aria-label="Descargar">
+                <a href="/flows/<%= flow.id %>/download/js" class="fl-chip is-js" title="Descargar .js (ESM)"><i class="fas fa-download"></i> JS</a>
+                <a href="/flows/<%= flow.id %>/download/ts" class="fl-chip is-ts" title="Descargar .ts"><i class="fas fa-download"></i> TS</a>
+                <a href="/flows/<%= flow.id %>/download/json" class="fl-chip is-json" title="Descargar .json (Manifiesto)"><i class="fas fa-download"></i> JSON</a>
+              </span>
               <span class="fl-spacer"></span>
               <% if (flow.is_published) { %>
                 <form action="/flows/<%= flow.id %>/unpublish" method="POST"
                       onsubmit="return confirm('¿Retirar este flujo del Marketplace?')">
                   <button type="submit" class="fl-ico-btn is-warn" title="Retirar del Marketplace" aria-label="Retirar del Marketplace">
-                    <i class="fas fa-store-slash"></i>
+                    <i class="fas fa-eye-slash"></i>
                   </button>
                 </form>
               <% } %>
               <form action="/flows/<%= flow.id %>/delete" method="POST"
                     onsubmit="return confirm('Eliminar este flujo?')">
                 <button type="submit" class="fl-ico-btn is-danger" title="Eliminar" aria-label="Eliminar flujo">
-                  <i class="fas fa-trash"></i>
+                  <i class="fas fa-trash-can"></i>
                 </button>
               </form>
             </div>
@@ -107,6 +112,7 @@
           </article>
         <% }); %>
       </div>
+      <p class="fl-nores" id="fl-nores">No hay flujos con ese nombre.</p>
     <% } else { %>
       <div class="fl-empty">
         <i class="fas fa-bolt"></i>
@@ -199,5 +205,23 @@
     <% } %>
   </section>
 </main>
+
+<script>
+(function () {
+  var input = document.getElementById("fl-filter");
+  if (!input) return;
+  var cards = document.querySelectorAll(".fl-card");
+  var none = document.getElementById("fl-nores");
+  input.addEventListener("input", function () {
+    var q = input.value.trim().toLowerCase(), shown = 0;
+    cards.forEach(function (c) {
+      var ok = !q || (c.getAttribute("data-name") || "").toLowerCase().indexOf(q) !== -1;
+      c.classList.toggle("is-hidden", !ok);
+      if (ok) shown++;
+    });
+    if (none) none.classList.toggle("is-on", shown === 0);
+  });
+})();
+</script>
 
 <%- include("../partials/footer") %>

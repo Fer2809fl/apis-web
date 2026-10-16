@@ -13,1434 +13,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<style>
-* {
-  box-sizing: border-box;
-  font-family: 'Inter', Arial, sans-serif;
-}
-
-:root {
-  --bg-body: #0b0f19;
-  --bg-topbar: #111827;
-  --bg-left: #111827;
-  --bg-right: #111827;
-  --bg-canvas: #0f172a;
-  --bg-node: #111827;
-  --bg-item: #1e293b;
-  --bg-card: #1e293b;
-  --bg-input: #0f172a;
-  --border-color: #263244;
-  --border-light: #334155;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --accent: #2563eb;
-  --accent-hover: #3b82f6;
-  --node-border: #3b82f6;
-  --success: #22c55e;
-  --error: #ef4444;
-  --warning: #f59e0b;
-  --node-event: #3b82f6;
-  --node-action: #22c55e;
-  --node-media: #f59e0b;
-  --node-api: #8b5cf6;
-  --node-ai: #ec4899;
-  --node-logic: #f97316;
-  --node-economy: #f59e0b;
-  --node-database: #06b6d4;
-  --node-groups: #8b5cf6;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-}
-
-body {
-  margin: 0;
-  background: var(--bg-body);
-  color: var(--text-primary);
-  overflow: hidden;
-  font-family: 'Inter', Arial, sans-serif;
-}
-
-/* ─── SCROLLBAR ─── */
-::-webkit-scrollbar { width: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
-
-/* ─── TOPBAR ─── */
-.topbar {
-  height: 56px;
-  background: var(--bg-topbar);
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--border-color);
-  gap: 12px;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 60;
-}
-
-.logo {
-  font-size: 16px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.logo span {
-  color: var(--accent);
-}
-
-.top-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.topbar-btn {
-  background: var(--accent);
-  border: none;
-  color: white;
-  padding: 7px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.8rem;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.15s;
-}
-
-.topbar-btn:hover {
-  background: var(--accent-hover);
-  transform: translateY(-1px);
-}
-
-.topbar-btn-outline {
-  background: transparent;
-  border: 1px solid var(--border-light);
-  color: var(--text-secondary);
-  padding: 7px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.8rem;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.15s;
-}
-
-.topbar-btn-outline:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.topbar-back {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.15s;
-  font-size: 0.9rem;
-}
-
-.topbar-back:hover {
-  background: rgba(255,255,255,0.06);
-  color: var(--text-primary);
-}
-
-.topbar-divider {
-  width: 1px;
-  height: 28px;
-  background: var(--border-color);
-}
-
-.flow-name-input {
-  background: transparent;
-  border: 1px solid transparent;
-  padding: 5px 10px;
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  font-weight: 600;
-  border-radius: 5px;
-  width: 170px;
-  outline: none;
-  transition: all 0.15s;
-}
-
-.flow-name-input:focus {
-  border-color: var(--accent);
-  background: rgba(0,0,0,0.3);
-}
-
-.flow-prefix {
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.95rem;
-}
-
-.node-count-badge {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  padding: 2px 8px;
-  background: var(--bg-item);
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-.desc-input {
-  background: transparent;
-  border: 1px solid transparent;
-  padding: 4px 10px;
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  border-radius: 5px;
-  width: 180px;
-  outline: none;
-  transition: all 0.15s;
-}
-
-.desc-input:focus {
-  border-color: var(--border-color);
-  background: rgba(0,0,0,0.3);
-  color: var(--text-primary);
-}
-
-/* ─── MAIN LAYOUT ─── */
-.editor-wrap {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-body);
-}
-
-.editor-body {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
-  position: relative;
-}
-
-/* ─── PERMISSIONS BAR ─── */
-.perms-bar {
-  padding: 8px 16px;
-  background: var(--bg-left);
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.perms-title {
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-.perms-options {
-  display: flex;
-  gap: 6px;
-}
-
-.perm-badge {
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 0.72rem;
-  cursor: pointer;
-  border: 1px solid var(--border-light);
-  transition: all 0.15s;
-  background: transparent;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.perm-badge:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.perm-badge.active {
-  background: rgba(37,99,235,0.15);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.perm-badge.owner {
-  border-color: rgba(239,68,68,0.3);
-  color: var(--error);
-}
-
-.perm-badge.owner.active {
-  background: rgba(239,68,68,0.12);
-}
-
-/* ─── LEFT PANEL ─── */
-.left-panel {
-  width: 260px;
-  min-width: 260px;
-  background: var(--bg-left);
-  border-right: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-}
-
-.left-header {
-  padding: 10px 14px;
-  font-weight: 600;
-  font-size: 0.78rem;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.left-search {
-  margin-left: auto;
-}
-
-.left-search input {
-  width: 100%;
-  padding: 4px 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-light);
-  border-radius: 5px;
-  color: var(--text-primary);
-  font-size: 0.72rem;
-  outline: none;
-}
-
-.left-search input:focus {
-  border-color: var(--accent);
-}
-
-.left-list {
-  padding: 8px 10px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.category-title {
-  font-size: 0.65rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  font-weight: 600;
-  padding: 8px 4px 4px;
-  margin-top: 4px;
-}
-
-.category-title:first-child {
-  margin-top: 0;
-}
-
-.palette-item {
-  background: var(--bg-item);
-  padding: 8px 10px;
-  margin-top: 4px;
-  border-radius: 6px;
-  cursor: grab;
-  border: 1px solid transparent;
-  transition: all 0.15s;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  user-select: none;
-}
-
-.palette-item:hover {
-  background: var(--accent);
-  color: white;
-  border-color: var(--accent-hover);
-  transform: translateX(2px);
-}
-
-.palette-item:active {
-  cursor: grabbing;
-  transform: scale(0.97);
-}
-
-.palette-item-icon {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 0.6rem;
-  flex-shrink: 0;
-}
-
-/* ─── CANVAS ─── */
-.canvas-wrap {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  background: var(--bg-canvas);
-}
-
-.canvas-inner {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  transform-origin: 0 0;
-}
-
-.canvas-grid {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4000px;
-  height: 4000px;
-  background-image: radial-gradient(#1e293b 1px, transparent 1px);
-  background-size: 25px 25px;
-  pointer-events: none;
-}
-
-.connections-layer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 5;
-}
-
-.connections-layer svg {
-  width: 100%;
-  height: 100%;
-}
-
-.canvas-placeholder {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  color: var(--text-muted);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.canvas-placeholder h3 {
-  font-size: 1rem;
-  margin: 8px 0 4px;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.canvas-placeholder p {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-
-/* ─── CANVAS NODES ─── */
-.canvas-node {
-  position: absolute;
-  width: 220px;
-  background: var(--bg-node);
-  border: 1px solid var(--node-cat-color, var(--node-border));
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-  cursor: move;
-  z-index: 10;
-  transition: box-shadow 0.2s, border-color 0.15s, opacity 0.15s;
-}
-
-.canvas-node:hover {
-  z-index: 12;
-  box-shadow: 0 12px 32px var(--node-glow, rgba(0,0,0,0.5));
-}
-
-.canvas-node.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(37,99,235,0.3), 0 12px 32px rgba(0,0,0,0.5);
-}
-
-.canvas-node.selected .node-header {
-  border-bottom-color: var(--accent);
-}
-
-.canvas-node.dragging {
-  opacity: 0.85;
-  z-index: 20;
-}
-
-.node-header {
-  padding: 8px 12px;
-  background: var(--bg-item);
-  border-radius: 9px 9px 0 0;
-  font-weight: 600;
-  font-size: 0.75rem;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: move;
-  user-select: none;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-primary);
-  transition: background 0.2s;
-}
-
-.node-header i {
-  font-size: 0.7rem;
-  color: var(--accent);
-  transition: color 0.2s;
-}
-
-.node-type-label {
-  margin-left: auto;
-  font-size: 0.6rem;
-  font-weight: 400;
-  color: var(--text-muted);
-  background: rgba(0,0,0,0.2);
-  padding: 1px 6px;
-  border-radius: 3px;
-  transition: all 0.2s;
-}
-
-.node-body {
-  padding: 8px 12px 10px;
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-  min-height: 24px;
-  cursor: pointer;
-  line-height: 1.4;
-}
-
-.node-body-content {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.node-port {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  position: absolute;
-  border: 2px solid var(--bg-node);
-  cursor: crosshair;
-  z-index: 15;
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-
-.node-port:hover {
-  transform: scale(1.4);
-  box-shadow: 0 0 10px rgba(37,99,235,0.6);
-}
-
-.node-port-input {
-  top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--success);
-}
-
-.node-port-input:hover {
-  transform: translateX(-50%) scale(1.4);
-}
-
-.node-port-output {
-  bottom: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--accent);
-}
-
-.node-port-output:hover {
-  transform: translateX(-50%) scale(1.4);
-}
-
-.node-delete-btn {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 20px;
-  height: 20px;
-  background: var(--error);
-  color: white;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 0.55rem;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  z-index: 20;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-  transition: all 0.15s;
-}
-
-.node-delete-btn:hover {
-  transform: scale(1.2);
-}
-
-.canvas-node:hover .node-delete-btn {
-  display: flex;
-}
-
-/* ─── ZOOM CONTROLS ─── */
-.zoom-controls {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 3px;
-  background: var(--bg-left);
-  padding: 4px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  z-index: 50;
-}
-
-.zoom-btn {
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 0.8rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
-}
-
-.zoom-btn:hover {
-  background: var(--bg-item);
-  color: var(--text-primary);
-}
-
-.zoom-label {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  min-width: 40px;
-  justify-content: center;
-}
-
-/* ─── MINIMAP ─── */
-.minimap {
-  position: absolute;
-  bottom: 70px;
-  right: 16px;
-  width: 150px;
-  height: 90px;
-  background: var(--bg-left);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  z-index: 40;
-  overflow: hidden;
-  opacity: 0.5;
-  transition: opacity 0.2s;
-}
-
-.minimap:hover {
-  opacity: 1;
-}
-
-.minimap canvas {
-  width: 100%;
-  height: 100%;
-}
-
-/* ─── RIGHT PANEL ─── */
-.right-panel {
-  width: 310px;
-  min-width: 310px;
-  background: var(--bg-right);
-  border-left: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-}
-
-.right-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--border-color);
-  flex-shrink: 0;
-}
-
-.right-tab {
-  padding: 9px 14px;
-  font-size: 0.74rem;
-  font-weight: 500;
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: all 0.15s;
-  border-bottom: 2px solid transparent;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.right-tab:hover {
-  color: var(--text-secondary);
-}
-
-.right-tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-
-.right-body {
-  padding: 14px 16px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.right-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: var(--text-muted);
-  text-align: center;
-  padding: 30px;
-}
-
-.right-placeholder i {
-  font-size: 2rem;
-  opacity: 0.3;
-  margin-bottom: 8px;
-}
-
-.right-placeholder p {
-  font-size: 0.82rem;
-}
-
-.right-actions {
-  padding: 10px 16px;
-  border-top: 1px solid var(--border-color);
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-/* ─── CARDS (Right Panel) ─── */
-.card {
-  background: var(--bg-card);
-  padding: 14px;
-  border-radius: 8px;
-  margin-bottom: 14px;
-  border: 1px solid var(--border-color);
-}
-
-.card h3 {
-  font-size: 0.8rem;
-  font-weight: 600;
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-.card-title {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 8px;
-}
-
-/* ─── FORM ELEMENTS ─── */
-label {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  display: block;
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  font-weight: 500;
-}
-
-input, textarea, select {
-  width: 100%;
-  background: var(--bg-input);
-  border: 1px solid var(--border-light);
-  padding: 8px 10px;
-  border-radius: 6px;
-  color: var(--text-primary);
-  font-size: 0.78rem;
-  outline: none;
-  transition: border-color 0.15s;
-  margin-bottom: 10px;
-  font-family: 'Inter', Arial, sans-serif;
-}
-
-input:focus, textarea:focus, select:focus {
-  border-color: var(--accent);
-}
-
-textarea {
-  resize: vertical;
-  min-height: 50px;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-}
-
-select {
-  cursor: pointer;
-  appearance: auto;
-}
-
-input[type="checkbox"] {
-  width: auto;
-  margin-right: 6px;
-  margin-bottom: 0;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--text-primary);
-  font-size: 0.78rem;
-  margin-bottom: 10px;
-}
-
-.form-help {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  margin-top: 2px;
-  margin-bottom: 8px;
-}
-
-.form-separator {
-  border: none;
-  border-top: 1px solid var(--border-color);
-  margin: 12px 0;
-}
-
-/* ─── VARIABLE CHIPS ─── */
-.var-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px 0;
-  margin-bottom: 8px;
-}
-
-.var-chip {
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 0.65rem;
-  font-family: var(--font-mono);
-  background: rgba(37,99,235,0.12);
-  color: #60a5fa;
-  cursor: pointer;
-  border: 1px solid rgba(37,99,235,0.2);
-  transition: all 0.15s;
-}
-
-.var-chip:hover {
-  background: rgba(37,99,235,0.3);
-}
-
-/* ─── PROP BUTTONS ─── */
-.prop-btn {
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.74rem;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  transition: all 0.15s;
-}
-
-.prop-btn-danger {
-  background: transparent;
-  border: 1px solid rgba(239,68,68,0.3);
-  color: var(--error);
-}
-
-.prop-btn-danger:hover {
-  background: rgba(239,68,68,0.12);
-}
-
-.prop-btn-ghost {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-muted);
-}
-
-.prop-btn-ghost:hover {
-  border-color: var(--text-secondary);
-  color: var(--text-secondary);
-}
-
-.prop-btn-primary {
-  background: var(--accent);
-  border: none;
-  color: white;
-}
-
-.prop-btn-primary:hover {
-  background: var(--accent-hover);
-}
-
-/* ─── TOAST ─── */
-.status-toast-container {
-  position: fixed;
-  bottom: 16px;
-  right: 16px;
-  z-index: 100;
-}
-
-.toast {
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  animation: slideUp 0.3s ease;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toast.success {
-  background: rgba(34,197,94,0.12);
-  border: 1px solid rgba(34,197,94,0.25);
-  color: var(--success);
-}
-
-.toast.error {
-  background: rgba(239,68,68,0.12);
-  border: 1px solid rgba(239,68,68,0.25);
-  color: var(--error);
-}
-
-.toast.info {
-  background: rgba(37,99,235,0.12);
-  border: 1px solid rgba(37,99,235,0.25);
-  color: #60a5fa;
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes nodeIn {
-  from { opacity: 0; transform: scale(0.8) translateY(20px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes nodeOut {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.5); }
-}
-
-.canvas-node.node-enter {
-  animation: nodeIn 0.3s ease forwards;
-}
-
-.canvas-node.node-leave {
-  animation: nodeOut 0.2s ease forwards;
-  pointer-events: none;
-}
-
-/* ─── RESPONSIVE (móvil/tablet) ─── */
-.mobile-only-flex { display: none; }
-
-.left-mobile-hint {
-  display: none;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  background: rgba(37,99,235,0.08);
-  border-bottom: 1px solid var(--border-color);
-}
-
-.mobile-panel-backdrop {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.55);
-  z-index: 75;
-}
-
-.mobile-panel-backdrop.open { display: block; }
-
-@media (max-width: 900px) {
-  .mobile-only-flex { display: flex !important; }
-
-  .topbar {
-    padding: 0 10px;
-    gap: 8px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .logo span { display: none; }
-  .topbar-divider { display: none; }
-  .flow-prefix { display: none; }
-  .flow-name-input { width: 110px; font-size: 0.8rem; }
-  .top-actions { gap: 6px; }
-  .desc-input { display: none; }
-  .top-actions .topbar-btn span,
-  .top-actions .topbar-btn-outline span { display: none; }
-
-  .perms-bar {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    white-space: nowrap;
-  }
-  .perms-options { flex-shrink: 0; }
-
-  /* Los paneles laterales se vuelven cajones deslizables a pantalla
-     completa (o casi) en vez de columnas fijas de 260/310px, que en un
-     celular no dejan espacio para el canvas. */
-  .left-panel,
-  .right-panel {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    width: min(85vw, 320px);
-    min-width: 0;
-    z-index: 80;
-    box-shadow: 0 0 24px rgba(0,0,0,0.5);
-    transition: transform 0.25s ease;
-  }
-
-  .left-panel {
-    left: 0;
-    transform: translateX(-100%);
-  }
-
-  .right-panel {
-    right: 0;
-    transform: translateX(100%);
-  }
-
-  .left-panel.mobile-open,
-  .right-panel.mobile-open {
-    transform: translateX(0);
-  }
-
-  .canvas-wrap { width: 100%; }
-}
-
-@media (max-width: 480px) {
-  .flow-name-input { width: 90px; }
-  .top-actions .topbar-btn,
-  .top-actions .topbar-btn-outline { padding: 7px 10px; }
-}
-
-/* ═══════════════════════════════════════════════════════════
-   REDISEÑO 2026 · capa de diseño del editor de flujos
-   Mantiene todos los ids/clases usados por el JS; solo cambia
-   apariencia, espaciados, tamaños táctiles y comportamiento
-   responsivo. Esta capa va al final para tener prioridad.
-   ═══════════════════════════════════════════════════════════ */
-:root {
-  --bg-body: #0a0e17;
-  --bg-topbar: #0f1522;
-  --bg-left: #0f1522;
-  --bg-right: #0f1522;
-  --bg-canvas: #0b1120;
-  --bg-node: #131b2c;
-  --bg-item: #1a2438;
-  --bg-card: #162033;
-  --bg-input: #0b1120;
-  --border-color: #1f2a3d;
-  --border-light: #2c3a52;
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --r-md: 10px;
-  --r-lg: 14px;
-  --tap: 44px;
-}
-
-html, body { height: 100%; }
-body { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
-::-webkit-scrollbar { width: 6px; height: 6px; }
-
-.editor-wrap { height: 100vh; height: 100dvh; }
-
-/* ─── TOPBAR ─── */
-.topbar {
-  height: auto;
-  min-height: 60px;
-  padding: 10px 16px;
-  padding-top: max(10px, env(safe-area-inset-top, 0px));
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  gap: 14px;
-  background: rgba(15, 21, 34, .94);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  overflow: visible;
-}
-.topbar-main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.top-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.topbar-back, .topbar-main > .topbar-btn-outline { flex-shrink: 0; }
-.logo { font-size: 15px; letter-spacing: -.01em; }
-.topbar-divider { height: 24px; flex-shrink: 0; }
-.flow-prefix { flex-shrink: 0; font-size: .92rem; }
-.flow-name-input {
-  flex: 1 1 130px;
-  min-width: 90px;
-  max-width: 220px;
-  width: auto;
-  height: 38px;
-  padding: 0 12px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-color);
-  border-radius: var(--r-md);
-  font-size: .92rem;
-}
-.flow-name-input:hover { border-color: var(--border-light); }
-.flow-name-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); background: var(--bg-input); }
-.desc-input {
-  flex: 1 1 150px;
-  min-width: 110px;
-  max-width: 240px;
-  width: auto;
-  height: 38px;
-  padding: 0 12px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-color);
-  border-radius: var(--r-md);
-  font-size: .82rem;
-}
-.desc-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); background: var(--bg-input); }
-.node-count-badge { padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 600; flex-shrink: 0; border: 1px solid var(--border-color); }
-
-.topbar-back {
-  width: 38px; height: 38px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--border-color);
-}
-.topbar-btn, .topbar-btn-outline {
-  height: 38px;
-  padding: 0 14px;
-  border-radius: var(--r-md);
-  font-size: .82rem;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  justify-content: center;
-}
-.topbar-btn { box-shadow: 0 6px 16px -8px var(--accent); }
-.topbar-btn:hover, .topbar-btn-outline:hover { transform: none; }
-.topbar-btn:active, .topbar-btn-outline:active, .topbar-back:active, .zoom-btn:active { transform: scale(.95); }
-.topbar-btn:disabled, .topbar-btn-outline:disabled { opacity: .6; cursor: progress; }
-.topbar-btn-outline { background: var(--bg-item); border-color: var(--border-light); color: var(--text-primary); }
-.topbar-btn-outline:hover { border-color: var(--accent); color: var(--accent-hover); }
-.top-actions .topbar-btn-outline[onclick*="exportFlow"],
-.top-actions .topbar-btn-outline[onclick*="import-flow-input"] { width: 38px; padding: 0; }
-
-/* ─── PERMISOS ─── */
-.perms-bar {
-  padding: 8px 16px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  gap: 14px;
-}
-.perms-title { white-space: nowrap; font-size: .7rem; letter-spacing: .06em; }
-.perm-badge {
-  padding: 5px 12px;
-  min-height: 30px;
-  font-size: .76rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* ─── PANELES ─── */
-.left-panel, .right-panel { background: var(--bg-left); }
-.left-panel { width: 272px; min-width: 272px; }
-.right-panel { width: 330px; min-width: 330px; }
-.left-header { padding: 12px 14px; gap: 10px; flex-wrap: wrap; font-size: .72rem; letter-spacing: .08em; }
-.left-search { margin-left: auto; flex: 1 1 120px; min-width: 0; }
-.left-search input {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: var(--r-md);
-  font-size: .8rem;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.left-list { padding: 10px 12px 20px; overflow-y: auto; flex: 1; }
-.category-title { padding: 14px 4px 6px; font-size: .66rem; letter-spacing: .1em; }
-.palette-item {
-  min-height: 40px;
-  padding: 7px 10px;
-  margin-top: 5px;
-  border-radius: var(--r-md);
-  font-size: .8rem;
-  border: 1px solid var(--border-color);
-  background: var(--bg-item);
-}
-.palette-item:hover { transform: none; background: #22304a; border-color: var(--accent); color: var(--text-primary); }
-.palette-item-icon { width: 26px; height: 26px; border-radius: 7px; font-size: .68rem; }
-
-.right-tabs { overflow-x: auto; scrollbar-width: none; }
-.right-tabs::-webkit-scrollbar { display: none; }
-.right-tab { padding: 12px 14px; white-space: nowrap; flex: 1 0 auto; justify-content: center; font-size: .76rem; }
-.right-body { padding: 16px; }
-.card { border-radius: var(--r-lg); padding: 14px 16px; background: var(--bg-card); }
-.right-body input, .right-body textarea, .right-body select {
-  min-height: 40px;
-  border-radius: var(--r-md);
-  padding: 9px 12px;
-}
-.right-body textarea { min-height: 84px; }
-.right-actions {
-  display: flex;
-  gap: 8px;
-  padding: 12px 16px;
-  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--border-color);
-  background: var(--bg-right);
-}
-.prop-btn { flex: 1; justify-content: center; min-height: 40px; border-radius: var(--r-md); font-size: .78rem; font-weight: 600; }
-.prop-btn-primary { border-radius: var(--r-md); }
-.var-chip { display: inline-flex; align-items: center; min-height: 28px; }
-.right-placeholder { padding: 36px 20px; }
-
-/* ─── CANVAS ─── */
-.canvas-wrap { touch-action: none; background: var(--bg-canvas); }
-.canvas-grid {
-  background-image: radial-gradient(rgba(148, 163, 184, .18) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-.canvas-node {
-  border-radius: 12px;
-  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, .65);
-}
-.node-header { border-radius: 11px 11px 0 0; padding: 9px 12px; touch-action: none; }
-.node-body { padding: 10px 12px 12px; }
-/* Puertos: mismo tamaño visual, zona táctil más amplia */
-.node-port { width: 14px; height: 14px; }
-.node-port::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; }
-.node-port-input { top: -7px; }
-.node-port-output { bottom: -7px; }
-
-.zoom-controls {
-  bottom: 18px;
-  padding: 5px;
-  gap: 4px;
-  border-radius: 14px;
-  background: rgba(15, 21, 34, .94);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .7);
-  align-items: center;
-}
-.zoom-btn { width: 34px; height: 34px; border-radius: 9px; font-size: .84rem; }
-.zoom-label { min-width: 44px; text-align: center; font-size: .72rem; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.minimap { border-radius: var(--r-md); bottom: 78px; }
-
-.status-toast-container { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; max-width: min(92vw, 380px); }
-.toast { border-radius: var(--r-md); padding: 11px 16px; font-size: .82rem; line-height: 1.4; backdrop-filter: blur(10px); }
-
-/* ─── Botones de cerrar de los cajones (solo móvil) ─── */
-.drawer-close {
-  width: 38px; height: 38px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--border-color);
-  background: var(--bg-item);
-  color: var(--text-secondary);
-  cursor: pointer;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.drawer-head {
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
-  padding-top: max(12px, env(safe-area-inset-top, 0px));
-  border-bottom: 1px solid var(--border-color);
-  font-weight: 700;
-  font-size: .9rem;
-  gap: 10px;
-}
-.drawer-head span { display: flex; align-items: center; gap: 8px; }
-.left-header .drawer-close { margin-left: auto; order: 2; }
-.left-header .left-search { order: 3; flex-basis: 100%; }
-
-/* ═══ Tablet / laptop pequeña: barra superior en dos filas ═══ */
-@media (max-width: 1180px) {
-  .topbar { flex-wrap: wrap; row-gap: 8px; }
-  .topbar-main { flex: 1 1 100%; }
-  .top-actions {
-    flex: 1 1 100%;
-    margin-left: 0;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .top-actions::-webkit-scrollbar { display: none; }
-  .desc-input { flex: 1 0 180px; max-width: none; }
-  .flow-name-input { max-width: none; }
-}
-
-/* ═══ Móvil y tablet vertical: paneles como cajones ═══ */
-@media (max-width: 900px) {
-  .topbar { padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top, 0px)); gap: 8px; }
-  .topbar-main { gap: 8px; }
-  .topbar-back, .topbar-btn, .topbar-btn-outline { height: var(--tap); }
-  .topbar-back, .topbar-main > .topbar-btn-outline { width: var(--tap); padding: 0; }
-  .top-actions .topbar-btn-outline[onclick*="exportFlow"],
-  .top-actions .topbar-btn-outline[onclick*="import-flow-input"] { width: var(--tap); }
-  .logo { display: none; }
-  .flow-name-input, .desc-input { height: var(--tap); font-size: 16px; }
-  .flow-name-input { flex: 1 1 auto; min-width: 0; }
-  .node-count-badge { padding: 5px 9px; }
-  .perms-bar { padding: 8px 12px; gap: 10px; overflow-x: auto; scrollbar-width: none; }
-  .perms-bar::-webkit-scrollbar { display: none; }
-  .perm-badge { min-height: 36px; padding: 6px 14px; }
-
-  .left-panel, .right-panel {
-    top: 0; bottom: 0;
-    height: 100vh; height: 100dvh;
-    width: min(88vw, 360px);
-    min-width: 0;
-    z-index: 80;
-    box-shadow: 0 0 40px rgba(0, 0, 0, .6);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    transition: transform .28s cubic-bezier(.2, .8, .2, 1);
-  }
-  .left-header { padding: 12px 14px; padding-top: max(12px, env(safe-area-inset-top, 0px)); }
-  .left-header .left-search input { height: var(--tap); font-size: 16px; }
-  .left-mobile-hint { padding: 8px 14px; font-size: .74rem; }
-  .palette-item { min-height: 48px; padding: 8px 12px; font-size: .86rem; }
-  .palette-item-icon { width: 32px; height: 32px; font-size: .8rem; border-radius: 9px; }
-  .right-tab { min-height: var(--tap); }
-  .right-body input, .right-body textarea, .right-body select { min-height: var(--tap); font-size: 16px; }
-  .right-body textarea { min-height: 96px; }
-  .prop-btn { min-height: var(--tap); }
-  .var-chip { min-height: 34px; padding: 4px 10px; }
-  .mobile-panel-backdrop { background: rgba(2, 6, 14, .6); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
-
-  .zoom-controls { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-  .zoom-btn { width: 40px; height: 40px; font-size: .9rem; }
-  .minimap { display: none; }
-  .status-toast-container {
-    left: 12px; right: 12px;
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-    align-items: stretch;
-    max-width: none;
-  }
-  .toast { text-align: center; }
-  .canvas-placeholder { width: 80%; }
-}
-
-@media (max-width: 400px) {
-  .zoom-controls { gap: 2px; padding: 4px; }
-  .zoom-btn { width: 36px; height: 36px; }
-  .zoom-label { min-width: 38px; }
-}
-
-@media (max-height: 480px) and (orientation: landscape) {
-  .topbar { min-height: 0; }
-  .perms-bar { padding-top: 4px; padding-bottom: 4px; }
-  .zoom-controls { bottom: 8px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-}
-
-/* Botones con color propio (antes eran estilos en línea) */
-.topbar-btn-ai { background: linear-gradient(135deg, #7c3aed, #6d28d9); border: none; color: #fff; }
-.topbar-btn-publish { background: linear-gradient(135deg, #059669, #047857); border: none; color: #fff; }
-.topbar-btn-ai:hover, .topbar-btn-publish:hover { color: #fff; filter: brightness(1.12); }
-.flow-badge-taller {
-  font-size: .58rem;
-  background: linear-gradient(135deg, #8b5cf6, #ec4899);
-  color: #fff;
-  padding: 2px 8px;
-  border-radius: 999px;
-  margin-left: 6px;
-  font-weight: 700;
-  letter-spacing: .04em;
-}
-@media (max-width: 900px) {
-  .desc-input { display: block; }
-  .flow-prefix { display: inline-block; }
-}
-
-/* Móvil: las acciones principales primero, para que Guardar/Publicar se vean sin desplazar */
-@media (max-width: 900px) {
-  #saveFlowBtn { order: 1; }
-  .top-actions .topbar-btn-outline[onclick*="testFlow"] { order: 2; }
-  #aiGenerateFlowBtn { order: 3; }
-  #publishFlowBtn { order: 4; }
-  .top-actions .topbar-btn-outline[onclick*="exportFlow"] { order: 5; }
-  .top-actions .topbar-btn-outline[onclick*="import-flow-input"] { order: 6; }
-  .desc-input { order: 7; flex: 1 0 200px; }
-  .top-actions .topbar-btn, .top-actions .topbar-btn-outline { padding-left: 12px; padding-right: 12px; }
-  .top-actions .topbar-btn-outline[onclick*="exportFlow"],
-  .top-actions .topbar-btn-outline[onclick*="import-flow-input"] { padding: 0; }
-}
-</style>
+<link rel="stylesheet" href="/css/flow-editor.css?v=1">
 
 <div class="editor-wrap">
   <!-- Topbar -->
@@ -1453,7 +26,7 @@ body { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transpa
         <i class="fas fa-cubes"></i>
       </button>
       <div class="logo">
-        ⚡ <span>Bot Automation Builder</span>
+        <span class="logo-mark"><i class="fas fa-bolt"></i></span><span class="logo-text">Editor de flujos</span>
         <% if (typeof standalone !== 'undefined' && standalone) { %>
           <span class="flow-badge-taller">TALLER</span>
         <% } %>
@@ -1480,10 +53,10 @@ body { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transpa
         <i class="fas fa-play"></i> Probar
       </button>
       <button class="topbar-btn-outline topbar-btn-ai" id="aiGenerateFlowBtn" onclick="generateAIFromFlow()" title="Generar comando con IA">
-        <i class="fas fa-magic"></i> IA
+        <i class="fas fa-wand-magic-sparkles"></i> IA
       </button>
-      <button class="topbar-btn" id="saveFlowBtn" onclick="saveFlow()">
-        <i class="fas fa-check"></i> Guardar
+      <button class="topbar-btn" id="saveFlowBtn" onclick="saveFlow()" title="Guardar (Ctrl+S)">
+        <i class="fas fa-floppy-disk"></i> Guardar
       </button>
       <button class="topbar-btn-outline topbar-btn-publish" id="publishFlowBtn" onclick="publishFlow()" title="Convierte este flujo en un comando activo del bot">
         <i class="fas fa-rocket"></i> Publicar
@@ -1512,151 +85,14 @@ body { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transpa
         <i class="fas fa-cubes"></i> Bloques
         <button class="drawer-close mobile-only-flex" onclick="closeMobilePanels()" aria-label="Cerrar bloques"><i class="fas fa-times"></i></button>
         <div class="left-search">
-          <input type="text" id="palette-search" placeholder="Buscar..." oninput="filterPalette(this.value)">
+          <input type="text" id="palette-search" placeholder="Buscar bloques..." autocomplete="off" oninput="filterPalette(this.value)">
         </div>
       </div>
       <div class="left-mobile-hint mobile-only-flex">
-        <i class="fas fa-hand-pointer"></i> Toca un bloque para agregarlo
+        <i class="fas fa-hand-pointer"></i> Toca un bloque para agregarlo al lienzo
       </div>
 
-      <div class="left-list" id="palette-list">
-        <!-- Eventos -->
-        <div class="category-title"><i class="fas fa-bolt"></i> EVENTOS</div>
-        <% 
-        const events = [
-          {type:'event_message', icon:'fa-comment-dots', color:'#3b82f6', label:'📩 Mensaje recibido'},
-          {type:'event_command', icon:'fa-terminal', color:'#2563eb', label:'⌨️ Comando usado'},
-          {type:'event_group_join', icon:'fa-user-plus', color:'#6366f1', label:'👤 Usuario entra grupo'},
-          {type:'event_group_leave', icon:'fa-user-minus', color:'#4f46e5', label:'🚪 Usuario sale grupo'},
-          {type:'event_image', icon:'fa-image', color:'#8b5cf6', label:'🖼️ Imagen recibida'},
-          {type:'event_audio', icon:'fa-music', color:'#a855f7', label:'🎵 Audio recibido'},
-          {type:'event_sticker', icon:'fa-sticky-note', color:'#d946ef', label:'🎨 Sticker recibido'}
-        ];
-        events.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-
-        <div class="category-title"><i class="fas fa-comment"></i> ACCIONES</div>
-        <% 
-        const actions = [
-          {type:'send_text', icon:'fa-font', color:'#22c55e', label:'💬 Enviar mensaje'},
-          {type:'send_image', icon:'fa-image', color:'#16a34a', label:'📷 Enviar imagen'},
-          {type:'send_video', icon:'fa-video', color:'#15803d', label:'🎥 Enviar video'},
-          {type:'send_audio', icon:'fa-volume-up', color:'#059669', label:'🔊 Enviar audio'},
-          {type:'send_sticker', icon:'fa-sticky-note', color:'#10b981', label:'🎭 Crear sticker'},
-          {type:'send_document', icon:'fa-file-alt', color:'#34d399', label:'📄 Enviar documento'},
-          {type:'reply_message', icon:'fa-reply', color:'#6ee7b7', label:'↩️ Responder mensaje'},
-          {type:'react_message', icon:'fa-smile', color:'#a7f3d0', label:'😊 Reaccionar'}
-        ];
-        actions.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-
-        <div class="category-title"><i class="fas fa-download"></i> MULTIMEDIA</div>
-        <% 
-        const media = [
-          {type:'download_video', icon:'fa-film', color:'#f59e0b', label:'📥 Descargar video'},
-          {type:'download_audio', icon:'fa-headphones', color:'#d97706', label:'🎵 Descargar música'},
-          {type:'create_sticker', icon:'fa-sticky-note', color:'#f97316', label:'🎨 Crear sticker desde img'}
-        ];
-        media.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-
-        <div class="category-title"><i class="fas fa-globe"></i> APIs</div>
-        <% 
-        const apis = [
-          {type:'api_request', icon:'fa-plug', color:'#8b5cf6', label:'🌐 API Request'},
-          {type:'ai_agent', icon:'fa-robot', color:'#ec4899', label:'🤖 AI Agent'}
-        ];
-        apis.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-
-        <div class="category-title"><i class="fas fa-code-branch"></i> LÓGICA</div>
-        <% 
-        const logic = [
-          {type:'condition', icon:'fa-code-branch', color:'#f97316', label:'🔀 Condición IF'},
-          {type:'filter', icon:'fa-filter', color:'#ea580c', label:'🏷️ Filtro'},
-          {type:'loop', icon:'fa-sync', color:'#dc2626', label:'🔄 Loop'},
-          {type:'delay', icon:'fa-clock', color:'#64748b', label:'⏱️ Delay'},
-          {type:'set_variable', icon:'fa-database', color:'#06b6d4', label:'📌 Variable'},
-          {type:'custom_code', icon:'fa-code', color:'#0891b2', label:'💻 Ejecutar código'},
-          {type:'log', icon:'fa-list', color:'#0e7490', label:'📋 Log / Depuración'}
-        ];
-        logic.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-
-        <div class="category-title"><i class="fas fa-coins"></i> ECONOMÍA</div>
-        <% 
-        const economy = [
-          {type:'economy_balance', icon:'fa-wallet', color:'#f59e0b', label:'💰 Ver saldo'},
-          {type:'economy_add', icon:'fa-plus-circle', color:'#d97706', label:'➕ Agregar dinero'},
-          {type:'economy_remove', icon:'fa-minus-circle', color:'#b45309', label:'➖ Quitar dinero'},
-          {type:'economy_transfer', icon:'fa-exchange-alt', color:'#fbbf24', label:'💸 Transferir'},
-          {type:'economy_shop', icon:'fa-store', color:'#f59e0b', label:'🛒 Tienda / Comprar'},
-          {type:'economy_leaderboard', icon:'fa-trophy', color:'#eab308', label:'🏆 Ranking'}
-        ];
-        economy.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-
-        <div class="category-title"><i class="fas fa-database"></i> BASE DE DATOS</div>
-        <% 
-        const database_blocks = [
-          {type:'db_query', icon:'fa-search', color:'#06b6d4', label:'🔍 Consultar datos'},
-          {type:'db_insert', icon:'fa-plus', color:'#0891b2', label:'📥 Insertar registro'},
-          {type:'db_update', icon:'fa-sync', color:'#0e7490', label:'🔄 Actualizar datos'},
-          {type:'db_delete', icon:'fa-trash', color:'#155e75', label:'🗑️ Eliminar registro'},
-          {type:'db_get_user', icon:'fa-user', color:'#22d3ee', label:'👤 Obtener usuario'},
-          {type:'db_get_group', icon:'fa-users', color:'#06b6d4', label:'👥 Obtener grupo'}
-        ];
-        database_blocks.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-
-        <div class="category-title"><i class="fas fa-shield-alt"></i> ADMINISTRACIÓN DE GRUPOS</div>
-        <% 
-        const groups = [
-          {type:'group_welcome', icon:'fa-hand-paper', color:'#8b5cf6', label:'👋 Bienvenida'},
-          {type:'group_goodbye', icon:'fa-door-open', color:'#7c3aed', label:'🚪 Despedida'},
-          {type:'group_mute', icon:'fa-volume-mute', color:'#a855f7', label:'🔇 Silenciar grupo'},
-          {type:'group_unmute', icon:'fa-volume-up', color:'#9333ea', label:'🔊 Activar grupo'},
-          {type:'group_kick', icon:'fa-user-times', color:'#d946ef', label:'👢 Expulsar usuario'},
-          {type:'group_promote', icon:'fa-user-shield', color:'#ec4899', label:'⭐ Ascender admin'},
-          {type:'group_demote', icon:'fa-user-minus', color:'#db2777', label:'⬇️ Descender admin'},
-          {type:'group_link', icon:'fa-link', color:'#be185d', label:'🔗 Link del grupo'},
-          {type:'group_info', icon:'fa-info-circle', color:'#f472b6', label:'ℹ️ Info del grupo'}
-        ];
-        groups.forEach(function(n) { %>
-          <div class="palette-item" draggable="true" data-type="<%= n.type %>" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
-            <div class="palette-item-icon" style="background:<%= n.color %>"><i class="fas <%= n.icon %>"></i></div>
-            <span><%= n.label %></span>
-          </div>
-        <% }); %>
-      </div>
+      <div class="left-list" id="palette-list"></div>
     </div>
 
     <!-- Canvas -->
@@ -1667,23 +103,31 @@ body { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transpa
           <svg><g id="svg-connections"></g></svg>
         </div>
         <div class="canvas-placeholder" id="canvas-placeholder">
-          <i class="fas fa-plus-circle" style="font-size:2.5rem;opacity:0.25"></i>
-          <h3>Arrastra nodos aquí</h3>
-          <p>Elige del panel izquierdo y suelta en el canvas</p>
+          <i class="fas fa-diagram-project"></i>
+          <h3>Empieza tu flujo</h3>
+          <p class="hint-desktop">Arrastra un bloque desde la izquierda y suéltalo aquí.</p>
+          <p class="hint-mobile">Toca «Bloques» para agregar tu primer nodo.</p>
         </div>
       </div>
+      <div class="connect-hint" id="connect-hint">
+        <span><i class="fas fa-link"></i> Toca el nodo destino</span>
+        <button type="button" onclick="cancelConnection()">Cancelar</button>
+      </div>
+      <button class="fab-blocks mobile-only-flex" type="button" onclick="toggleMobilePanel('left')" aria-label="Abrir bloques">
+        <i class="fas fa-plus"></i> Bloques
+      </button>
       <!-- Mini Map -->
       <div class="minimap" id="minimap">
         <canvas id="minimap-canvas"></canvas>
       </div>
       <!-- Zoom Controls -->
       <div class="zoom-controls">
-        <button class="zoom-btn" onclick="zoomIn()" title="Acercar"><i class="fas fa-plus"></i></button>
+        <button class="zoom-btn" onclick="zoomIn()" title="Acercar (+)"><i class="fas fa-plus"></i></button>
         <span class="zoom-label" id="zoom-label">100%</span>
-        <button class="zoom-btn" onclick="zoomOut()" title="Alejar"><i class="fas fa-minus"></i></button>
-        <button class="zoom-btn" onclick="resetZoom()" title="Restablecer"><i class="fas fa-expand"></i></button>
-        <button class="zoom-btn" onclick="fitAll()" title="Ver todo"><i class="fas fa-arrows-alt"></i></button>
-        <button class="zoom-btn" onclick="startTutorial()" title="Ayuda / Tutorial" style="color:#8b5cf6"><i class="fas fa-question-circle"></i></button>
+        <button class="zoom-btn" onclick="zoomOut()" title="Alejar (-)"><i class="fas fa-minus"></i></button>
+        <button class="zoom-btn" onclick="resetZoom()" title="Restablecer (0)"><i class="fas fa-rotate-left"></i></button>
+        <button class="zoom-btn" onclick="fitAll()" title="Ver todo (F)"><i class="fas fa-expand"></i></button>
+        <button class="zoom-btn" onclick="startTutorial()" title="Ayuda / Tutorial" style="color:var(--accent-2)"><i class="fas fa-circle-question"></i></button>
       </div>
     </div>
 
@@ -1859,7 +303,76 @@ const NODE_META = {
   group_info:         { icon: 'fa-info-circle', color: '#f472b6', label: 'ℹ️ Info grupo', cat: 'grupos' }
 };
 
-function getMeta(type) { return NODE_META[type] || { icon:'fa-cube', color:'#64748b', label:type, cat:'otro' }; }
+function getMeta(type) { return NODE_META[type] || { icon:'fa-cube', color:'#64748b', label:type, cat:'otro', catShort:'Otro' }; }
+
+// ─── DISEÑO: categorías, iconos y paleta ───
+const CATS = [
+  { key: 'evento',     title: 'Eventos',                 short: 'Evento',     icon: 'fa-bolt',           color: '#60a5fa' },
+  { key: 'acción',     title: 'Acciones',                short: 'Acción',     icon: 'fa-paper-plane',    color: '#34d399' },
+  { key: 'multimedia', title: 'Multimedia',              short: 'Multimedia', icon: 'fa-photo-film',     color: '#f472b6' },
+  { key: 'api',        title: 'APIs e IA',               short: 'API',        icon: 'fa-globe',          color: '#a78bfa' },
+  { key: 'lógica',     title: 'Lógica',                  short: 'Lógica',     icon: 'fa-diagram-project',color: '#fb923c' },
+  { key: 'economía',   title: 'Economía',                short: 'Economía',   icon: 'fa-coins',          color: '#fbbf24' },
+  { key: 'base-datos', title: 'Base de datos',           short: 'Datos',      icon: 'fa-database',       color: '#22d3ee' },
+  { key: 'grupos',     title: 'Administración de grupos',short: 'Grupo',      icon: 'fa-shield-halved',  color: '#fb7185' }
+];
+const UI_META = {
+  event_message: ['fa-message', 'Mensaje recibido'], event_command: ['fa-terminal', 'Comando usado'],
+  event_group_join: ['fa-user-plus', 'Usuario entra al grupo'], event_group_leave: ['fa-right-from-bracket', 'Usuario sale del grupo'],
+  event_image: ['fa-image', 'Imagen recibida'], event_audio: ['fa-microphone', 'Audio recibido'], event_sticker: ['fa-note-sticky', 'Sticker recibido'],
+  send_text: ['fa-paper-plane', 'Enviar mensaje'], send_image: ['fa-image', 'Enviar imagen'], send_video: ['fa-video', 'Enviar video'],
+  send_audio: ['fa-volume-high', 'Enviar audio'], send_sticker: ['fa-note-sticky', 'Enviar sticker'], send_document: ['fa-file-lines', 'Enviar documento'],
+  reply_message: ['fa-reply', 'Responder mensaje'], react_message: ['fa-face-smile', 'Reaccionar'],
+  download_video: ['fa-cloud-arrow-down', 'Descargar video'], download_audio: ['fa-music', 'Descargar música'], create_sticker: ['fa-wand-magic-sparkles', 'Crear sticker'],
+  api_request: ['fa-plug', 'Petición API'], ai_agent: ['fa-robot', 'Agente IA'],
+  condition: ['fa-code-branch', 'Condición'], filter: ['fa-filter', 'Filtro'], loop: ['fa-arrows-rotate', 'Bucle'], delay: ['fa-hourglass-half', 'Espera'],
+  set_variable: ['fa-bookmark', 'Variable'], custom_code: ['fa-code', 'Código'], log: ['fa-clipboard-list', 'Registro'],
+  economy_balance: ['fa-wallet', 'Ver saldo'], economy_add: ['fa-circle-plus', 'Agregar dinero'], economy_remove: ['fa-circle-minus', 'Quitar dinero'],
+  economy_transfer: ['fa-right-left', 'Transferir'], economy_shop: ['fa-cart-shopping', 'Tienda'], economy_leaderboard: ['fa-trophy', 'Ranking'],
+  db_query: ['fa-magnifying-glass', 'Consultar datos'], db_insert: ['fa-square-plus', 'Insertar registro'], db_update: ['fa-pen-to-square', 'Actualizar datos'],
+  db_delete: ['fa-trash-can', 'Eliminar registro'], db_get_user: ['fa-user', 'Obtener usuario'], db_get_group: ['fa-users', 'Obtener grupo'],
+  group_welcome: ['fa-hand', 'Bienvenida'], group_goodbye: ['fa-door-open', 'Despedida'], group_mute: ['fa-volume-xmark', 'Silenciar grupo'],
+  group_unmute: ['fa-volume-high', 'Activar grupo'], group_kick: ['fa-user-xmark', 'Expulsar usuario'], group_promote: ['fa-circle-up', 'Ascender a admin'],
+  group_demote: ['fa-circle-down', 'Quitar admin'], group_link: ['fa-link', 'Link del grupo'], group_info: ['fa-circle-info', 'Info del grupo']
+};
+(function applyUiMeta() {
+  const byKey = {};
+  CATS.forEach(c => { byKey[c.key] = c; });
+  Object.keys(NODE_META).forEach(type => {
+    const m = NODE_META[type];
+    const cat = byKey[m.cat];
+    if (cat) m.color = cat.color;               // un solo color por categoría
+    const ui = UI_META[type];
+    if (ui) { m.icon = ui[0]; m.label = ui[1]; } // iconos y nombres limpios
+    else m.label = String(m.label).replace(/^[^A-Za-zÀ-ÿ0-9]+/, '');
+    m.catShort = cat ? cat.short : m.cat;
+  });
+})();
+
+function buildPalette() {
+  const list = document.getElementById("palette-list");
+  if (!list) return;
+  const narrow = window.matchMedia("(max-width: 900px)").matches;
+  let html = "";
+  CATS.forEach((cat, idx) => {
+    const items = Object.keys(NODE_META).filter(t => NODE_META[t].cat === cat.key);
+    if (!items.length) return;
+    html += `<section class="pal-group${narrow && idx > 1 ? ' is-collapsed' : ''}" style="--c:${cat.color}">
+      <button type="button" class="category-title" onclick="togglePaletteGroup(this)">
+        <span class="cat-dot"><i class="fas ${cat.icon}"></i></span><span>${cat.title}</span><em>${items.length}</em><i class="fas fa-chevron-down chev"></i>
+      </button>
+      <div class="pal-items"><div class="pal-items-inner">`;
+    items.forEach(t => {
+      const m = NODE_META[t];
+      html += `<div class="palette-item" draggable="true" data-type="${t}" ondragstart="onDragStart(event,this)" onclick="addNodeFromPalette(this)">
+        <div class="palette-item-icon"><i class="fas ${m.icon}"></i></div><span>${m.label}</span></div>`;
+    });
+    html += `</div></div></section>`;
+  });
+  list.innerHTML = html;
+}
+function togglePaletteGroup(btn) { btn.closest(".pal-group")?.classList.toggle("is-collapsed"); }
+
 
 // ─── LOAD EXISTING FLOW ───
 <% if (flow && flow.response_content) { 
@@ -2000,6 +513,7 @@ canvasWrap.addEventListener("wheel", function(e) {
 function updateCanvasTransform() {
   canvasInner.style.transform = `translate(${canvasOffset.x}px, ${canvasOffset.y}px) scale(${zoom})`;
   document.getElementById("zoom-label").textContent = Math.round(zoom * 100) + "%";
+  if (typeof updateMiniMap === "function" && typeof nodes !== "undefined") updateMiniMap();
 }
 
 function zoomIn() {
@@ -2092,6 +606,7 @@ function getDefaultConfig(type) {
   return cfg;
 }
 
+const _renderedIds = new Set();
 function renderNodes() {
   document.querySelectorAll(".canvas-node").forEach(n => n.remove());
   
@@ -2104,26 +619,26 @@ function renderNodes() {
     el.style.top = node.y + "px";
     
     const nodeLabel = node.config?.nodeName ? esc(node.config.nodeName) : meta.label;
-    // Apply category-specific color via CSS variables (respects .selected override)
-    const col = meta.color || '#3b82f6';
+    const col = meta.color || '#5b8cff';
     el.style.setProperty('--node-cat-color', col);
-    el.style.setProperty('--node-glow', `${col}30`);
-    
+
     el.innerHTML = `
-      <div class="node-header" onmousedown="startNodeDrag(event,'${node.id}')" style="background:${col}18;border-bottom-color:${col}40">
-        <i class="fas ${meta.icon}" style="color:${col}"></i>${nodeLabel}
-        <span class="node-type-label" style="background:${col}20;color:${col}">${meta.cat}</span>
+      <div class="node-header" onmousedown="startNodeDrag(event,'${node.id}')">
+        <span class="node-ico"><i class="fas ${meta.icon}"></i></span>
+        <span class="node-title">${nodeLabel}</span>
+        <span class="node-type-label">${meta.catShort || meta.cat}</span>
       </div>
       <div class="node-body" onclick="selectNode('${node.id}')">
         <div class="node-body-content">${getNodeSummary(node)}</div>
       </div>
       <div class="node-port node-port-input" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','input')"></div>
       <div class="node-port node-port-output" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','output')"></div>
-      <button class="node-delete-btn" onclick="deleteNode('${node.id}')\"><i class="fas fa-times"></i></button>`;
-    
+      <button class="node-delete-btn" aria-label="Eliminar nodo" onclick="deleteNode('${node.id}')"><i class="fas fa-xmark"></i></button>`;
+
     canvasInner.appendChild(el);
-    // Add entrance animation after a tiny delay to allow DOM insertion
-    requestAnimationFrame(() => { el.classList.add('node-enter'); });
+    // Solo los nodos nuevos hacen la animación de entrada (antes se repetía en todos al seleccionar)
+    if (!_renderedIds.has(node.id)) { el.classList.add('node-enter'); }
+    _renderedIds.add(node.id);
   });
   
   renderConnections();
@@ -2192,9 +707,20 @@ function getNodeSummary(node) {
 
 function selectNode(id) {
   selectedNodeId = id;
-  renderNodes();
+  document.querySelectorAll(".canvas-node").forEach(el => el.classList.toggle("selected", el.id === id));
+  renderConnections();
   showProps(id);
   document.getElementById("right-actions").style.display = "flex";
+}
+
+function deselectNode() {
+  if (!selectedNodeId) return;
+  selectedNodeId = null;
+  document.querySelectorAll(".canvas-node.selected").forEach(el => el.classList.remove("selected"));
+  renderConnections();
+  if (document.querySelector(".right-tab.active")?.dataset.tab === "config") switchPropsTab("config");
+  const ra = document.getElementById("right-actions");
+  if (ra) ra.style.display = "none";
 }
 
 function showProps(id) {
@@ -2215,7 +741,7 @@ function buildPropsForm(n) {
   const c = n.config || {};
   let html = "";
 
-  html += `<div class="card"><div class="card-title">📌 ${meta.label}</div>`;
+  html += `<div class="card"><div class="card-title"><span class="props-ico" style="--c:${meta.color}"><i class="fas ${meta.icon}"></i></span>${meta.label}</div>`;
   html += `<label>Nombre del nodo</label><input value="${esc(c.nodeName||'')}" placeholder="${meta.label}" onchange="upd('${n.id}','nodeName',this.value)">`;
   html += `<label>ID</label><input value="${n.id}" disabled>`;
   html += `</div>`;
@@ -2634,6 +1160,8 @@ function validateFlow() {
     }
   }
   
+  document.querySelectorAll('.canvas-node').forEach(el => el.classList.toggle('has-error', errors.some(e => e.node === el.id)));
+
   // Store errors for log tab
   window._flowErrors = errors;
   return errors;
@@ -2656,10 +1184,13 @@ function startNodeDrag(event, id) {
       n.y = Math.max(0, newY);
       el.style.left = n.x + "px";
       el.style.top = n.y + "px";
+      el.classList.add("dragging");
+      if (!window._connRaf) window._connRaf = requestAnimationFrame(() => { window._connRaf = 0; renderConnections(); });
     }
   };
   
   const onUp = () => {
+    el.classList.remove("dragging");
     document.removeEventListener("mousemove", onMove);
     document.removeEventListener("mouseup", onUp);
     renderConnections();
@@ -2749,7 +1280,7 @@ canvasWrap.addEventListener("mousemove", function(e) {
   if (!isConnecting || !connectSource) return;
   // Preview line
   let preview = document.getElementById("connect-preview");    if (!preview) {
-    preview = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    preview = document.createElementNS("http://www.w3.org/2000/svg", "path");
     preview.id = "connect-preview";
     // Use source node color for preview
     const srcNode = connectSource ? nodes.find(n => n.id === connectSource.nodeId) : null;
@@ -2774,10 +1305,7 @@ canvasWrap.addEventListener("mousemove", function(e) {
   const x2 = (e.clientX - wrapRect.left) / zoom - canvasOffset.x / zoom;
   const y2 = (e.clientY - wrapRect.top) / zoom - canvasOffset.y / zoom;
   
-  preview.setAttribute("x1", x1);
-  preview.setAttribute("y1", y1);
-  preview.setAttribute("x2", x2);
-  preview.setAttribute("y2", y2);
+  preview.setAttribute("d", curvePath(x1, y1, x2, y2));
 });
 
 canvasWrap.addEventListener("mouseup", function(e) {
@@ -2811,38 +1339,41 @@ canvasWrap.addEventListener("mouseup", function(e) {
   connectSource = null;
 });
 
+function curvePath(x1, y1, x2, y2) {
+  const dy = Math.max(46, Math.min(180, Math.abs(y2 - y1) * 0.55));
+  return `M${x1} ${y1} C${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
+}
+
 function renderConnections() {
-  document.querySelectorAll("#svg-connections line:not(#connect-preview)").forEach(l => l.remove());
-  
+  const svg = document.querySelector("#svg-connections");
+  if (!svg) return;
+  svg.querySelectorAll("path.edge, path.edge-glow, path.edge-flow, line:not(#connect-preview)").forEach(l => l.remove());
+  const NS = "http://www.w3.org/2000/svg";
+  const mk = (cls, d, color) => {
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("class", cls);
+    p.setAttribute("d", d);
+    if (color) p.setAttribute("stroke", color);
+    svg.appendChild(p);
+    return p;
+  };
+
   edges.forEach(edge => {
     const fromEl = document.getElementById(edge.from);
     const toEl = document.getElementById(edge.to);
     if (!fromEl || !toEl) return;
-    
-    const wrapRect = canvasWrap.getBoundingClientRect();
-    const fromRect = fromEl.getBoundingClientRect();
-    const toRect = toEl.getBoundingClientRect();
-    
-    const x1 = (fromRect.left + fromRect.width/2 - wrapRect.left) / zoom - canvasOffset.x / zoom;
-    const y1 = (fromRect.bottom - wrapRect.top) / zoom - canvasOffset.y / zoom;
-    const x2 = (toRect.left + toRect.width/2 - wrapRect.left) / zoom - canvasOffset.x / zoom;
-    const y2 = (toRect.top - wrapRect.top) / zoom - canvasOffset.y / zoom;
-    
-    // Get source node color for the line
+    // Coordenadas directas del lienzo (no dependen del zoom ni de animaciones de entrada)
+    const x1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
+    const y1 = fromEl.offsetTop + fromEl.offsetHeight;
+    const x2 = toEl.offsetLeft + toEl.offsetWidth / 2;
+    const y2 = toEl.offsetTop;
+    const d = curvePath(x1, y1, x2, y2);
     const srcNode = nodes.find(n => n.id === edge.from);
-    const lineColor = srcNode ? (getMeta(srcNode.type).color || '#3b82f6') : '#3b82f6';
-    
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("x1", x1);
-    line.setAttribute("y1", y1);
-    line.setAttribute("x2", x2);
-    line.setAttribute("y2", y2);
-    line.setAttribute("stroke", lineColor);
-    line.setAttribute("stroke-width", "3");
-    line.setAttribute("stroke-linecap", "round");
-    line.style.filter = `drop-shadow(0 0 3px ${lineColor}60)`;
-    
-    document.querySelector("#svg-connections").appendChild(line);
+    const color = srcNode ? (getMeta(srcNode.type).color || '#5b8cff') : '#5b8cff';
+    const live = selectedNodeId && (edge.from === selectedNodeId || edge.to === selectedNodeId);
+    mk("edge-glow", d, color);
+    mk("edge", d, color).style.opacity = live ? 1 : "";
+    mk("edge-flow" + (live ? " is-live" : ""), d);
   });
 }
 
@@ -2854,21 +1385,29 @@ function setPerm(el, perm) {
 }
 
 function filterPalette(value) {
-  const items = document.querySelectorAll(".palette-item");
-  const categories = document.querySelectorAll(".category-title");
-  const v = value.toLowerCase();
-  items.forEach(item => {
-    item.style.display = item.textContent.toLowerCase().includes(v) ? "flex" : "none";
+  const v = (value || "").trim().toLowerCase();
+  const list = document.getElementById("palette-list");
+  list.classList.toggle("is-searching", !!v);
+  let any = false;
+  list.querySelectorAll(".pal-group").forEach(g => {
+    let vis = 0;
+    g.querySelectorAll(".palette-item").forEach(it => {
+      const ok = !v || it.textContent.toLowerCase().includes(v);
+      it.style.display = ok ? "" : "none";
+      if (ok) vis++;
+    });
+    g.style.display = vis ? "" : "none";
+    if (vis) any = true;
   });
-  categories.forEach(cat => {
-    let next = cat.nextElementSibling;
-    let hasVisible = false;
-    while (next && next.classList.contains("palette-item")) {
-      if (next.style.display !== "none") { hasVisible = true; break; }
-      next = next.nextElementSibling;
+  let empty = list.querySelector(".palette-empty");
+  if (!any) {
+    if (!empty) {
+      empty = document.createElement("div");
+      empty.className = "palette-empty";
+      empty.textContent = "No hay bloques con ese nombre.";
+      list.appendChild(empty);
     }
-    cat.style.display = hasVisible ? "block" : "none";
-  });
+  } else if (empty) empty.remove();
 }
 
 function showErrorsInLogs() {
@@ -3075,7 +1614,7 @@ function saveFlow() {
     showToast("❌ Error de conexión: " + err.message, "error");
   })
   .finally(() => {
-    btn.innerHTML = '<i class="fas fa-check"></i> Guardar';
+    btn.innerHTML = '<i class="fas fa-floppy-disk"></i> Guardar';
     btn.disabled = false;
   });
 }
@@ -3132,42 +1671,74 @@ function importFlow(event) {
 
 // ─── TUTORIAL WALKTHROUGH ───
 function startTutorial() {
-  const steps = [
-    { el: ".left-panel", msg: "📦 Arrastra bloques desde el panel izquierdo al canvas", side: "right" },
-    { el: ".canvas-wrap", msg: "🗒️ Conecta los nodos arrastrando desde el puerto de salida (inferior) al de entrada (superior)", side: "top" },
-    { el: "#flow-name-input", msg: "📝 Dale un nombre a tu comando", side: "bottom" },
-    { el: ".right-panel", msg: "⚙️ Configura cada nodo seleccionándolo en el canvas", side: "left" },
-    { el: ".topbar-btn", msg: "💾 Guarda tu flujo cuando termines", side: "bottom" }
+  document.getElementById("tutorial-overlay")?.remove();
+  const mobile = window.matchMedia("(max-width: 900px)").matches;
+  const steps = mobile ? [
+    { el: ".fab-blocks", msg: "Toca «Bloques» para agregar nodos al lienzo." },
+    { el: ".canvas-wrap", msg: "Arrastra el fondo para moverte y usa dos dedos para hacer zoom. Para unir nodos, toca el punto de abajo de uno y luego el nodo destino." },
+    { el: "#flow-name-input", msg: "Ponle un nombre a tu comando." },
+    { el: "#saveFlowBtn", msg: "Guarda tu flujo cuando termines." }
+  ] : [
+    { el: ".left-panel", msg: "Arrastra bloques desde este panel hacia el lienzo. También puedes buscarlos por nombre." },
+    { el: ".canvas-wrap", msg: "Une los nodos arrastrando desde el punto de salida (abajo) hasta el de entrada (arriba). Atajos: F ver todo, Supr borrar, Ctrl+D duplicar, Ctrl+S guardar." },
+    { el: "#flow-name-input", msg: "Ponle un nombre a tu comando." },
+    { el: ".right-panel", msg: "Selecciona un nodo para configurarlo aquí." },
+    { el: "#saveFlowBtn", msg: "Guarda tu flujo cuando termines." }
   ];
-  
-  let step = 0;
+
   const overlay = document.createElement("div");
   overlay.id = "tutorial-overlay";
-  overlay.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center";
+  overlay.className = "tut-overlay";
+  overlay.innerHTML = '<div class="tut-spot is-none"></div><div class="tut-card"></div>';
   document.body.appendChild(overlay);
-  
-  function showStep(i) {
-    if (i >= steps.length) {
-      overlay.remove();
-      localStorage.setItem("flow_tutorial_done", "true");
-      return;
-    }
+  const spot = overlay.querySelector(".tut-spot");
+  const card = overlay.querySelector(".tut-card");
+
+  window.tutClose = function () {
+    localStorage.setItem("flow_tutorial_done", "true");
+    overlay.remove();
+  };
+  window.tutGo = function (i) {
+    if (i < 0) return;
+    if (i >= steps.length) return window.tutClose();
     const s = steps[i];
     const target = document.querySelector(s.el);
-    if (!target) { showStep(i + 1); return; }
-    overlay.innerHTML = `<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:24px;max-width:400px;margin:20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
-      <div style="font-size:1rem;color:var(--text-primary);margin-bottom:12px;line-height:1.5">${s.msg}</div>
-      <div style="display:flex;gap:8px;justify-content:center">
-        ${i > 0 ? `<button class="prop-btn prop-btn-ghost" onclick="document.getElementById('tutorial-overlay').remove();startStep(${i-1})">◀ Anterior</button>` : ''}
-        <button class="prop-btn prop-btn-primary" onclick="document.getElementById('tutorial-overlay').remove();startStep(${i+1})">${i < steps.length - 1 ? 'Siguiente ▶' : '✅ Finalizar'}</button>
-        <button class="prop-btn prop-btn-ghost" onclick="document.getElementById('tutorial-overlay').remove();localStorage.setItem('flow_tutorial_done','true')">Saltar</button>
-      </div>
-      <div style="margin-top:12px;font-size:0.7rem;color:var(--text-muted)">Paso ${i+1} de ${steps.length}</div>
-    </div>`;
-  }
-  
-  window.startStep = showStep;
-  showStep(0);
+    const r = target ? target.getBoundingClientRect() : null;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const visible = r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh;
+
+    card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
+    card.innerHTML = `
+      <div class="tut-dots">${steps.map((_, k) => `<span class="${k <= i ? 'on' : ''}"></span>`).join("")}</div>
+      <p>${s.msg}</p>
+      <div class="tut-row">
+        ${i > 0 ? `<button class="prop-btn prop-btn-ghost" onclick="tutGo(${i - 1})"><i class="fas fa-arrow-left"></i></button>` : ""}
+        <button class="prop-btn prop-btn-primary" onclick="tutGo(${i + 1})">${i < steps.length - 1 ? "Siguiente" : "Listo"}</button>
+        <button class="prop-btn prop-btn-ghost" onclick="tutClose()">Saltar</button>
+        <span class="tut-step">${i + 1}/${steps.length}</span>
+      </div>`;
+
+    const cw = card.offsetWidth, ch = card.offsetHeight;
+    let top, left;
+    if (visible) {
+      const pad = 6;
+      spot.classList.remove("is-none");
+      spot.style.top = (r.top - pad) + "px"; spot.style.left = (r.left - pad) + "px";
+      spot.style.width = (r.width + pad * 2) + "px"; spot.style.height = (r.height + pad * 2) + "px";
+      const big = r.width * r.height > vw * vh * 0.3;
+      if (big) { top = (vh - ch) / 2; left = (vw - cw) / 2; }
+      else if (r.bottom + 16 + ch < vh) { top = r.bottom + 16; left = r.left + r.width / 2 - cw / 2; }
+      else { top = Math.max(16, r.top - ch - 16); left = r.left + r.width / 2 - cw / 2; }
+    } else {
+      spot.classList.add("is-none");
+      spot.style.top = "50%"; spot.style.left = "50%"; spot.style.width = "0"; spot.style.height = "0";
+      top = (vh - ch) / 2; left = (vw - cw) / 2;
+    }
+    card.style.left = Math.max(16, Math.min(left, vw - cw - 16)) + "px";
+    card.style.top = Math.max(16, Math.min(top, vh - ch - 16)) + "px";
+  };
+  window.startStep = window.tutGo;
+  window.tutGo(0);
 }
 
 async function generateAIFromFlow() {
@@ -3199,7 +1770,7 @@ async function generateAIFromFlow() {
     });
     const data = await resp.json();
     
-    btn.innerHTML = '<i class="fas fa-magic"></i> IA';
+    btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> IA';
     btn.disabled = false;
     
     if (data.success) {
@@ -3210,7 +1781,7 @@ async function generateAIFromFlow() {
       showToast(`❌ ${data.error || "Error al generar comando"}`, "error");
     }
   } catch (err) {
-    btn.innerHTML = '<i class="fas fa-magic"></i> IA';
+    btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> IA';
     btn.disabled = false;
     showToast(`❌ Error: ${err.message}`, "error");
   }
@@ -3318,15 +1889,15 @@ function testFlow() {
 // ─── TOAST ───
 function showToast(message, type = "info") {
   const container = document.getElementById("status-toast-container");
+  const text = String(message).replace(/^[^A-Za-zÀ-ÿ0-9"'¿¡<(]+/, "") || message;
   const toast = document.createElement("div");
   toast.className = `toast ${type}`;
-  toast.innerHTML = message;
+  toast.innerHTML = `<span>${text}</span>`;
   container.appendChild(toast);
+  while (container.children.length > 3) container.firstChild.remove();
   setTimeout(() => {
-    toast.style.opacity = "0";
-    toast.style.transform = "translateY(10px)";
-    toast.style.transition = "all 0.3s";
-    setTimeout(() => toast.remove(), 300);
+    toast.classList.add("is-leaving");
+    setTimeout(() => toast.remove(), 280);
   }, 3000);
 }
 
@@ -3334,24 +1905,57 @@ function showToast(message, type = "info") {
 function updateMiniMap() {
   const canvas = document.getElementById("minimap-canvas");
   if (!canvas) return;
+  const box = canvas.parentElement;
+  const w = box.clientWidth, h = box.clientHeight;
+  if (!w || !h) return; // oculto en celular
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
   const ctx = canvas.getContext("2d");
-  const rect = canvasWrap.getBoundingClientRect();
-  canvas.width = canvas.parentElement.clientWidth;
-  canvas.height = canvas.parentElement.clientHeight;
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  
-  const scaleX = canvas.width / 4000;
-  const scaleY = canvas.height / 2000;
-  
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const vx = -canvasOffset.x / zoom, vy = -canvasOffset.y / zoom;
+  const vw = canvasWrap.clientWidth / zoom, vh = canvasWrap.clientHeight / zoom;
+  let minX = vx, minY = vy, maxX = vx + vw, maxY = vy + vh;
   nodes.forEach(n => {
-    ctx.fillStyle = "#3b82f6";
-    ctx.fillRect(n.x * scaleX, n.y * scaleY, 200 * scaleX, 60 * scaleY);
+    minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + 236); maxY = Math.max(maxY, n.y + 90);
   });
+  const pad = 40;
+  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const s = Math.min(w / (maxX - minX), h / (maxY - minY));
+  const ox = (w - (maxX - minX) * s) / 2 - minX * s;
+  const oy = (h - (maxY - minY) * s) / 2 - minY * s;
+  const X = v => v * s + ox, Y = v => v * s + oy;
+
+  ctx.strokeStyle = "rgba(148,163,184,.35)";
+  ctx.lineWidth = 1;
+  edges.forEach(e => {
+    const a = nodes.find(n => n.id === e.from), b = nodes.find(n => n.id === e.to);
+    if (!a || !b) return;
+    ctx.beginPath();
+    ctx.moveTo(X(a.x + 118), Y(a.y + 80));
+    ctx.lineTo(X(b.x + 118), Y(b.y));
+    ctx.stroke();
+  });
+  nodes.forEach(n => {
+    ctx.fillStyle = getMeta(n.type).color || "#5b8cff";
+    ctx.globalAlpha = n.id === selectedNodeId ? 1 : .8;
+    ctx.fillRect(X(n.x), Y(n.y), Math.max(3, 236 * s), Math.max(2, 80 * s));
+  });
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(91,140,255,.1)";
+  ctx.strokeStyle = "#5b8cff";
+  ctx.fillRect(X(vx), Y(vy), vw * s, vh * s);
+  ctx.strokeRect(X(vx), Y(vy), vw * s, vh * s);
 }
 
 // ─── INIT ───
 function init() {
+  buildPalette();
   if (nodes.length > 0) {
     document.getElementById("canvas-placeholder")?.remove();
     renderNodes();
@@ -3426,7 +2030,7 @@ function closeMobilePanels() {
     moved = false;
     start = { x: t.clientX, y: t.clientY, ox: canvasOffset.x, oy: canvasOffset.y };
 
-    if (target.closest(".zoom-controls, .minimap, .node-port, .node-delete-btn, .canvas-placeholder")) { mode = null; return; }
+    if (target.closest(".zoom-controls, .minimap, .node-port, .node-delete-btn, .canvas-placeholder, .fab-blocks, .connect-hint")) { mode = null; return; }
 
     const header = target.closest(".node-header");
     if (header) {
@@ -3496,6 +2100,45 @@ function closeMobilePanels() {
 
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") closeMobilePanels();
+});
+
+
+// ─── Modo conexión (aviso visual) ───
+function syncConnectUI() { document.body.classList.toggle("is-connecting", !!isConnecting); }
+(function wireConnectUI() {
+  const sc = startConnect;
+  startConnect = function () { const r = sc.apply(this, arguments); syncConnectUI(); return r; };
+  const cc = cancelConnection;
+  cancelConnection = function () { const r = cc.apply(this, arguments); syncConnectUI(); return r; };
+  ["click", "mouseup", "touchend"].forEach(ev => canvasWrap.addEventListener(ev, () => setTimeout(syncConnectUI, 0)));
+})();
+
+// ─── Tocar el fondo deselecciona el nodo ───
+(function wireDeselect() {
+  let touchMoved = false;
+  canvasWrap.addEventListener("touchstart", () => { touchMoved = false; }, { passive: true });
+  canvasWrap.addEventListener("touchmove", () => { touchMoved = true; }, { passive: true });
+  canvasWrap.addEventListener("click", function (e) {
+    if (isConnecting || touchMoved) return;
+    if (e.target.closest(".canvas-node, .zoom-controls, .minimap, .connect-hint, .fab-blocks")) return;
+    deselectNode();
+  });
+})();
+
+// ─── Atajos de teclado (escritorio) ───
+document.addEventListener("keydown", function (e) {
+  const t = e.target;
+  const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+  const mod = e.ctrlKey || e.metaKey;
+  const k = (e.key || "").toLowerCase();
+  if (mod && k === "s") { e.preventDefault(); saveFlow(); return; }
+  if (typing || document.getElementById("tutorial-overlay")) return;
+  if ((e.key === "Delete" || e.key === "Backspace") && selectedNodeId) { e.preventDefault(); deleteSelectedNode(); }
+  else if (mod && k === "d") { e.preventDefault(); duplicateNode(); }
+  else if (!mod && k === "f") fitAll();
+  else if (!mod && (e.key === "+" || e.key === "=")) zoomIn();
+  else if (!mod && (e.key === "-" || e.key === "_")) zoomOut();
+  else if (!mod && e.key === "0") resetZoom();
 });
 
 
