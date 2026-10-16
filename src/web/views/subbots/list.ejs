@@ -9,22 +9,32 @@
     <div class="header-actions" style="display:flex;gap:8px;flex-wrap:wrap">
       <a href="/flows/workspace" class="btn btn-ghost"><i class="fas fa-diagram-project"></i> Crear flujo</a>
       <a href="/subbots/create" class="btn btn-primary"><i class="fas fa-plus"></i> Nuevo Sub-Bot</a>
+      <button type="button" id="open-connect-active" class="btn btn-success"><i class="fas fa-link"></i> Conectar bot activo</button>
     </div>
   </div>
 
-  <section class="connect-active-card">
-    <div class="connect-active-icon"><i class="fas fa-link"></i></div>
-    <div class="connect-active-copy">
-      <h2>¿Ya tienes un bot funcionando?</h2>
-      <p>Conéctalo aquí sin crear otra sesión de WhatsApp. En el Sub-Bot activo ejecuta el comando <code>token</code> usando su prefijo y pega aquí el código que te envíe.</p>
-      <form action="/subbots/connect-active" method="POST" class="connect-active-form">
-        <label><span>Nombre para identificarlo</span><input name="name" maxlength="80" placeholder="Mi bot de WhatsApp"></label>
-        <label><span>Token del bot</span><input name="token" required autocomplete="off" maxlength="200" placeholder="Pega aquí el token temporal"></label>
-        <button type="submit" class="btn btn-success"><i class="fas fa-plug"></i> Conectar bot activo</button>
-      </form>
-      <small>El token caduca en 5 minutos y solo se usa una vez. No lo compartas.</small>
-    </div>
-  </section>
+  <div id="connect-active-modal" class="connect-modal" aria-hidden="true">
+    <div class="connect-modal-backdrop" data-close-connect></div>
+    <section class="connect-active-card connect-modal-panel" role="dialog" aria-modal="true" aria-labelledby="connect-active-title">
+      <button type="button" class="connect-modal-close" data-close-connect aria-label="Cerrar">&times;</button>
+      <div class="connect-active-icon"><i class="fas fa-link"></i></div>
+      <div class="connect-active-copy">
+        <h2 id="connect-active-title">Conectar bot activo</h2>
+        <p>Escribe un nombre y genera un token aquí. Después, desde el Sub-Bot activo, envía <code>token TU_TOKEN</code> usando su prefijo.</p>
+        <form id="connect-active-form" class="connect-active-form">
+          <label><span>Nombre del bot</span><input id="connect-active-name" name="name" maxlength="80" required placeholder="Mi bot de WhatsApp"></label>
+          <button type="submit" id="generate-active-token" class="btn btn-success"><i class="fas fa-key"></i> Generar token</button>
+        </form>
+        <div id="active-token-result" class="active-token-result" hidden>
+          <span class="active-token-label">Token temporal</span>
+          <code id="active-token-value"></code>
+          <button type="button" id="copy-active-token" class="btn btn-ghost"><i class="fas fa-copy"></i> Copiar token</button>
+          <p id="active-token-status">Abre WhatsApp y envía el comando token junto con este código desde el Sub-Bot que vas a vincular.</p>
+        </div>
+        <small>Caduca en 5 minutos y solo se puede utilizar una vez. Mantén esta ventana abierta mientras lo validas.</small>
+      </div>
+    </section>
+  </div>
 
   <% if (typeof subbots !== 'undefined' && subbots.length > 0) { %>
     <div class="subbots-cards-grid">
@@ -84,7 +94,7 @@
 </div>
 
 <style>
-.connect-active-card{display:flex;gap:16px;align-items:flex-start;padding:20px;margin:0 0 22px;border:1px solid rgba(34,197,94,.35);border-radius:16px;background:var(--bg-card)}.connect-active-icon{width:48px;height:48px;display:grid;place-items:center;flex-shrink:0;border-radius:14px;background:rgba(34,197,94,.13);color:#22c55e;font-size:1.25rem}.connect-active-copy{min-width:0;flex:1}.connect-active-copy h2{margin:0 0 6px;font-size:1.05rem}.connect-active-copy p{margin:0 0 14px;color:var(--text-secondary);line-height:1.5}.connect-active-copy small{display:block;color:var(--text-muted);margin-top:10px}.connect-active-form{display:grid;grid-template-columns:minmax(150px,1fr) minmax(220px,1.5fr) auto;gap:10px;align-items:end}.connect-active-form label{display:flex;flex-direction:column;gap:6px;font-size:.82rem;font-weight:650}.connect-active-form input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border-color);border-radius:9px;background:var(--bg-input);color:var(--text-primary);font:inherit}.connect-active-form .btn-success{background:#22c55e;color:#052e16;border:0;white-space:nowrap}@media(max-width:760px){.connect-active-card{padding:15px}.connect-active-form{grid-template-columns:1fr}.connect-active-form .btn{width:100%}}
+.connect-modal{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:18px}.connect-modal.open{display:flex}.connect-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(4px)}.connect-active-card{position:relative;z-index:1;display:flex;gap:16px;align-items:flex-start;padding:24px;margin:0;border:1px solid rgba(34,197,94,.35);border-radius:16px;background:var(--bg-card);width:min(680px,100%);box-sizing:border-box;box-shadow:0 22px 80px rgba(0,0,0,.35)}.connect-modal-close{position:absolute;right:12px;top:8px;border:0;background:transparent;color:var(--text-muted);font-size:28px;cursor:pointer}.active-token-result{margin-top:18px;padding:14px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-input)}.active-token-label{display:block;font-size:.78rem;color:var(--text-secondary);margin-bottom:8px}.active-token-result code{display:block;font-size:1.25rem;font-weight:800;letter-spacing:.15em;overflow-wrap:anywhere;margin-bottom:10px}.active-token-result p{margin:10px 0 0;color:var(--text-secondary);font-size:.88rem}.connect-modal-panel .connect-active-copy{padding-right:18px}.connect-active-icon{width:48px;height:48px;display:grid;place-items:center;flex-shrink:0;border-radius:14px;background:rgba(34,197,94,.13);color:#22c55e;font-size:1.25rem}.connect-active-copy{min-width:0;flex:1}.connect-active-copy h2{margin:0 0 6px;font-size:1.05rem}.connect-active-copy p{margin:0 0 14px;color:var(--text-secondary);line-height:1.5}.connect-active-copy small{display:block;color:var(--text-muted);margin-top:10px}.connect-active-form{display:grid;grid-template-columns:minmax(150px,1fr) minmax(220px,1.5fr) auto;gap:10px;align-items:end}.connect-active-form label{display:flex;flex-direction:column;gap:6px;font-size:.82rem;font-weight:650}.connect-active-form input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border-color);border-radius:9px;background:var(--bg-input);color:var(--text-primary);font:inherit}.connect-active-form .btn-success{background:#22c55e;color:#052e16;border:0;white-space:nowrap}@media(max-width:760px){.connect-active-card{padding:15px}.connect-active-form{grid-template-columns:1fr}.connect-active-form .btn{width:100%}}
 
 .text-primary { color: var(--primary); }
 
@@ -233,5 +243,92 @@
   color: var(--error);
 }
 </style>
+
+
+<script>
+(() => {
+  const modal = document.getElementById("connect-active-modal");
+  const open = document.getElementById("open-connect-active");
+  const form = document.getElementById("connect-active-form");
+  const nameInput = document.getElementById("connect-active-name");
+  const generate = document.getElementById("generate-active-token");
+  const result = document.getElementById("active-token-result");
+  const tokenValue = document.getElementById("active-token-value");
+  const status = document.getElementById("active-token-status");
+  const copy = document.getElementById("copy-active-token");
+  let pollTimer = null;
+  let activeToken = "";
+
+  const closeModal = () => {
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+  };
+  open?.addEventListener("click", () => {
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    nameInput?.focus();
+  });
+  modal?.querySelectorAll("[data-close-connect]").forEach(el => el.addEventListener("click", closeModal));
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    generate.disabled = true;
+    generate.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+    status.textContent = "";
+    try {
+      const response = await fetch("/subbots/connect-active/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ name: nameInput.value })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok || !data.token) throw new Error(data.error || "No se pudo generar el token.");
+      activeToken = data.token;
+      tokenValue.textContent = activeToken;
+      result.hidden = false;
+      status.textContent = "Ahora envía el comando token " + activeToken + " desde el Sub-Bot activo. Esperando validación...";
+      pollStatus();
+    } catch (error) {
+      status.textContent = error?.message || "Error al generar el token. Inténtalo otra vez.";
+      result.hidden = false;
+    } finally {
+      generate.disabled = false;
+      generate.innerHTML = '<i class="fas fa-key"></i> Generar token';
+    }
+  });
+
+  copy?.addEventListener("click", async () => {
+    if (!activeToken) return;
+    try {
+      await navigator.clipboard.writeText(activeToken);
+      copy.innerHTML = '<i class="fas fa-check"></i> Copiado';
+      setTimeout(() => { copy.innerHTML = '<i class="fas fa-copy"></i> Copiar token'; }, 1800);
+    } catch {
+      status.textContent = "No se pudo copiar automáticamente. Mantén pulsado el token para copiarlo.";
+    }
+  });
+
+  async function pollStatus() {
+    if (!activeToken || !modal.classList.contains("open")) return;
+    try {
+      const response = await fetch("/subbots/connect-active/token/" + encodeURIComponent(activeToken) + "/status", { credentials: "same-origin" });
+      const data = await response.json();
+      if (data.status === "claimed" && data.redirect) {
+        status.textContent = "¡Bot vinculado! Abriendo sus comandos...";
+        window.location.href = data.redirect;
+        return;
+      }
+      if (data.status === "expired" || data.status === "invalid") {
+        status.textContent = "El token venció. Genera uno nuevo e inténtalo otra vez.";
+        activeToken = "";
+        return;
+      }
+    } catch {}
+    pollTimer = setTimeout(pollStatus, 2500);
+  }
+})();
+</script>
 
 <%- include('../partials/footer') %>
