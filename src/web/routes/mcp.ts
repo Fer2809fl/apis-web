@@ -1,6 +1,5 @@
 import { Router } from "express";
 import crypto from "node:crypto";
-import { v4 as uuidv4 } from "uuid";
 import { getPgPool } from "../db/database.js";
 import { createCommand, getCommand, getCommandsBySubBot, getSubBot, getSubBotsByUser, updateCommand, updateSubBot } from "../db/database.js";
 import { isAuthenticated } from "../middleware/auth.js";
@@ -48,7 +47,7 @@ async function getTokenDb() {
 }
 
 const publicBase = (req: any) => {
-  const configured = String(process.env.BASE_URL || "").trim().replace(/\\/+$/, "");
+  const configured = String(process.env.BASE_URL || "").trim().replace(/\/+$/, "");
   return configured || `${req.protocol}://${req.get("host")}`;
 };
 
@@ -65,7 +64,7 @@ router.post("/register", async (req: any, res: any) => {
     const clientName = String(req.body?.client_name || req.body?.clientName || "Cliente MCP").trim().slice(0, 100);
     const redirectUris = req.body?.redirect_uris;
     if (!clientName || !Array.isArray(redirectUris) || redirectUris.length < 1 || redirectUris.length > 20 ||
-        redirectUris.some((uri: any) => typeof uri !== "string" || uri.length > 2048 || !/^https:\/\//i.test(uri) && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\\//i.test(uri))) {
+        redirectUris.some((uri: any) => typeof uri !== "string" || uri.length > 2048 || !/^https:\/\//i.test(uri) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(uri))) {
       return res.status(400).json({ error: "invalid_client_metadata", error_description: "Se requiere client_name y redirect_uris HTTPS válidas (localhost se permite para desarrollo)." });
     }
     const pool = await getTokenDb();
@@ -113,7 +112,8 @@ router.get("/authorize", async (req: any, res: any, next: any) => {
 router.post("/authorize/decision", isAuthenticated, async (req: any, res: any) => {
   try {
     const pending = req.session.mcpOAuthPending;
-    if (!pending || !req.body?.csrf || !crypto.timingSafeEqual(Buffer.from(String(req.body.csrf)), Buffer.from(String(pending.csrf)))) return res.status(400).send("La autorización expiró. Vuelve a conectar desde Claude.");
+    const submittedCsrf = String(req.body?.csrf || "");
+    if (!pending || !submittedCsrf || submittedCsrf.length !== String(pending.csrf || "").length || !crypto.timingSafeEqual(Buffer.from(submittedCsrf), Buffer.from(String(pending.csrf)))) return res.status(400).send("La autorización expiró. Vuelve a conectar desde Claude.");
     delete req.session.mcpOAuthPending;
     const pool = await getTokenDb();
     const result = await pool.query("SELECT redirect_uris FROM asta_mcp_oauth_clients WHERE client_id = $1", [pending.clientId]);
@@ -171,7 +171,7 @@ router.post("/token", async (req: any, res: any) => {
 });
 
 async function authenticate(req: any) {
-  const match = String(req.headers.authorization || "").match(/^Bearer\\s+(\\S+)$/i);
+  const match = String(req.headers.authorization || "").match(/^Bearer\s+(\S+)$/i);
   if (!match) return null;
   const pool = await getTokenDb();
   const result = await pool.query("SELECT client_id, user_id FROM asta_mcp_oauth_tokens WHERE access_token_hash = $1 AND revoked_at IS NULL AND expires_at > now() LIMIT 1", [hashToken(match[1])]);
