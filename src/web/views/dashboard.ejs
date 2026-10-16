@@ -418,22 +418,42 @@ function scrollToPost(postId) {
 }
 
 // ─── POST FUNCTIONS ───
+let selectedPostFiles = [];
+
 function submitPost() {
   const input = document.getElementById('postInput');
-  const fileInput = document.getElementById('postImageInput');
   const content = input.value.trim();
-  const file = fileInput?.files?.[0];
-  if (!content && !file) { showToast('Escribe algo o adjunta una foto/video.', 'error'); return; }
-  const formData = new FormData();
-  formData.append('content', content);
-  if (file) formData.append('media', file);
-  fetch('/social/posts', { method: 'POST', body: formData })
-    .then(r => { if (!r.ok) throw new Error('No se pudo publicar'); location.reload(); })
-    .catch(() => showToast('❌ No se pudo publicar. Revisa el archivo e inténtalo otra vez.', 'error'));
+  if (!content && !selectedPostFiles.length) { showToast('Escribe algo o adjunta una foto/video.', 'error'); return; }
+  const files = selectedPostFiles.length ? selectedPostFiles.slice() : [null];
+  const publishBtn = document.querySelector('.quick-post-btn[title="Publicar"]');
+  if (publishBtn) publishBtn.disabled = true;
+  Promise.all(files.map(file => {
+    const data = new FormData(); data.append('content', content); if (file) data.append('media', file);
+    return fetch('/social/posts', { method: 'POST', body: data }).then(response => { if (!response.ok) throw new Error('Publicación fallida'); });
+  })).then(() => location.reload()).catch(() => {
+    if (publishBtn) publishBtn.disabled = false;
+    showToast('No se pudo publicar todo. Revisa el formato y que cada archivo pese menos de 40 MB.', 'error');
+  });
 }
 
-function uploadPostImage(input) {
-  if (input.files?.[0]) showToast('Archivo seleccionado: ' + input.files[0].name, 'info');
+function uploadPostImage(input) { selectedPostFiles = Array.from(input.files || []); renderPostMediaPreview(); }
+
+function removePostMedia(index) {
+  selectedPostFiles.splice(index, 1);
+  const transfer = new DataTransfer(); selectedPostFiles.forEach(file => transfer.items.add(file));
+  document.getElementById('postImageInput').files = transfer.files;
+  renderPostMediaPreview();
+}
+
+function renderPostMediaPreview() {
+  const wrap = document.getElementById('postMediaPreview'); if (!wrap) return;
+  if (!selectedPostFiles.length) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
+  wrap.style.display = 'grid';
+  wrap.innerHTML = selectedPostFiles.map((file, index) => {
+    const url = URL.createObjectURL(file);
+    const media = file.type.startsWith('video/') ? '<video src="' + url + '" muted playsinline preload="metadata"></video>' : '<img src="' + url + '" alt="Vista previa">';
+    return '<div class="post-media-thumb">' + media + '<button type="button" onclick="removePostMedia(' + index + ')" title="Quitar archivo" aria-label="Quitar archivo"><i class="fas fa-times"></i></button><span>' + escapeHtml(file.name) + '</span></div>';
+  }).join('');
 }
 
 function toggleLike(postId, btn) {
