@@ -34,7 +34,7 @@ router.get("/", isAuthenticated, async (req: any, res: any) => {
       "SELECT id, name, created_at, last_used_at, revoked_at FROM asta_mcp_tokens WHERE user_id = $1 ORDER BY created_at DESC",
       [String(req.user.id)]
     );
-    res.render("mcp/index", { title: "Conexiones MCP", tokens: result.rows, freshToken: req.session.mcpFreshToken || null, mcpEndpoint: `${req.protocol}://${req.get("host")}/mcp` });
+    res.render("mcp/index", { title: "Conexiones MCP", tokens: result.rows, freshToken: req.session.mcpFreshToken || null, mcpEndpoint: `${req.protocol}://${req.get("host")}/mcp/server` });
     delete req.session.mcpFreshToken;
   } catch (e: any) {
     res.status(503).render("error", { title: "MCP no disponible", error: e?.message || "No se pudo preparar el sistema MCP.", user: req.user });
@@ -103,7 +103,7 @@ function rpcError(id: any, code: number, message: string) {
   return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
 }
 
-router.post("/", async (req: any, res: any) => {
+router.post("/server", async (req: any, res: any) => {
   let token: any;
   try { token = await authenticate(req); } catch (e: any) {
     return res.status(503).json(rpcError(req.body?.id, -32000, e?.message || "MCP no disponible"));
