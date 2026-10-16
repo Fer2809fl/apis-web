@@ -13,7 +13,7 @@
     <i class="fas <%= botOnline ? 'fa-circle-check' : 'fa-circle-exclamation' %>"></i>
     <div>
       <strong><%= botOnline ? 'Bot conectado' : 'Mostrando catálogo guardado' %></strong>
-      <p><%= botOnline ? 'Puedes guardar los cambios y aplicarlos al bot.' : 'Puedes revisar los comandos guardados. Para aplicar un estilo, conecta el bot primero.' %></p>
+      <p><%= botOnline ? 'Puedes guardar los cambios y aplicarlos al bot.' : 'Puedes revisar y guardar cambios; los estilos pendientes se aplicarán cuando el bot vuelva a conectarse.' %></p>
       <% if (updatedAt) { %><small>Última actualización del catálogo: <%= updatedAt %></small><% } %>
     </div>
   </div>
@@ -47,8 +47,8 @@
       <textarea id="selected-style" rows="8" maxlength="6000" placeholder="Ejemplo: ✨ *{comando}*&#10;&#10;{respuesta}"><%= saved %></textarea>
       <div class="style-example"><strong>Variables disponibles</strong><p><code>{respuesta}</code> = resultado del comando · <code>{comando}</code> = nombre del comando.</p></div>
       <div class="style-editor-actions">
-        <button type="button" class="btn btn-primary" id="save-selected-style" <%= botOnline ? "" : "disabled" %>><i class="fas fa-floppy-disk"></i> Guardar cambios</button>
-        <button type="button" class="btn btn-ghost" id="reset-selected-style" <%= botOnline ? "" : "disabled" %>>Restaurar estilo original</button>
+        <button type="button" class="btn btn-primary" id="save-selected-style" ><i class="fas fa-floppy-disk"></i> Guardar cambios</button>
+        <button type="button" class="btn btn-ghost" id="reset-selected-style" >Restaurar estilo original</button>
         <span id="selected-style-status" aria-live="polite"></span>
       </div>
     </section>
@@ -74,7 +74,9 @@
           const data = await response.json();
           if (!response.ok || !data.success) throw new Error(data.error || "No se pudo guardar el estilo.");
           textarea.value = value;
-          status.textContent = value.trim() ? "¡Estilo guardado y aplicado!" : "Estilo original restaurado.";
+          status.textContent = data.pending
+            ? "Guardado en la web; se aplicará cuando el bot se reconecte."
+            : (value.trim() ? "¡Estilo guardado y aplicado!" : "Estilo original restaurado.");
         } catch (error) {
           status.textContent = error.message || "Ocurrió un error al guardar.";
         } finally { save.disabled = false; reset.disabled = false; }
