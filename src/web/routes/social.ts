@@ -21,8 +21,8 @@ const upload = multer({
   }),
   limits: { fileSize: 40 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, cb) => {
-    if (/^image\/(jpeg|png|gif|webp|avif)$/.test(file.mimetype) || /^video\/(mp4|webm|quicktime)$/.test(file.mimetype)) return cb(null, true);
-    cb(new Error("Formato no permitido. Usa JPG, PNG, GIF, WEBP, AVIF, MP4, WEBM o MOV."));
+    if (/^image\/(jpeg|png|gif|webp|avif)$/.test(file.mimetype) || /^video\/(mp4|webm|quicktime)$/.test(file.mimetype) || /^audio\/(mpeg|mp4|aac|ogg|wav|webm|opus|x-wav|3gpp)$/.test(file.mimetype) || /\.(mp3|m4a|aac|ogg|wav|opus)$/i.test(file.originalname)) return cb(null, true);
+    cb(new Error("Formato no permitido. Usa imágenes, MP4, WEBM, MOV o audio MP3, M4A, AAC, OGG, WAV y OPUS."));
   },
 });
 const uid = (req: any) => String(req.user?.id || "");
@@ -55,7 +55,7 @@ router.post("/stories", isAuthenticated, upload.single("media"), async (req: any
     const id = "story-" + randomUUID(), url = mediaUrl(req.file);
     const ok = await createStory({ id, user_id: uid(req), image_url: url, content });
     if (!ok) return fail(req, res, "No se pudo guardar la historia.", 500);
-    if (req.file) { const db = await getDb(); db.run("UPDATE user_stories SET media_type = ? WHERE id = ?", [req.file.mimetype.startsWith("video/") ? "video" : "image", id]); await saveNow(); }
+    if (req.file) { const db = await getDb(); const mediaType = req.file.mimetype.startsWith("video/") ? "video" : req.file.mimetype.startsWith("audio/") || /\.(mp3|m4a|aac|ogg|wav|opus)$/i.test(req.file.originalname) ? "audio" : "image"; db.run("UPDATE user_stories SET media_type = ? WHERE id = ?", [mediaType, id]); await saveNow(); }
     req.session.success = "Historia publicada; estará disponible durante 24 horas."; res.redirect("/dashboard");
   } catch (e) { console.error("[Social] story:", e); fail(req, res, "No se pudo crear la historia. Archivo máximo: 40 MB.", 500); }
 });
