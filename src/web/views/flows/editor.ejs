@@ -67,13 +67,13 @@ if ('serviceWorker' in navigator) {
   <!-- Backdrop para los paneles deslizables en móvil -->
   <div class="mobile-panel-backdrop" id="mobilePanelBackdrop" onclick="closeMobilePanels()"></div>
 
-  <!-- Permissions Bar -->
+  <!-- Scope Bar (dónde funciona el flujo) -->
   <div class="perms-bar">
-    <span class="perms-title"><i class="fas fa-shield-alt"></i> Permisos</span>
+    <span class="perms-title"><i class="fas fa-comments"></i> Dónde funciona</span>
     <div class="perms-options">
-      <button class="perm-badge active" data-perm="all" onclick="setPerm(this,'all')"><i class="fas fa-users"></i> Todos</button>
-      <button class="perm-badge" data-perm="premium" onclick="setPerm(this,'premium')"><i class="fas fa-star"></i> Premium</button>
-      <button class="perm-badge owner" data-perm="owner" onclick="setPerm(this,'owner')"><i class="fas fa-crown"></i> Solo Dueño</button>
+      <button class="perm-badge active" data-perm="both" onclick="setScope(this,'both')"><i class="fas fa-globe"></i> Ambos</button>
+      <button class="perm-badge" data-perm="group" onclick="setScope(this,'group')"><i class="fas fa-users"></i> Solo Grupos</button>
+      <button class="perm-badge" data-perm="private" onclick="setScope(this,'private')"><i class="fas fa-user"></i> Solo Privados</button>
     </div>
   </div>
 
@@ -175,7 +175,7 @@ let nodeIdCounter = 0;
 let selectedNodeId = null;
 let isConnecting = false;
 let connectSource = null;
-let currentPerm = "all";
+let currentScope = "both";
 let customVars = {};
 let isDraggingCanvas = false;
 let dragStart = { x: 0, y: 0 };
@@ -194,7 +194,7 @@ function takeSnapshot() {
     time: new Date().toLocaleString(),
     nodes: JSON.parse(JSON.stringify(nodes)),
     edges: JSON.parse(JSON.stringify(edges)),
-    permissions: currentPerm,
+    scope: currentScope,
     variables: JSON.parse(JSON.stringify(customVars)),
     name: document.getElementById("flow-name-input")?.value || "",
     desc: document.getElementById("flow-desc-input")?.value || ""
@@ -208,7 +208,7 @@ function revertToSnapshot(id) {
   if (!snap) return showToast("❌ Versión no encontrada", "error");
   nodes = JSON.parse(JSON.stringify(snap.nodes));
   edges = JSON.parse(JSON.stringify(snap.edges));
-  currentPerm = snap.permissions;
+  currentScope = snap.scope || "both";
   customVars = JSON.parse(JSON.stringify(snap.variables));
   if (snap.name) document.getElementById("flow-name-input").value = snap.name;
   if (snap.desc) document.getElementById("flow-desc-input").value = snap.desc;
@@ -382,7 +382,7 @@ function togglePaletteGroup(btn) { btn.closest(".pal-group")?.classList.toggle("
       nodes = <%- JSON.stringify(parsed.nodes) %>;
       edges = <%- JSON.stringify(parsed.edges || []) %>;
       nodeIdCounter = <%- parsed.nodes.length %>;
-      <% if (parsed.permissions) { %>currentPerm = "<%= parsed.permissions %>";<% } %>
+      <% if (parsed.scope) { %>currentScope = "<%= parsed.scope %>";<% } else if (parsed.permissions) { %>currentScope = "both";<% } %>
       <% if (parsed.variables) { %>customVars = <%- JSON.stringify(parsed.variables) %>;<% } %>
     <% }
   } catch(e) {}
@@ -579,8 +579,8 @@ function getDefaultConfig(type) {
     // Economía
     economy_balance: { userId: "{{usuario}}" },
     economy_add: { userId: "{{usuario}}", amount: 100, reason: "Recompensa" },
-    economy_remove: { userId: "{{usuario}}", amount: 50, reason: "Compra" },
-    economy_transfer: { fromUserId: "{{usuario}}", toUserId: "", amount: 10 },
+    economy_remove: { userId: "{{usuario}}", amount: 100, reason: "Compra" },
+    economy_transfer: { fromUserId: "{{usuario}}", toUserId: "", amount: 100 },
     economy_shop: { itemName: "", itemPrice: 100, itemDescription: "Descripción del producto" },
     economy_leaderboard: { limit: 10 },
     // Base de Datos
@@ -633,6 +633,7 @@ function renderNodes() {
       </div>
       <div class="node-port node-port-input" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','input')"></div>
       <div class="node-port node-port-output" onmousedown="event.stopPropagation();startConnect(event,'${node.id}','output')"></div>
+      <button class="node-connect-btn" title="Conectar a otro bloque" onclick="event.stopPropagation(); startConnectFromButton('${node.id}')"><i class="fas fa-link"></i></button>
       <button class="node-delete-btn" aria-label="Eliminar nodo" onclick="deleteNode('${node.id}')"><i class="fas fa-xmark"></i></button>`;
 
     canvasInner.appendChild(el);
@@ -918,22 +919,22 @@ function buildPropsForm(n) {
       break;
     case "economy_add":
       html += `<div class="card"><label>Usuario</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
-      html += `<label>Cantidad</label><input type="number" value="${c.amount||100}" onchange="upd('${n.id}','amount',parseInt(this.value)||0)">`;
+      html += `<label>Cantidad (100 a 3000)</label><input type="number" min="100" max="3000" value="${Math.min(3000, Math.max(100, c.amount||100))}" onchange="upd('${n.id}','amount',Math.min(3000, Math.max(100, parseInt(this.value)||100)))">`;
       html += `<label>Razón</label><input value="${esc(c.reason||"")}" onchange="upd('${n.id}','reason',this.value)" placeholder="Recompensa, premio, etc"></div>`;
       break;
     case "economy_remove":
       html += `<div class="card"><label>Usuario</label><input value="${esc(c.userId||"{{usuario}}")}" onchange="upd('${n.id}','userId',this.value)" placeholder="{{usuario}}">`;
-      html += `<label>Cantidad</label><input type="number" value="${c.amount||50}" onchange="upd('${n.id}','amount',parseInt(this.value)||0)">`;
+      html += `<label>Cantidad (100 a 3000)</label><input type="number" min="100" max="3000" value="${Math.min(3000, Math.max(100, c.amount||100))}" onchange="upd('${n.id}','amount',Math.min(3000, Math.max(100, parseInt(this.value)||100)))">`;
       html += `<label>Razón</label><input value="${esc(c.reason||"")}" onchange="upd('${n.id}','reason',this.value)" placeholder="Compra, multa, etc"></div>`;
       break;
     case "economy_transfer":
       html += `<div class="card"><label>De (usuario origen)</label><input value="${esc(c.fromUserId||"{{usuario}}")}" onchange="upd('${n.id}','fromUserId',this.value)" placeholder="{{usuario}}">`;
       html += `<label>Para (usuario destino)</label><input value="${esc(c.toUserId||"")}" onchange="upd('${n.id}','toUserId',this.value)" placeholder="ID del destinatario">`;
-      html += `<label>Cantidad</label><input type="number" value="${c.amount||10}" onchange="upd('${n.id}','amount',parseInt(this.value)||0)"></div>`;
+      html += `<label>Cantidad (100 a 3000)</label><input type="number" min="100" max="3000" value="${Math.min(3000, Math.max(100, c.amount||100))}" onchange="upd('${n.id}','amount',Math.min(3000, Math.max(100, parseInt(this.value)||100)))"></div>`;
       break;
     case "economy_shop":
       html += `<div class="card"><label>Nombre del producto</label><input value="${esc(c.itemName||"")}" onchange="upd('${n.id}','itemName',this.value)" placeholder="VIP, rol, etc">`;
-      html += `<label>Precio</label><input type="number" value="${c.itemPrice||100}" onchange="upd('${n.id}','itemPrice',parseInt(this.value)||0)">`;
+      html += `<label>Precio (100 a 3000)</label><input type="number" min="100" max="3000" value="${Math.min(3000, Math.max(100, c.itemPrice||100))}" onchange="upd('${n.id}','itemPrice',Math.min(3000, Math.max(100, parseInt(this.value)||100)))">`;
       html += `<label>Descripción</label><textarea rows="2" onchange="upd('${n.id}','itemDescription',this.value)">${esc(c.itemDescription||"")}</textarea></div>`;
       break;
     case "economy_leaderboard":
@@ -1202,6 +1203,20 @@ function startNodeDrag(event, id) {
 }
 
 // ─── CONNECTIONS ───
+function startConnectFromButton(nodeId) {
+  if (isConnecting && connectSource && connectSource.nodeId === nodeId) {
+    cancelConnection();
+    return;
+  }
+  isConnecting = true;
+  connectSource = { nodeId, type: "output" };
+  document.querySelectorAll(".canvas-node").forEach(n => {
+    n.classList.toggle("connect-target", n.id !== nodeId);
+  });
+  syncConnectUI();
+  showToast("Ahora toca el bloque destino para conectar", "info");
+}
+
 function startConnect(event, nodeId, type) {
   event.stopPropagation();
   
@@ -1274,6 +1289,8 @@ function cancelConnection() {
     p.style.cursor = "crosshair";
     p.style.boxShadow = "";
   });
+  document.querySelectorAll(".canvas-node.connect-target").forEach(n => n.classList.remove("connect-target"));
+  syncConnectUI();
 }
 
 canvasWrap.addEventListener("mousemove", function(e) {
@@ -1378,8 +1395,8 @@ function renderConnections() {
 }
 
 // ─── SETTINGS ───
-function setPerm(el, perm) {
-  currentPerm = perm;
+function setScope(el, scope) {
+  currentScope = scope;
   document.querySelectorAll(".perm-badge").forEach(b => b.classList.remove("active"));
   el.classList.add("active");
 }
@@ -1551,7 +1568,7 @@ function buildLogsPanel() {
       <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Total Nodos</span><span style="color:var(--text-primary);font-weight:600">${nodes.length}</span></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Conexiones</span><span style="color:var(--text-primary);font-weight:600">${edges.length}</span></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Variables Personalizadas</span><span style="color:var(--text-primary);font-weight:600">${Object.keys(customVars).length}</span></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Permisos</span><span style="color:var(--text-primary);font-weight:600">${currentPerm === 'all' ? 'Todos' : currentPerm === 'owner' ? 'Solo Dueño' : 'Premium'}</span></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:var(--text-muted)">Alcance</span><span style="color:var(--text-primary);font-weight:600">${currentScope === 'both' ? 'Ambos' : currentScope === 'group' ? 'Solo Grupos' : 'Solo Privados'}</span></div>
     </div>
   </div>`;
   
@@ -1578,7 +1595,8 @@ function saveFlow() {
     description,
     nodes,
     edges,
-    permissions: currentPerm,
+    permissions: "all",
+    scope: currentScope,
     variables: customVars
   };
   
@@ -1627,7 +1645,7 @@ function exportFlow() {
   const exportData = {
     version: "2.0", exportedAt: new Date().toISOString(),
     name, description: desc,
-    nodes, edges, permissions: currentPerm, variables: customVars
+    nodes, edges, permissions: "all", scope: currentScope, variables: customVars
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -1652,7 +1670,7 @@ function importFlow(event) {
       }
       nodes = data.nodes.map((n, i) => ({ ...n, id: n.id || 'n' + (i+1) }));
       edges = data.edges || [];
-      currentPerm = data.permissions || "all";
+      currentScope = data.scope || "both";
       customVars = data.variables || {};
       if (data.name) document.getElementById("flow-name-input").value = data.name;
       if (data.description) document.getElementById("flow-desc-input").value = data.description;
@@ -1675,12 +1693,12 @@ function startTutorial() {
   const mobile = window.matchMedia("(max-width: 900px)").matches;
   const steps = mobile ? [
     { el: ".fab-blocks", msg: "Toca «Bloques» para agregar nodos al lienzo." },
-    { el: ".canvas-wrap", msg: "Arrastra el fondo para moverte y usa dos dedos para hacer zoom. Para unir nodos, toca el punto de abajo de uno y luego el nodo destino." },
+    { el: ".canvas-wrap", msg: "Para conectar bloques: pulsa el botón 🔗 de un bloque y luego toca el bloque destino. También puedes arrastrar desde el punto inferior." },
     { el: "#flow-name-input", msg: "Ponle un nombre a tu comando." },
     { el: "#saveFlowBtn", msg: "Guarda tu flujo cuando termines." }
   ] : [
     { el: ".left-panel", msg: "Arrastra bloques desde este panel hacia el lienzo. También puedes buscarlos por nombre." },
-    { el: ".canvas-wrap", msg: "Une los nodos arrastrando desde el punto de salida (abajo) hasta el de entrada (arriba). Atajos: F ver todo, Supr borrar, Ctrl+D duplicar, Ctrl+S guardar." },
+    { el: ".canvas-wrap", msg: "Une los bloques pulsando el botón 🔗 de uno y luego el destino. También puedes arrastrar desde el punto de salida (abajo). Atajos: F ver todo, Supr borrar, Ctrl+D duplicar, Ctrl+S guardar." },
     { el: "#flow-name-input", msg: "Ponle un nombre a tu comando." },
     { el: ".right-panel", msg: "Selecciona un nodo para configurarlo aquí." },
     { el: "#saveFlowBtn", msg: "Guarda tu flujo cuando termines." }
@@ -1756,7 +1774,7 @@ async function generateAIFromFlow() {
   
   showToast("🤖 IA generando comando desde el flujo...", "info");
   
-  const flowData = { nodes, edges, permissions: currentPerm, variables: customVars };
+  const flowData = { nodes, edges, permissions: "all", scope: currentScope, variables: customVars };
   
   try {
     const resp = await fetch('/flows/ai-generate', {
@@ -1804,7 +1822,7 @@ async function publishFlow() {
 
   const name = document.getElementById("flow-name-input").value.trim() || "unnamed";
   const description = document.getElementById("flow-desc-input").value.trim();
-  const flowData = { name, description, nodes, edges, permissions: currentPerm, variables: customVars };
+  const flowData = { name, description, nodes, edges, permissions: "all", scope: currentScope, variables: customVars };
 
   try {
     const saveResp = await fetch(`/flows/save`, {
@@ -1849,13 +1867,13 @@ async function publishFlow() {
 }
 
 function testFlow() {
-  const flowData = { nodes, edges, permissions: currentPerm, variables: customVars };
+  const flowData = { nodes, edges, permissions: "all", scope: currentScope, variables: customVars };
   showToast("🧪 Analizando flujo...", "info");
   
   const url = editFlowId ? `/flows/${editFlowId}/test` : `/flows/test`;
   const body = editFlowId 
     ? {} 
-    : { subbotId, nodes, edges, permissions: currentPerm, variables: customVars };
+    : { subbotId, nodes, edges, permissions: "all", scope: currentScope, variables: customVars };
   
   fetch(url, {
     method: "POST",
@@ -1963,12 +1981,10 @@ function init() {
     fitAll();
   }
   
-  // Set permissions
-  if (currentPerm !== "all") {
-    document.querySelectorAll(".perm-badge").forEach(b => {
-      b.classList.toggle("active", b.dataset.perm === currentPerm);
-    });
-  }
+  // Set scope
+  document.querySelectorAll(".perm-badge").forEach(b => {
+    b.classList.toggle("active", b.dataset.perm === currentScope);
+  });
 }
 
 // Handle window resize
@@ -2030,7 +2046,7 @@ function closeMobilePanels() {
     moved = false;
     start = { x: t.clientX, y: t.clientY, ox: canvasOffset.x, oy: canvasOffset.y };
 
-    if (target.closest(".zoom-controls, .minimap, .node-port, .node-delete-btn, .canvas-placeholder, .fab-blocks, .connect-hint")) { mode = null; return; }
+    if (target.closest(".zoom-controls, .minimap, .node-port, .node-delete-btn, .node-connect-btn, .canvas-placeholder, .fab-blocks, .connect-hint")) { mode = null; return; }
 
     const header = target.closest(".node-header");
     if (header) {
