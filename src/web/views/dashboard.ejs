@@ -872,7 +872,7 @@ function escapeHtml(text) {
 
 // ─── STORY FUNCTIONS ───
 let storyGlow = 'multi';
-let storyBg = 'linear-gradient(135deg, #3b82f6, #8b5cf6)';
+let storyBg = '#075e54';
 let storyPreviewFile = null;
 
 function openStoryCreator() {
@@ -885,9 +885,14 @@ function closeStoryCreator() {
   document.getElementById('storyImage').value = '';
   storyPreviewFile = null;
   const preview = document.getElementById('scPreview');
-  preview.querySelectorAll('video.sc-preview-video').forEach(el => el.remove());
-  preview.classList.remove('has-image'); preview.style.background = storyBg;
+  preview.querySelectorAll('video.sc-preview-video, audio.sc-preview-audio').forEach(el => { if (el.src && el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.remove(); });
+  preview.classList.remove('has-image','has-audio'); preview.style.background = storyBg;
+  const audioCard = document.getElementById('storyAudioPreview'); if (audioCard) audioCard.style.display = 'none';
+  const removeBtn = document.getElementById('removeStoryMediaBtn'); if (removeBtn) removeBtn.style.display = 'none';
   const name = document.getElementById('storyMediaName'); if (name) name.textContent = '';
+  const content = document.getElementById('storyContent'); if (content) { content.value = ''; content.placeholder = 'Escribe una actualización...'; }
+  storyMode = 'text'; document.querySelectorAll('.wa-status-tab').forEach(el => el.classList.toggle('active', el.dataset.mode === 'text'));
+  const picker = document.getElementById('storyMediaPicker'); if (picker) picker.classList.remove('music-mode');
   updateStoryPreview();
 }
 
@@ -1083,14 +1088,15 @@ function renderStoryViewer() {
     if (fill) { fill.style.transition = 'width 5s linear'; fill.style.width = '100%'; }
   });
   if (storyViewerTimer) clearTimeout(storyViewerTimer);
-  storyViewerTimer = setTimeout(() => {
-    storyViewerCurrent.storyIdx++;
-    if (storyViewerCurrent.storyIdx >= stories.length) {
-      storyViewerCurrent.userIdx++; storyViewerCurrent.storyIdx = 0;
-      if (storyViewerCurrent.userIdx >= storyViewerData.length) { closeStoryViewer(); return; }
+  const audioStory = story.media_type === 'audio';
+  storyViewerTimer = setTimeout(() => storyViewerNav('next'), audioStory ? 3600000 : 5000);
+  if (audioStory) {
+    const audio = contentEl.querySelector('audio');
+    if (audio) {
+      audio.addEventListener('play', () => { if (storyViewerTimer) clearTimeout(storyViewerTimer); }, { once: true });
+      audio.addEventListener('ended', () => { if (storyViewerTimer) clearTimeout(storyViewerTimer); storyViewerNav('next'); }, { once: true });
     }
-    renderStoryViewer();
-  }, 5000);
+  }
 }
 
 function storyViewerNav(direction) {
