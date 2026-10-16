@@ -22,7 +22,15 @@ async function getTokenDb() {
       last_used_at TIMESTAMPTZ,
       revoked_at TIMESTAMPTZ
     )
-  `).catch((e: any) => { schemaReady = null; throw e; });
+  `).then(async () => {
+    await pool.query("ALTER TABLE asta_mcp_tokens ENABLE ROW LEVEL SECURITY");
+    try {
+      await pool.query(`DO $ BEGIN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN REVOKE ALL ON TABLE asta_mcp_tokens FROM anon; END IF;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN REVOKE ALL ON TABLE asta_mcp_tokens FROM authenticated; END IF;
+      END $;`);
+    } catch {}
+  }).catch((e: any) => { schemaReady = null; throw e; });
   await schemaReady;
   return pool;
 }
