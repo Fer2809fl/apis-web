@@ -6,9 +6,10 @@
       <h1><i class="fas fa-robot"></i> Mis Sub-Bots</h1>
       <p>Gestiona todos tus Sub-Bots de WhatsApp desde aquí</p>
     </div>
-    <a href="/subbots/create" class="btn btn-primary">
-      <i class="fas fa-plus"></i> Nuevo Sub-Bot
-    </a>
+    <div class="header-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="/flows/workspace" class="btn btn-ghost"><i class="fas fa-diagram-project"></i> Crear flujo</a>
+      <a href="/subbots/create" class="btn btn-primary"><i class="fas fa-plus"></i> Nuevo Sub-Bot</a>
+    </div>
   </div>
 
   <% if (typeof subbots !== 'undefined' && subbots.length > 0) { %>
@@ -40,12 +41,10 @@
             <a href="/subbots/<%= sb.id %>/edit" class="subbot-card-action" title="Editar">
               <i class="fas fa-edit"></i>
             </a>
-            <a href="/commands/subbot/<%= sb.id %>" class="subbot-card-action" title="Comandos">
-              <i class="fas fa-terminal"></i>
-            </a>
-            <a href="/flows/link/<%= sb.id %>" class="subbot-card-action" title="Vincular">
-              <i class="fas fa-qrcode"></i>
-            </a>
+            <a href="/commands/subbot/<%= sb.id %>" class="subbot-card-action" title="Comandos"><i class="fas fa-terminal"></i></a>
+            <a href="/commands/style/<%= sb.id %>" class="subbot-card-action" title="Editar estilos de comandos"><i class="fas fa-wand-magic-sparkles"></i></a>
+            <a href="/flows/create/<%= sb.id %>" class="subbot-card-action" title="Crear flujo"><i class="fas fa-diagram-project"></i></a>
+            <a href="/flows/link/<%= sb.id %>" class="subbot-card-action connect-existing-action" title="Vincular este Sub-Bot existente a WhatsApp"><i class="fas fa-qrcode"></i><span class="connect-action-label">Vincular</span></a>
             <form action="/subbots/<%= sb.id %>/delete" method="POST" style="display:inline" 
                   onsubmit="return confirm('¿Eliminar este Sub-Bot? Se borrarán todos sus comandos.')">
               <button type="submit" class="subbot-card-action danger" title="Eliminar">
