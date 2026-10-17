@@ -31,6 +31,7 @@ import profileRoutes from "./routes/profile.js";
 import publicApiV1Routes from "./routes/publicApi.js";
 import subbotRoutes from "./routes/subbots.js";
 import socialRoutes from "./routes/social.js";
+import battleRoutes from "./routes/battle.js";
 import { initSocketIO } from "./socket.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -177,6 +178,7 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 app.use(setUser);
 
+app.use("/", battleRoutes);
 app.use("/", mainbotAssets);
 app.use("/auth", authRoutes);
 app.use("/", dashboardRoutes);
