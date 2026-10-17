@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Batalla Pokémon</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: linear-gradient(180deg, #87ceeb 0%, #98fb98 40%, #228b22 100%);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #222;
+  overflow: hidden;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.rotate-msg {
+  display: none;
+  position: fixed; inset: 0; background: #111; color: #fff;
+  align-items: center; justify-content: center; text-align: center; z-index: 999;
+  font-size: 1.4rem; padding: 20px;
+}
+@media (orientation: portrait) {
+  .rotate-msg { display: flex; }
+  .battle { display: none; }
+}
+.battle {
+  flex: 1; display: flex; flex-direction: column; position: relative;
+  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%2387ceeb" width="100" height="60"/><rect fill="%2398fb98" y="60" width="100" height="40"/></svg>') center/cover;
+}
+.field {
+  flex: 1; display: flex; justify-content: space-between; align-items: flex-end; padding: 20px 40px;
+  position: relative;
+}
+.pokemon {
+  text-align: center; width: 40%;
+}
+.pokemon img {
+  width: 180px; height: 180px; object-fit: contain; filter: drop-shadow(0 8px 8px rgba(0,0,0,.4));
+  transition: transform .2s;
+}
+.pokemon.attacking img { transform: translateX(30px) scale(1.1); }
+.pokemon.hit img { animation: shake .4s; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-10px)} 75%{transform:translateX(10px)} }
+.name { font-size: 1.4rem; font-weight: bold; text-shadow: 1px 1px 2px #fff; margin-top: 4px; }
+.hp-bar {
+  width: 80%; height: 18px; background: #444; border-radius: 10px; margin: 6px auto; overflow: hidden; border: 2px solid #fff;
+}
+.hp-fill { height: 100%; background: linear-gradient(90deg, #ff4444, #44ff44); transition: width .4s; }
+.stats { font-size: .85rem; margin-top: 4px; }
+.controls {
+  background: rgba(255,255,255,.92); padding: 12px 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+  border-top: 3px solid #333;
+}
+.btn {
+  padding: 12px 18px; font-size: 1rem; font-weight: bold; border: none; border-radius: 12px;
+  background: #e43d3d; color: #fff; cursor: pointer; min-width: 120px;
+  box-shadow: 0 4px 0 #a00;
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #a00; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.log {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,.7); color: #fff; padding: 8px 16px; border-radius: 20px; font-size: .95rem;
+  max-width: 70%; text-align: center;
+}
+.winner {
+  position: fixed; inset: 0; background: rgba(0,0,0,.85); color: #fff;
+  display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 100;
+  font-size: 2rem; text-align: center;
+}
+</style>
+</head>
+<body>
+<div class="rotate-msg">
+  📱 Gira el celular en horizontal (acostado) para ver la batalla bien.
+</div>
+<div class="battle">
+  <div class="log" id="log">Preparando batalla...</div>
+  <div class="field">
+    <div class="pokemon" id="p1">
+      <img id="img1" src="" alt="">
+      <div class="name" id="name1">Jugador 1</div>
+      <div class="hp-bar"><div class="hp-fill" id="hp1" style="width:100%"></div></div>
+      <div class="stats" id="stats1">Nv. ? | PS: ?/?</div>
+    </div>
+    <div class="pokemon" id="p2">
+      <img id="img2" src="" alt="">
+      <div class="name" id="name2">Jugador 2</div>
+      <div class="hp-bar"><div class="hp-fill" id="hp2" style="width:100%"></div></div>
+      <div class="stats" id="stats2">Nv. ? | PS: ?/?</div>
+    </div>
+  </div>
+  <div class="controls" id="controls">
+    <!-- botones de ataques se llenan dinámicamente -->
+  </div>
+</div>
+<div class="winner" id="winner">
+  <div id="winText">¡Ganaste!</div>
+  <p style="font-size:1.2rem;margin-top:10px">El Pokémon del rival ahora es tuyo.</p>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const session = params.get('s') || '';
+const me = params.get('me') || '1'; // '1' or '2'
+let state = null;
+let myTurn = false;
+
+async function load() {
+  if (!session) { document.getElementById('log').textContent = 'Sesión inválida'; return; }
+  try {
+    const res = await fetch('/api/battle/' + session);
+    if (!res.ok) throw new Error();
+    state = await res.json();
+    render();
+    poll();
+  } catch (e) {
+    document.getElementById('log').textContent = 'No se pudo cargar la batalla';
+  }
+}
+
+function render() {
+  if (!state) return;
+  const p1 = state.p1, p2 = state.p2;
+  document.getElementById('img1').src = p1.sprite;
+  document.getElementById('name1').textContent = p1.name + (p1.shiny ? ' ✨' : '');
+  document.getElementById('hp1').style.width = Math.max(0, p1.hp / p1.maxHp * 100) + '%';
+  document.getElementById('stats1').textContent = `Nv.${p1.level} | PS ${Math.max(0,p1.hp)}/${p1.maxHp}`;
+  document.getElementById('img2').src = p2.sprite;
+  document.getElementById('name2').textContent = p2.name + (p2.shiny ? ' ✨' : '');
+  document.getElementById('hp2').style.width = Math.max(0, p2.hp / p2.maxHp * 100) + '%';
+  document.getElementById('stats2').textContent = `Nv.${p2.level} | PS ${Math.max(0,p2.hp)}/${p2.maxHp}`;
+  document.getElementById('log').textContent = state.log || '¡Comienza la batalla!';
+  myTurn = (me === '1' && state.turn === 1) || (me === '2' && state.turn === 2);
+  const ctr = document.getElementById('controls');
+  ctr.innerHTML = '';
+  if (state.winner) {
+    document.getElementById('winner').style.display = 'flex';
+    document.getElementById('winText').textContent = state.winner === me ? '¡GANASTE!' : 'Perdiste...';
+    return;
+  }
+  if (myTurn) {
+    const moves = me === '1' ? p1.moves : p2.moves;
+    moves.forEach((m, i) => {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = m.name + ' (' + m.power + ')';
+      b.onclick = () => attack(i);
+      ctr.appendChild(b);
+    });
+  } else {
+    ctr.innerHTML = '<div style="padding:20px;font-weight:bold">Esperando al rival...</div>';
+  }
+}
+
+async function attack(moveIdx) {
+  if (!myTurn) return;
+  document.querySelectorAll('.btn').forEach(b => b.disabled = true);
+  await fetch('/api/battle/' + session + '/attack', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ player: me, move: moveIdx })
+  });
+  setTimeout(load, 600);
+}
+
+function poll() {
+  setInterval(async () => {
+    if (state && state.winner) return;
+    try {
+      const res = await fetch('/api/battle/' + session);
+      if (res.ok) {
+        const ns = await res.json();
+        if (JSON.stringify(ns) !== JSON.stringify(state)) {
+          state = ns;
+          render();
+        }
+      }
+    } catch {}
+  }, 1800);
+}
+
+load();
+</script>
+</body>
+</html>
