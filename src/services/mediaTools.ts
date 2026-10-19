@@ -421,26 +421,38 @@ export async function youtubeDownloadSavetube(
   };
 }
 
-// ─── Carrera triple: lanza los 3 scrapers en paralelo y devuelve el primero ─
+// ─── YouTube: scrapers secuenciales para evitar descargas duplicadas ────────
+// Antes se ejecutaban los 3 proveedores a la vez. Promise.any() devolvía el
+// primero, pero las otras tareas seguían activas y podían descargar archivos
+// completos en segundo plano, consumiendo ancho de banda sin necesidad.
+// Se mantiene el mismo contrato y las mismas alternativas, pero se intenta
+// cada proveedor solo después de que el anterior falla.
 export async function youtubeDownload(
   url: string,
   type: "video" | "audio" = "video",
   quality?: string,
 ): Promise<YtDownloadResult> {
-  const tasks = [
-    youtubeDownloadDlsrv(url, type, quality),
-    youtubeDownloadY2mate(url, type, quality),
-    youtubeDownloadSavetube(url, type, quality),
+  const providers: Array<{
+    name: string;
+    run: () => Promise<YtDownloadResult>;
+  }> = [
+    { name: "DLSRV", run: () => youtubeDownloadDlsrv(url, type, quality) },
+    { name: "Y2Mate", run: () => youtubeDownloadY2mate(url, type, quality) },
+    { name: "Savetube", run: () => youtubeDownloadSavetube(url, type, quality) },
   ];
-  try {
-    return await Promise.any(tasks);
-  } catch (err: any) {
-    if (err instanceof AggregateError && err.errors?.length) {
-      const msgs = err.errors.map((e: any) => (e instanceof Error ? e.message : String(e))).join(" · ");
-      throw new Error(`Los 3 scrapers de YouTube fallaron: ${msgs}`);
+  const errors: string[] = [];
+
+  for (const provider of providers) {
+    try {
+      return await provider.run();
+    } catch (err: any) {
+      const message = err instanceof Error ? err.message : String(err);
+      errors.push(`[${provider.name}] ${message}`);
+      console.warn(`[ytDownload] ${provider.name} falló; probando el siguiente proveedor`);
     }
-    throw err;
   }
+
+  throw new Error(`Todos los proveedores de YouTube fallaron: ${errors.join(" · ")}`);
 }
 
 // ─── Wrapper que acepta URL o texto y devuelve DownloadResult ────────────────
