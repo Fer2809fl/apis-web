@@ -42,7 +42,7 @@ router.post("/register", async (req: any, res: any) => {
     const username = String(req.body?.username || "").trim();
     const email = String(req.body?.email || "").trim().toLowerCase();
     const passwordHash = String(req.body?.passwordHash || "");
-    if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\$2[aby]\\$12\\$/.test(passwordHash)) {
+    if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\$2[aby]\$12\$/.test(passwordHash)) {
       return res.status(400).json({ error: "Datos de registro no válidos." });
     }
     if (await getUserByEmail(email)) return res.status(409).json({ error: "Ese correo ya está registrado." });
@@ -77,8 +77,8 @@ router.post("/oauth", async (req: any, res: any) => {
   try {
     const email = String(req.body?.email || "").trim().toLowerCase();
     const username = String(req.body?.username || email.split("@")[0] || "usuario").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 24) || "usuario";
-    const avatarUrl = typeof req.body?.avatarUrl === "string" && /^https:\\/\\//i.test(req.body.avatarUrl) ? req.body.avatarUrl.slice(0, 2048) : null;
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: "Correo OAuth no válido." });
+    const avatarUrl = typeof req.body?.avatarUrl === "string" && /^https:\/\//i.test(req.body.avatarUrl) ? req.body.avatarUrl.slice(0, 2048) : null;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Correo OAuth no válido." });
     let user = await getUserByEmail(email);
     if (!user) {
       let candidate = username;
@@ -103,7 +103,7 @@ router.post("/profile", async (req: any, res: any) => {
     const id = String(req.body?.id || "");
     const username = String(req.body?.username || "").trim();
     const avatarUrl = req.body?.avatarUrl == null ? null : String(req.body.avatarUrl);
-    if (!id || !/^[a-zA-Z0-9_.-]{3,30}$/.test(username) || (avatarUrl && (!/^https:\\/\\//i.test(avatarUrl) || avatarUrl.length > 2048))) {
+    if (!id || !/^[a-zA-Z0-9_.-]{3,30}$/.test(username) || (avatarUrl && (!/^https:\/\//i.test(avatarUrl) || avatarUrl.length > 2048))) {
       return res.status(400).json({ error: "Perfil no válido." });
     }
     const user = await getUserById(id);
