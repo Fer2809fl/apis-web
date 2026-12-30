@@ -34,3 +34,7 @@ Es una sola instancia: no escales a 2+ instancias (se pisarían las copias).
 ## Dominio viejo
 `OLD_HOSTS` (por defecto `astabot.hidenplay.net`): si ese dominio llega a Render, redirige a `BASE_URL`.
 Normalmente el dominio viejo sigue en el servidor del bot, que hace la redirección.
+
+## Integración privada con Asta-web
+
+Configura `ASTA_WEB_BRIDGE_SECRET` como secreto de entorno con un valor aleatorio de al menos 32 caracteres. Debe coincidir exactamente con el secreto configurado en el Worker de Asta-web. La ruta `/api/asta-bridge/*` no acepta solicitudes sin ese encabezado secreto y opera sobre la base SQLite ya persistida en `asta_snapshot`; no crea una base paralela de contraseñas. No publiques el secreto ni lo agregues a Git.
